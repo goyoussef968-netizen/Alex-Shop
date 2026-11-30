@@ -165,6 +165,21 @@ body.light .ordrow .amt{color:var(--gold)}
 .setrow:last-child{border-bottom:none}
 .setrow .t{font-weight:700;font-size:.92rem}
 .setrow .d{font-size:.74rem;color:var(--muted);margin-top:3px}
+
+/* ===== قسم المنتجات الثابت (بيظهر قبل ما الموقع يحمّل، وبيتشال أول ما المنتجات الحقيقية تظهر) ===== */
+.seocat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin:14px auto 22px;max-width:720px}
+.seocat h2{font-family:'El Messiri',serif;font-size:1.1rem;line-height:1.5;color:var(--gold2);margin-bottom:8px}
+.seocat-intro{color:var(--muted);font-size:.86rem;line-height:1.8;margin-bottom:14px}
+.seocat-grid{display:grid;gap:16px}
+.seocat h3{font-size:.92rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.seocat-count{font-size:.72rem;font-weight:400;color:var(--muted)}
+.seocat ul{list-style:none;display:grid;gap:7px}
+.seocat li{display:flex;align-items:baseline;gap:8px;font-size:.86rem}
+.seocat li .n{color:var(--text);font-weight:600;flex:1 1 auto;min-width:0}
+.seocat li .u{color:var(--muted);font-size:.76rem;flex:0 0 auto}
+.seocat li .p{color:var(--gold2);font-weight:700;white-space:nowrap;flex:0 0 auto}
+.seocat-more{text-align:center;margin-top:16px}
+.seocat-more a{color:var(--gold);font-weight:700;font-size:.9rem;text-decoration:none}
 </style>
 </head>
 <body>
@@ -172,7 +187,113 @@ body.light .ordrow .amt{color:var(--gold)}
 <div class="logo" onclick="go('home')">أليكس شوب<small>توصيل من محلات العجمي لباب بيتك</small></div>
 <div class="hbtns"><button id="trackBtn" onclick="location.href='track.html'">📦 تابع طلبك</button><button id="cartBtn" onclick="go('cart')">السلة <span id="cartCount">0</span></button></div>
 </div></header>
-<main id="app"></main>
+<main id="app">
+<section id="seoCatalog" class="seocat" aria-labelledby="seoCatTitle">
+  <h2 id="seoCatTitle">منتجات كازيون ماركت في العجمي — أسعار ومواصفات</h2>
+  <p class="seocat-intro">لستة منتجات كازيون ماركت المتاحة على أليكس شوب دلوقتي في العجمي، الإسكندرية، بأسعارها وأحجامها. التوصيل من 30 لـ 45 دقيقة، والدفع كاش عند الاستلام أو فودافون كاش.</p>
+  <div class="seocat-grid">
+    <section class="seocat-cat">
+      <h3>بقالة <span class="seocat-count">4 منتج</span></h3>
+      <ul>
+        <li><span class="n">أرز الأطيب</span><span class="u">5 كيلو</span><span class="p">139.95 ج</span></li>
+        <li><span class="n">سكر الأطيب</span><span class="u">1 كيلو</span><span class="p">27.25 ج</span></li>
+        <li><span class="n">مكرونة الملكة</span><span class="u">1 كيلو</span><span class="p">36.5 ج</span></li>
+        <li><span class="n">دقيق بيكي بيكر</span><span class="u">1 كيلو</span><span class="p">24.95 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>ألبان وجبن <span class="seocat-count">3 منتج</span></h3>
+      <ul>
+        <li><span class="n">لبن المراعي</span><span class="u">1.5 لتر</span><span class="p">72.95 ج</span></li>
+        <li><span class="n">جبنة دومتي</span><span class="u">250 جم</span><span class="p">23.95 ج</span></li>
+        <li><span class="n">موزاريلا إيطاليانو</span><span class="u">800 جم</span><span class="p">129.95 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>زيوت وسمن <span class="seocat-count">4 منتج</span></h3>
+      <ul>
+        <li><span class="n">زيت صفين خليط</span><span class="u">650 مل</span><span class="p">56.75 ج</span></li>
+        <li><span class="n">زيت كريستال ذرة</span><span class="u">2.2 لتر</span><span class="p">309.95 ج</span></li>
+        <li><span class="n">سمن شيراتون طبيعي</span><span class="u">400 جم</span><span class="p">244.95 ج</span></li>
+        <li><span class="n">زيت زيتون صافي</span><span class="u">250 مل</span><span class="p">199.95 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>مشروبات ومعلبات <span class="seocat-count">31 منتج</span></h3>
+      <ul>
+        <li><span class="n">تونة دولفين</span><span class="u">عبوتين × 140 جم</span><span class="p">125 ج</span></li>
+        <li><span class="n">صلصة شريفة</span><span class="u">280 جم</span><span class="p">19.95 ج</span></li>
+        <li><span class="n">شاي ليبتون</span><span class="u">100 جم</span><span class="p">27.95 ج</span></li>
+        <li><span class="n">بيبسي أو سفن أب</span><span class="u">970 مل</span><span class="p">26.75 ج</span></li>
+        <li><span class="n">زيتون أخضر بيست فود</span><span class="u">1 كيلو</span><span class="p">93.95 ج</span></li>
+        <li><span class="n">زيتون أسود بيست فود</span><span class="u">1 كيلو</span><span class="p">98.95 ج</span></li>
+        <li><span class="n">طحينة الميزان</span><span class="u">225 جم</span><span class="p">59.95 ج</span></li>
+        <li><span class="n">صوص باربيكيو جود فرانس</span><span class="u">200 جم</span><span class="p">31.95 ج</span></li>
+        <li><span class="n">كاتشب هاينز</span><span class="u">285 جم</span><span class="p">43.95 ج</span></li>
+        <li><span class="n">مايونيز هاينز</span><span class="u">285 جم</span><span class="p">51.95 ج</span></li>
+        <li><span class="n">دبس رمان يمامة</span><span class="u">300 مل</span><span class="p">134.95 ج</span></li>
+        <li><span class="n">عسل صن بي</span><span class="u">380 جم</span><span class="p">56.95 ج</span></li>
+        <li><span class="n">بيتي تروبيكانا مانجو</span><span class="u">1 لتر</span><span class="p">35.75 ج</span></li>
+        <li><span class="n">بيتي تروبيكانا تفاح</span><span class="u">1 لتر</span><span class="p">34.75 ج</span></li>
+        <li><span class="n">بيتي تروبيكانا كوكتيل</span><span class="u">1 لتر</span><span class="p">34.75 ج</span></li>
+        <li><span class="n">بيتي تروبيكانا برتقال</span><span class="u">235 مل</span><span class="p">8.45 ج</span></li>
+        <li><span class="n">لمار تفاح</span><span class="u">1 لتر</span><span class="p">39.95 ج</span></li>
+        <li><span class="n">لمار جوافة</span><span class="u">1 لتر</span><span class="p">39.95 ج</span></li>
+        <li><span class="n">لمار جوافة</span><span class="u">200 مل</span><span class="p">8.45 ج</span></li>
+        <li><span class="n">صن توب برتقال</span><span class="u">250 مل</span><span class="p">14.95 ج</span></li>
+        <li><span class="n">صن توب مانجو</span><span class="u">250 مل</span><span class="p">14.95 ج</span></li>
+        <li><span class="n">بيتي تروبيكانا مانجو</span><span class="u">235 مل</span><span class="p">8.45 ج</span></li>
+        <li><span class="n">كوكاكولا</span><span class="u">300 مل</span><span class="p">12.5 ج</span></li>
+        <li><span class="n">بيبسي</span><span class="u">1.47 لتر</span><span class="p">38.75 ج</span></li>
+        <li><span class="n">سفن أب</span><span class="u">1.47 لتر</span><span class="p">38.75 ج</span></li>
+        <li><span class="n">سفن أب</span><span class="u">390 مل</span><span class="p">11.95 ج</span></li>
+        <li><span class="n">فانتا برتقال</span><span class="u">2.45 لتر</span><span class="p">42.75 ج</span></li>
+        <li><span class="n">شويبس خوخ</span><span class="u">950 مل</span><span class="p">28.95 ج</span></li>
+        <li><span class="n">ريد بول</span><span class="u">250 مل</span><span class="p">54.95 ج</span></li>
+        <li><span class="n">ريد بول بدون سكر</span><span class="u">250 مل</span><span class="p">54.95 ج</span></li>
+        <li><span class="n">سبرايت</span><span class="u">2.45 لتر</span><span class="p">42.75 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>سناكس وحلويات <span class="seocat-count">3 منتج</span></h3>
+      <ul>
+        <li><span class="n">أوريو</span><span class="u">12 قطعة</span><span class="p">94.95 ج</span></li>
+        <li><span class="n">فيريرو روشيه</span><span class="u">عبوة</span><span class="p">69.95 ج</span></li>
+        <li><span class="n">كيك لارش</span><span class="u">6 قطع</span><span class="p">94.95 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>مجمدات <span class="seocat-count">1 منتج</span></h3>
+      <ul>
+        <li><span class="n">ستربس أطياب</span><span class="u">1 كيلو</span><span class="p">327.5 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>عناية شخصية <span class="seocat-count">3 منتج</span></h3>
+      <ul>
+        <li><span class="n">صابون لوكس</span><span class="u">4 قطع × 115 جم</span><span class="p">94.95 ج</span></li>
+        <li><span class="n">فوط أولويز ماكسي</span><span class="u">24 قطعة</span><span class="p">79.95 ج</span></li>
+        <li><span class="n">شامبو إلفيف</span><span class="u">400 مل</span><span class="p">139.95 ج</span></li>
+      </ul>
+    </section>
+    <section class="seocat-cat">
+      <h3>منظفات <span class="seocat-count">9 منتج</span></h3>
+      <ul>
+        <li><span class="n">مسحوق تايد أوتوماتيك</span><span class="u">8 كيلو</span><span class="p">419.95 ج</span></li>
+        <li><span class="n">مسحوق أوكسي أوتوماتيك</span><span class="u">4 كيلو</span><span class="p">279.95 ج</span></li>
+        <li><span class="n">مسحوق أوكسي يدوي</span><span class="u">1.5 كيلو</span><span class="p">119.95 ج</span></li>
+        <li><span class="n">منظف زجاج جلاسي</span><span class="u">600 مل + 600 مل غيار</span><span class="p">59.95 ج</span></li>
+        <li><span class="n">منظف سبيد فلاش</span><span class="u">900 جم</span><span class="p">23.95 ج</span></li>
+        <li><span class="n">معطر منسوجات فيلفيتا</span><span class="u">3 لتر</span><span class="p">109.95 ج</span></li>
+        <li><span class="n">مساعد شطف لودفيك</span><span class="u">300 مل</span><span class="p">149.95 ج</span></li>
+        <li><span class="n">مسحوق غسالة أطباق لودفيك</span><span class="u">1 كيلو</span><span class="p">249.95 ج</span></li>
+        <li><span class="n">منظف تواليت ماكسيل</span><span class="u">500 مل</span><span class="p">49.95 ج</span></li>
+      </ul>
+    </section>
+  </div>
+  <p class="seocat-more"><a href="#" onclick="go('store','s5');return false">اتفرج على المنتجات واطلب من كازيون ماركت</a></p>
+</section>
+</main>
 <div class="tabbar"><div class="wrap">
  <button class="tab" data-v="profile" onclick="go('profile')"><span class="ic">👤</span>الملف</button>
  <button class="tab" data-v="support" onclick="go('support')"><span class="ic">💬</span>الدعم</button>
@@ -611,4 +732,4 @@ loadStores();
 checkSession();
 </script>
 </body>
-</html>
+       </html>
