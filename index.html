@@ -925,7 +925,7 @@ async function authSubmit(fn){
   }
   try{const oldPh=localStorage.getItem('alexshop_phone');if(oldPh&&oldPh!==d.phone){localStorage.removeItem('alexshop_orders');localStorage.removeItem('alexshop_last_order')}}catch(_){}
   saveSession(d.token,d.phone,d.name||nm);
-  if(fn==='signup_customer'&&em){try{await saveEmail(d.token,em,mk)}catch(_){}}
+  if(fn==='signup_customer'&&em){try{await saveEmail(d.token,em,mk);fetch(SUPABASE_URL+'/functions/v1/welcome-email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:d.token})}).catch(()=>{})}catch(_){}}
   authMode='login';render();
  }catch(x){
   btn.disabled=false;btn.textContent=fn==='signup_customer'?'إنشاء الحساب':'دخول';
@@ -1068,4 +1068,4 @@ loadStores();
 checkSession();
 </script>
 </body>
- </html>
+</html>
