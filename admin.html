@@ -356,13 +356,13 @@ function renderMail(){
  app.innerHTML=`<div class="panel">
  <div class="refreshbar"><h2>✉️ الإيميلات</h2>
  <button class="btn sm gray" onclick="loadEmails()">🔄 تحديث</button></div>
- <div class="note">عملاء سابوا إيميل: <b>${EMAILS.length}</b> — منهم وافقوا يستلموا عروض: <b>${opted}</b>. الإرسال للموافقين بس. الحد الأقصى 100 إيميل في المرة، وخدمة الإرسال المجانية 300 في اليوم.</div>
+ <div class="note">عملاء سابوا إيميل: <b>${EMAILS.length}</b> — منهم وافقوا يستلموا عروض: <b>${opted}</b>. الإرسال للموافقين بس. الحد الأقصى 90 إيميل في المرة، وجيميل بيسمح بـ 100 إيميل في اليوم.</div>
  <label>العنوان</label><input id="mSub" maxlength="150" placeholder="مثلاً: عرض اليوم من أليكس شوب">
  <label>الرسالة (نص عادي)</label><textarea id="mBody" rows="6" maxlength="5000" style="width:100%;padding:9px 11px;border:1.5px solid #d1d5db;border-radius:9px;font-size:.95rem;font-family:inherit" placeholder="اكتب رسالتك هنا"></textarea>
  <div class="empty" style="padding:8px 0;font-size:.8rem">كل إيميل بيوصل معاه رابط إلغاء اشتراك تلقائي. جرّب «إرسال تجريبي» الأول، بيوصل لإيميل حسابك أنت بس.</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button class="btn gray" id="mTest" onclick="sendMail('test')">إرسال تجريبي لإيميلي</button>
-  <button class="btn" id="mSend" onclick="sendMail('send')"${opted?'':' disabled'}>إرسال للموافقين (${Math.min(opted,100)})</button>
+  <button class="btn" id="mSend" onclick="sendMail('send')"${opted?'':' disabled'}>إرسال للموافقين (${Math.min(opted,90)})</button>
  </div></div>
  <div class="panel"><h2 style="margin-bottom:8px">القايمة (${EMAILS.length})</h2>
  ${EMAILS.length?`<table><tr><th>الموبايل</th><th>الاسم</th><th>الإيميل</th><th>عروض</th></tr>
@@ -375,7 +375,7 @@ async function sendMail(mode){
  if(!sub)return alert('اكتب العنوان');
  if(!body)return alert('اكتب الرسالة');
  if(mode==='send'){
-  const n=Math.min(EMAILS.filter(c=>c.marketing_opt_in).length,100);
+  const n=Math.min(EMAILS.filter(c=>c.marketing_opt_in).length,90);
   if(!n)return alert('مفيش حد موافق على العروض');
   if(!confirm('هتبعت الإيميل ده لـ '+n+' عميل موافقين على العروض. تأكيد؟'))return;
  }
