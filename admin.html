@@ -68,6 +68,7 @@ summary{cursor:pointer;font-weight:700;font-size:.88rem;color:#15803d}
   <button id="tStores" onclick="tab('stores')">المتاجر والمنتجات</button>
   <button id="tCodes" onclick="tab('codes')">أكواد الخصم</button>
   <button id="tOffers" onclick="tab('offers')">🔥 العروض</button>
+  <button id="tMail" onclick="tab('mail')">✉️ الإيميلات</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
   <button onclick="logout()">خروج</button>
@@ -81,7 +82,7 @@ const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
 const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 // ============================================================
 let TOKEN=null, REFRESH=null;
-let OFFERS=[], ORDERS=[], STORES=[], CODES=[], DRIVERS=[], MSGS=[], cur='orders', selStore=null;
+let EMAILS=[], mailBusy=false, OFFERS=[], ORDERS=[], STORES=[], CODES=[], DRIVERS=[], MSGS=[], cur='orders', selStore=null;
 const DRV_URL=location.href.replace(/[^\/]*$/,'driver.html?t=');
 function waNum(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('0'))d='2'+d;return d}
 function copyTxt(t,okMsg){
@@ -142,7 +143,7 @@ document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')
 async function showPanel(){
  document.getElementById('gate').style.display='none';
  document.getElementById('panel').style.display='block';
- await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadOffers()]);
+ await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadOffers(),loadEmails()]);
  render();
 }
 function tab(t){
@@ -151,6 +152,7 @@ function tab(t){
  document.getElementById('tStores').className=t==='stores'?'on':'';
  document.getElementById('tCodes').className=t==='codes'?'on':'';
  document.getElementById('tOffers').className=t==='offers'?'on':'';
+ document.getElementById('tMail').className=t==='mail'?'on':'';
  document.getElementById('tSupport').className=t==='support'?'on':'';
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
  render();
@@ -187,7 +189,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():renderCodes()}
+function render(){cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():renderCodes()}
 async function loadSupport(){
  const r=await api('/rest/v1/support_messages?select=*&order=created_at.desc',{headers:hdrs()});
  if(r.ok)MSGS=await r.json();
@@ -340,6 +342,57 @@ async function delCode(code){
 }
 
 // ===== العروض (الخصم بيتطبق على السيرفر، والموقع بيعرض عداد حقيقي لحد وقت الانتهاء) =====
+
+// ===== الإيميلات: قايمة العملاء اللي سابوا إيميل + إرسال (المفتاح على السيرفر بس، مش في الصفحة) =====
+async function loadEmails(){
+ try{
+  const r=await api('/rest/v1/rpc/admin_customer_emails',{method:'POST',headers:hdrs(true),body:'{}'});
+  if(r.ok)EMAILS=await r.json();
+ }catch(e){}
+ if(cur==='mail')render();
+}
+function renderMail(){
+ const opted=EMAILS.filter(c=>c.marketing_opt_in).length;
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>✉️ الإيميلات</h2>
+ <button class="btn sm gray" onclick="loadEmails()">🔄 تحديث</button></div>
+ <div class="note">عملاء سابوا إيميل: <b>${EMAILS.length}</b> — منهم وافقوا يستلموا عروض: <b>${opted}</b>. الإرسال للموافقين بس. الحد الأقصى 100 إيميل في المرة، وخدمة الإرسال المجانية 300 في اليوم.</div>
+ <label>العنوان</label><input id="mSub" maxlength="150" placeholder="مثلاً: عرض اليوم من أليكس شوب">
+ <label>الرسالة (نص عادي)</label><textarea id="mBody" rows="6" maxlength="5000" style="width:100%;padding:9px 11px;border:1.5px solid #d1d5db;border-radius:9px;font-size:.95rem;font-family:inherit" placeholder="اكتب رسالتك هنا"></textarea>
+ <div class="empty" style="padding:8px 0;font-size:.8rem">كل إيميل بيوصل معاه رابط إلغاء اشتراك تلقائي. جرّب «إرسال تجريبي» الأول، بيوصل لإيميل حسابك أنت بس.</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="btn gray" id="mTest" onclick="sendMail('test')">إرسال تجريبي لإيميلي</button>
+  <button class="btn" id="mSend" onclick="sendMail('send')"${opted?'':' disabled'}>إرسال للموافقين (${Math.min(opted,100)})</button>
+ </div></div>
+ <div class="panel"><h2 style="margin-bottom:8px">القايمة (${EMAILS.length})</h2>
+ ${EMAILS.length?`<table><tr><th>الموبايل</th><th>الاسم</th><th>الإيميل</th><th>عروض</th></tr>
+ ${EMAILS.map(c=>`<tr><td dir="ltr">${esc(c.phone)}</td><td>${esc(c.name||'—')}</td><td dir="ltr">${esc(c.email)}</td><td>${c.marketing_opt_in?'✅':'—'}</td></tr>`).join('')}</table>`:'<div class="empty">لسه مفيش حد سايب إيميل.</div>'}
+ </div>`;
+}
+async function sendMail(mode){
+ if(mailBusy)return;
+ const sub=document.getElementById('mSub').value.trim(),body=document.getElementById('mBody').value.trim();
+ if(!sub)return alert('اكتب العنوان');
+ if(!body)return alert('اكتب الرسالة');
+ if(mode==='send'){
+  const n=Math.min(EMAILS.filter(c=>c.marketing_opt_in).length,100);
+  if(!n)return alert('مفيش حد موافق على العروض');
+  if(!confirm('هتبعت الإيميل ده لـ '+n+' عميل موافقين على العروض. تأكيد؟'))return;
+ }
+ mailBusy=true;
+ const b1=document.getElementById('mTest'),b2=document.getElementById('mSend');b1.disabled=b2.disabled=true;
+ try{
+  const r=await api('/functions/v1/send-email',{method:'POST',headers:hdrs(true),body:JSON.stringify({mode:mode,subject:sub,text:body})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok){
+   console.error('send-email',r.status,d);
+   alert('حصلت مشكلة في الإرسال\n('+r.status+') '+(d&&d.error?String(d.error).slice(0,200):''));
+  }else{
+   alert(mode==='test'?'اتبعت إيميل تجريبي لـ '+d.to:'اتبعت '+d.sent+' إيميل'+(d.failed?' — فشل '+d.failed:''));
+  }
+ }catch(e){alert('حصلت مشكلة في الاتصال، جرّب تاني')}
+ mailBusy=false;if(cur==='mail'){render();if(mode==='test'){document.getElementById('mSub').value=sub;document.getElementById('mBody').value=body}}
+}
 async function loadOffers(){
  try{
   const r=await api('/rest/v1/offers?select=*&order=ends_at',{headers:hdrs()});
@@ -405,14 +458,14 @@ async function addOffer(){
  if(!confirm('عرض على «'+p.name+'»: من '+fmtM(p.price)+' ج إلى '+fmtM(price)+' ج لمدة '+hours+' ساعة. تأكيد؟'))return;
  try{
   const r=await api('/rest/v1/offers?on_conflict=store_id,product_id',{method:'POST',headers:{...hdrs(true),Prefer:'resolution=merge-duplicates'},body:JSON.stringify({store_id:sid,product_id:pid,offer_price:price,starts_at:now.toISOString(),ends_at:ends.toISOString(),active:true})});
-  if(!r.ok)throw 0;
+  if(!r.ok){const t=await r.text();console.error('offers',r.status,t);return alert('حصلت مشكلة في إضافة العرض\n('+r.status+') '+t.slice(0,180))}
   await loadOffers();
  }catch(e){alert('حصلت مشكلة في إضافة العرض')}
 }
 async function toggleOffer(id,on){
  try{
   const r=await api('/rest/v1/offers?id=eq.'+id,{method:'PATCH',headers:hdrs(true),body:JSON.stringify({active:on})});
-  if(!r.ok)throw 0;
+  if(!r.ok){const t=await r.text();console.error('offers',r.status,t);return alert('حصلت مشكلة في تحديث العرض\n('+r.status+') '+t.slice(0,180))}
   await loadOffers();
  }catch(e){alert('حصلت مشكلة في تحديث العرض')}
 }
@@ -420,7 +473,7 @@ async function delOffer(id){
  if(!confirm('تحذف العرض ده؟'))return;
  try{
   const r=await api('/rest/v1/offers?id=eq.'+id,{method:'DELETE',headers:hdrs()});
-  if(!r.ok)throw 0;
+  if(!r.ok){const t=await r.text();console.error('offers',r.status,t);return alert('حصلت مشكلة في حذف العرض\n('+r.status+') '+t.slice(0,180))}
   await loadOffers();
  }catch(e){alert('حصلت مشكلة في حذف العرض')}
 }
