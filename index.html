@@ -258,6 +258,34 @@ body.light .wbanner b{color:var(--gold)}
 .emptyst h3{font-family:'El Messiri',serif;margin:10px 0 6px}
 .emptyst p{color:var(--muted);font-size:.84rem;margin-bottom:14px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== v18: مفضلة، اطلب تاني، مقترحات، شريط حالة الطلب ===== */
+.prod{position:relative}
+.heart{position:absolute;top:6px;inset-inline-end:8px;width:30px;height:30px;border-radius:50%;border:none;background:color-mix(in srgb,var(--bg) 70%,transparent);color:var(--muted);font-size:1.05rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s,color .15s}
+.heart.on{color:#f4506e}
+.heart.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.tabbar .wrap{grid-template-columns:repeat(5,1fr)}
+.hscroll{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
+.rc{flex:none;width:150px;scroll-snap-align:start;background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--border);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.rc .rimg{width:100%;height:92px;border-radius:12px;object-fit:cover;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:1.8rem;opacity:.9}
+.rc .rn{font-weight:700;font-size:.82rem;line-height:1.5;height:2.6em;overflow:hidden}
+.rc .rw{font-size:.66rem;color:var(--gold2);font-weight:700}
+body.light .rc .rw{color:var(--gold)}
+.rc .rp{font-family:'El Messiri',serif;color:var(--gold2);font-weight:700;font-size:.92rem}
+body.light .rc .rp{color:var(--gold)}
+.rc .addbtn{padding:7px 0;width:100%;font-size:.8rem}
+.ostrip{margin:4px 0 12px;border:1px solid var(--border2);border-radius:16px;padding:12px 14px;background:linear-gradient(160deg,var(--card),var(--card2));cursor:pointer}
+.ostrip .ot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.84rem;margin-bottom:10px}
+.ostrip .ot span{color:var(--muted);font-size:.76rem}
+.obar{display:flex;align-items:center}
+.obar i{width:20px;height:20px;border-radius:50%;border:2px solid var(--border2);flex:none;display:flex;align-items:center;justify-content:center;font-size:.6rem;font-style:normal;color:var(--golddk)}
+.obar i.d{background:linear-gradient(135deg,var(--gold2),var(--gold));border-color:transparent}
+.obar i.c{box-shadow:0 0 0 4px rgba(212,175,55,.25);animation:pulse 1.6s ease-in-out infinite}
+.obar u{flex:1;height:2px;background:var(--border2);text-decoration:none}
+.obar u.d{background:var(--gold)}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(212,175,55,.05)}}
+.ordrow .rb{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.ordrow .rb .ghostbtn{padding:5px 12px;font-size:.72rem}
 </style>
 </head>
 <body>
@@ -290,6 +318,7 @@ body.light .wbanner b{color:var(--gold)}
  <button class="tab" data-v="profile" onclick="go('profile')"><span class="ic">👤</span>الملف</button>
  <button class="tab" data-v="support" onclick="go('support')"><span class="ic">💬</span>الدعم</button>
  <button class="tab" data-v="order" onclick="go('home')"><span class="ic">🛍</span>اطلب</button>
+ <button class="tab" data-v="wish" onclick="go('wish')"><span class="ic">♥</span>المفضلة</button>
  <button class="tab" data-v="settings" onclick="go('settings')"><span class="ic">⚙️</span>الإعدادات</button>
 </div></div>
 <script>
@@ -309,6 +338,83 @@ let STORES=DEFAULT_STORES;
 let IMGMAP={};
 let STORECAT={};
 function setCat(sid,c){STORECAT[sid]=c;render()}
+// ===== v18: مفضلة / اطلب تاني / مقترحات / حالة الطلب (كله من بيانات حقيقية على جهاز العميل وقاعدة البيانات) =====
+const K_WISH='alexshop_wish';
+function getWish(){try{const a=JSON.parse(localStorage.getItem(K_WISH));return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return[]}}
+function setWish(a){try{localStorage.setItem(K_WISH,JSON.stringify(a.slice(0,200)))}catch(e){}}
+function isWish(pid){return getWish().includes(pid)}
+function toggleWish(pid,ev){
+ if(ev)ev.stopPropagation();
+ let a=getWish();const on=a.includes(pid);
+ a=on?a.filter(x=>x!==pid):[pid,...a];setWish(a);
+ const p=findProd(pid);
+ toast(on?'اتشال من المفضلة':'♥ اتضاف للمفضلة: '+(p?p.name:''));
+ if(state.view==='wish'){render();return}
+ document.querySelectorAll('.heart[data-w="'+pid+'"]').forEach(b=>{b.classList.toggle('on',!on);b.textContent=on?'♡':'♥';b.classList.remove('pop');void b.offsetWidth;if(!on)b.classList.add('pop')});
+}
+function recommend(n){
+ const score={},prior={},wish=new Set(getWish()),inCart=new Set(getCart().map(i=>i.id));
+ const add=(pid,w)=>{const p=findProd(pid);if(!p||!p.cat)return;const k=p.storeId+'|'+p.cat;score[k]=(score[k]||0)+w};
+ wish.forEach(pid=>add(pid,2));
+ getCart().forEach(i=>add(i.id,1));
+ getOrders().forEach(o=>(o.lines||[]).forEach(l=>{add(l.id,Math.min(6,2*(l.qty||1)));prior[l.id]=1}));
+ if(!Object.keys(score).length)return[];
+ const out=[];
+ for(const s of getStores())for(const p of s.products){
+  const pid=s.id+'/'+p.id;if(inCart.has(pid))continue;
+  let sc=score[s.id+'|'+p.cat]||0,why='من أقسام بتحبها';
+  if(wish.has(pid)){sc+=50;why='♥ في مفضلتك'}
+  if(prior[pid]){sc+=100;why='طلبته قبل كده'}
+  if(sc>0)out.push({s,p,pid,sc,why});
+ }
+ out.sort((a,b)=>b.sc-a.sc);
+ return out.slice(0,n);
+}
+function recsHtml(){
+ let r=[];try{r=recommend(8)}catch(e){}
+ if(!r.length)return'';
+ return `<div class="sec"><h2>مقترحة ليك</h2></div><div class="hscroll">`+r.map(({s,p,pid,why})=>`<div class="rc" data-rec="${pid}">
+  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;rimg&quot;>🛍</div>'">`:'<div class="rimg">🛍</div>'}
+  <div class="rw">${why}</div><div class="rn">${esc(p.name)}</div><div class="rp">${fmtM(p.price)} ج</div>
+  <button class="addbtn" onclick="qAdd('${pid}')">ضيف</button></div>`).join('')+`</div>`;
+}
+function reorder(i){
+ const o=getOrders()[i];if(!o||!Array.isArray(o.lines)||!o.lines.length)return;
+ const c=getCart();let added=0,skipped=0;
+ for(const l of o.lines){
+  const p=findProd(l.id);if(!p){skipped++;continue}
+  const q=Math.min(50,Math.max(1,parseInt(l.qty)||1));
+  const f=c.find(x=>x.id===l.id);
+  if(f)f.qty=Math.min(50,f.qty+q);else c.push({id:l.id,qty:q});
+  added++;
+ }
+ setCart(c);
+ toast(added?('🔁 اتضاف '+added+' منتج للسلة'+(skipped?' — '+skipped+' مبقوش متاحين':'')):'المنتجات دي مبقتش متاحة');
+ if(added)go('cart');
+}
+let STRIPC=null;
+async function loadStrip(){
+ if(!document.getElementById('ostrip'))return;
+ let id,ph;try{id=localStorage.getItem('alexshop_last_order');ph=localStorage.getItem('alexshop_phone')}catch(e){return}
+ if(!id||!ph||!/^\d+$/.test(id))return;
+ let o=(STRIPC&&STRIPC.id===id&&Date.now()-STRIPC.t<60000)?STRIPC.o:null;
+ if(!o){
+  try{
+   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_order_status',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:parseInt(id,10),p_phone:ph})});
+   if(!r.ok)return;o=await r.json();STRIPC={id,t:Date.now(),o};
+  }catch(e){return}
+ }
+ const box=document.getElementById('ostrip');if(!box||!o)return;
+ const STEPS=['جديد','مقبول','اتجهز','خرج للتوصيل','اتسلّم'];
+ const age=Date.now()-new Date(o.created_at).getTime();
+ const done=o.status==='اتسلّم',canc=o.status==='ملغي';
+ if(((done||canc)&&age>43200000)||age>259200000)return;
+ const idx=STEPS.indexOf(o.status);if(!canc&&idx<0)return;
+ const msgs=['اتسجّل وبنراجعه','اتقبل وبنجهزه','اتجهز ومستني الكابتن','خرج للتوصيل، في الطريق ليك 🛵','اتسلّم، بالهنا والشفا 🎉'];
+ box.innerHTML=canc?`<div class="ostrip" onclick="location.href='track.html?o=${o.id}'"><div class="ot"><b>طلبك AX-${o.id}</b><span>الطلب اتلغى</span></div></div>`
+  :`<div class="ostrip" onclick="location.href='track.html?o=${o.id}'"><div class="ot"><b>طلبك AX-${o.id}</b><span>${msgs[idx]}</span></div><div class="obar">`+STEPS.map((x,k)=>(k?`<u class="${k<=idx?'d':''}"></u>`:'')+`<i class="${k<idx?'d':k===idx?'d c':''}">${k<idx?'✓':''}</i>`).join('')+`</div></div>`;
+}
+
 // ===== v17: توست، شريط سلة، بحث فوري، كارت منتج =====
 let _tt;
 function toast(m){const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),1800)}
@@ -328,6 +434,7 @@ function prodCard(s,p){
  const pid=s.id+'/'+p.id,q=cartQty(pid);
  return `<div class="prod" data-pid="${pid}">
   ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;pimg ph&quot;>🛍</div>'">`:'<div class="pimg ph">🛍</div>'}
+  <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" onclick="toggleWish('${pid}',event)">${isWish(pid)?'♥':'♡'}</button>
   <div class="info"><div class="name">${esc(p.name)}</div><div class="unit">${esc(p.unit)}</div><div class="price">${fmtM(p.price)} ج</div></div>
   ${q===0?`<button class="addbtn" onclick="addToCart('${pid}')">ضيف</button>`
    :`<div class="stepper"><button onclick="addToCart('${pid}')">+</button><span class="q">${q}</span><button onclick="decCart('${pid}')">−</button></div>`}
@@ -353,7 +460,7 @@ function doSearch(v,keep){
    <div class="pr">${fmtM(p.price)} ج</div>
    ${qn===0?`<button class="addbtn" onclick="qAdd('${pid}')">ضيف</button>`:`<div class="stepper"><button onclick="qAdd('${pid}')">+</button><span class="q">${qn}</span><button onclick="qDec('${pid}')">−</button></div>`}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
 }
-function qAdd(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid)}
+function qAdd(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
 function qDec(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);refreshMini();doSearch(SEARCHQ,true)}
 function welcomeBanner(){
  try{if(getOrders().length||getToken())return''}catch(e){return''}
@@ -404,7 +511,7 @@ const app=document.getElementById('app');
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
 function markTab(){
  let v=state.view;
- let t=(v==='profile'||v==='support'||v==='settings')?v:'order';
+ let t=(v==='profile'||v==='support'||v==='settings'||v==='wish')?v:'order';
  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===t));
 }
 let LOADING=true,lastKey='',SEARCHQ='';
@@ -412,7 +519,8 @@ function render(){
  const k=state.view+'|'+(state.arg||'');
  _render();
  if(k!==lastKey){lastKey=k;app.classList.remove('pgin');void app.offsetWidth;app.classList.add('pgin')}
- refreshMini();
+  refreshMini();
+ if(state.view==='home')loadStrip();
  if((state.view==='home'||state.view==='store')&&SEARCHQ)doSearch(SEARCHQ,true);
 }
 function _render(){
@@ -421,6 +529,7 @@ function _render(){
  if(state.view==='home'){
   const stores=getStores();
   app.innerHTML=`
+  <div id="ostrip"></div>
   <div class="hero">
    <div class="kicker">ALEX SHOP · العجمي</div>
    <h1>كل اللي تحتاجه من محلات منطقتك<br>يوصلك لباب البيت</h1>
@@ -435,7 +544,8 @@ function _render(){
    <div class="icon">${iconHtml(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
    <div class="meta"><span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span><span class="badge">${s.products.length} منتج</span></div></div>
-  </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}`;
+  </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
+  ${recsHtml()}`;
  }
  else if(state.view==='store'){
   const s=getStores().find(x=>x.id===state.arg);if(!s)return go('home');
@@ -555,14 +665,19 @@ function _render(){
   </div>
   <div class="sec"><h2>آخر طلباتك</h2></div>
   ${orders.length?`<div class="panel">
-   ${orders.slice(0,5).map(o=>`<div class="ordrow" onclick="location.href='track.html?o=${encodeURIComponent(o.id)}'">
+   ${orders.slice(0,5).map((o,oi)=>`<div class="ordrow" onclick="location.href='track.html?o=${encodeURIComponent(o.id)}'">
     <div><div class="t">${esc(o.id)} · ${esc((o.stores||[]).join('، ')||'أليكس شوب')}</div>
     <div class="d">${new Date(o.ts).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})} · ${o.items||0} منتجات</div></div>
-    <span class="amt">${fmtM(o.total)} ج</span></div>`).join('')}
+    <div class="rb"><span class="amt">${fmtM(o.total)} ج</span>${o.lines&&o.lines.length?`<button class="ghostbtn" onclick="event.stopPropagation();reorder(${oi})">🔁 اطلب تاني</button>`:''}</div></div>`).join('')}
   </div>
   <div class="notecard">دوس على أي طلب عشان تتابع حالته.<br>طلباتك وبياناتك محفوظة على جهازك ده بس — مفيش حد يقدر يشوفها برقمك.</div>`
   :`<div class="empty">لسه مفيش طلبات من الجهاز ده 🌱<br><br><button class="addbtn" onclick="go('home')">ابدأ أول طلب</button></div>
   <div class="notecard">أول ما تطلب، طلباتك هتتحفظ هنا على جهازك بس — مش على السيرفر.</div>`}`:''}`;
+ }
+ else if(state.view==='wish'){
+  const items=getWish().map(pid=>{const p=findProd(pid);return p?{s:{id:p.storeId,name:p.storeName},p}:null}).filter(Boolean);
+  app.innerHTML=`<div class="panel"><h2>♥ المفضلة</h2><div class="sub">المنتجات اللي حفظتها. محفوظة على جهازك ده بس.</div></div>`+
+   (items.length?items.map(({s,p})=>prodCard(s,p)).join(''):`<div class="emptyst"><div class="big">♡</div><h3>مفيش حاجة في المفضلة</h3><p>دوس على القلب ♡ في أي منتج عشان تلاقيه هنا بسرعة.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" onclick="go('home')">اتفرج على المحلات</button></div>`);
  }
  else if(state.view==='support'){
   const waNum=SUPPORT_WA;
@@ -790,7 +905,7 @@ async function placeOrder(){
    localStorage.setItem('alexshop_phone',ph);
    localStorage.setItem('alexshop_name',n);
    localStorage.setItem('alexshop_last_order',String(newId));
-   saveOrderRec({id:'AX-'+newId,ts:Date.now(),total:total,items:items.reduce((s,i)=>s+i.qty,0),stores:[...new Set(items.map(i=>i.store))]});
+   saveOrderRec({id:'AX-'+newId,ts:Date.now(),total:total,items:items.reduce((s,i)=>s+i.qty,0),stores:[...new Set(items.map(i=>i.store))],lines:c.map(i=>({id:i.id,qty:i.qty}))});
   }catch(e){}
   go('confirm',{id:'AX-'+newId,name:n,total:total,payment:pay,discount:disc});
  }catch(e){
