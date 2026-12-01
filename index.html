@@ -81,6 +81,8 @@ main{max-width:720px;margin:0 auto;padding:16px 16px 110px}
 .store{background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px;cursor:pointer;display:flex;gap:14px;align-items:center;transition:transform .15s}
 .store:active{transform:scale(.985)}
 .store .icon{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(212,175,55,.15),transparent);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:1.55rem;flex-shrink:0}
+.store .icon img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.picon{width:32px;height:32px;border-radius:50%;object-fit:cover;vertical-align:-9px;border:1px solid var(--border2)}
 .store h3{font-family:'El Messiri',serif;font-size:1.08rem;font-weight:600}
 .store .meta{font-size:.76rem;color:var(--muted);margin-top:3px}
 .badge{display:inline-block;font-size:.68rem;color:var(--gold2);border:1px solid var(--border2);border-radius:999px;padding:3px 10px;font-weight:700;margin-inline-end:5px;margin-top:5px}
@@ -311,6 +313,7 @@ let state={view:'home'};
 let geoLat=null,geoLng=null;
 const app=document.getElementById('app');
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function sIcon(s,cls){const v=String(s.icon||'').trim();if(/\.(png|jpe?g|webp|svg)(\?.*)?$/i.test(v))return '<img'+(cls?' class="'+cls+'"':'')+' src="'+esc(v)+'" alt="'+esc(s.name)+'" loading="lazy" onerror="this.remove()">';return esc(v||'🏪')}
 function markTab(){
  let v=state.view;
  let t=(v==='profile'||v==='support'||v==='settings')?v:'order';
@@ -330,7 +333,7 @@ function render(){
   </div>
   <div class="sec"><h2>المحلات</h2></div>
   ${stores.map(s=>`<div class="store" onclick="go('store','${s.id}')">
-   <div class="icon">${s.icon||'🏪'}</div>
+   <div class="icon">${sIcon(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
    <div class="meta"><span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span></div></div>
   </div>`).join('')||'<div class="empty">مفيش محلات لسه</div>'}`;
@@ -342,7 +345,7 @@ function render(){
   const plist=cur?s.products.filter(p=>p.cat===cur):s.products;
   app.innerHTML=`
   <button class="back" onclick="go('home')">→ رجوع للمحلات</button>
-  <div class="panel"><h2>${s.icon||'🏪'} ${esc(s.name)}</h2>
+  <div class="panel"><h2>${sIcon(s,'picon')} ${esc(s.name)}</h2>
   <div class="sub">${esc(s.cat)} · ⏱ ${esc(s.time)} · حد أدنى ${fmtM(s.min)} ج</div></div>
   ${cats.length?`<div class="cattabs"><button class="ctab${cur?'':' on'}" onclick="setCat('${s.id}','')">الكل</button>${cats.map(c=>`<button class="ctab${cur===c?' on':''}" onclick="setCat('${s.id}','${c}')">${esc(c)}</button>`).join('')}</div>`:''}
   ${plist.map(p=>{const pid=s.id+'/'+p.id,q=cartQty(pid);return `<div class="prod">
