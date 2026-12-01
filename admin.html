@@ -67,6 +67,7 @@ summary{cursor:pointer;font-weight:700;font-size:.88rem;color:#15803d}
   <button id="tOrders" class="on" onclick="tab('orders')">الطلبات</button>
   <button id="tStores" onclick="tab('stores')">المتاجر والمنتجات</button>
   <button id="tCodes" onclick="tab('codes')">أكواد الخصم</button>
+  <button id="tOffers" onclick="tab('offers')">🔥 العروض</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
   <button onclick="logout()">خروج</button>
@@ -80,7 +81,7 @@ const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
 const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 // ============================================================
 let TOKEN=null, REFRESH=null;
-let ORDERS=[], STORES=[], CODES=[], DRIVERS=[], MSGS=[], cur='orders', selStore=null;
+let OFFERS=[], ORDERS=[], STORES=[], CODES=[], DRIVERS=[], MSGS=[], cur='orders', selStore=null;
 const DRV_URL=location.href.replace(/[^\/]*$/,'driver.html?t=');
 function waNum(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('0'))d='2'+d;return d}
 function copyTxt(t,okMsg){
@@ -141,7 +142,7 @@ document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')
 async function showPanel(){
  document.getElementById('gate').style.display='none';
  document.getElementById('panel').style.display='block';
- await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport()]);
+ await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadOffers()]);
  render();
 }
 function tab(t){
@@ -149,6 +150,7 @@ function tab(t){
  document.getElementById('tOrders').className=t==='orders'?'on':'';
  document.getElementById('tStores').className=t==='stores'?'on':'';
  document.getElementById('tCodes').className=t==='codes'?'on':'';
+ document.getElementById('tOffers').className=t==='offers'?'on':'';
  document.getElementById('tSupport').className=t==='support'?'on':'';
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
  render();
@@ -185,7 +187,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='orders'?renderOrders():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():renderCodes()}
+function render(){cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():renderCodes()}
 async function loadSupport(){
  const r=await api('/rest/v1/support_messages?select=*&order=created_at.desc',{headers:hdrs()});
  if(r.ok)MSGS=await r.json();
@@ -336,6 +338,92 @@ async function delCode(code){
   await loadCodes();
  }catch(e){alert('حصلت مشكلة في حذف الكود')}
 }
+
+// ===== العروض (الخصم بيتطبق على السيرفر، والموقع بيعرض عداد حقيقي لحد وقت الانتهاء) =====
+async function loadOffers(){
+ try{
+  const r=await api('/rest/v1/offers?select=*&order=ends_at',{headers:hdrs()});
+  if(!r.ok)throw 0;
+  OFFERS=await r.json();
+ }catch(e){}
+ if(cur==='offers')render();
+}
+function offerProd(o){
+ const st=STORES.find(x=>x.id===o.store_id);
+ const p=st&&st.products.find(x=>x.id===o.product_id);
+ return {st,p};
+}
+function offerState(o){
+ const now=Date.now(),a=new Date(o.starts_at).getTime(),b=new Date(o.ends_at).getTime();
+ if(!o.active)return '⏸ متوقف';
+ if(now>=b)return '⌛ خلص';
+ if(now<a)return '🕓 لسه مبدأش';
+ return '✅ شغال';
+}
+function offProdOptions(){
+ const sid=document.getElementById('noStore').value;
+ const st=STORES.find(x=>x.id===sid);
+ document.getElementById('noProd').innerHTML=st?st.products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' — '+esc(p.unit)+' ('+fmtM(p.price)+' ج)</option>').join(''):'';
+}
+function renderOffers(){
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>🔥 العروض (${OFFERS.length})</h2>
+ <button class="btn sm gray" onclick="loadOffers()">🔄 تحديث</button></div>
+ ${OFFERS.length?`<table><tr><th>المنتج</th><th>السعر الحالي</th><th>سعر العرض</th><th>الحالة</th><th>بينتهي</th><th></th></tr>
+ ${OFFERS.map(o=>{const {st,p}=offerProd(o);return `<tr>
+  <td><b>${p?esc(p.name):'(منتج اتحذف)'}</b><br><small>${st?esc(st.name):''}</small></td>
+  <td>${p?fmtM(p.price)+' ج':'—'}</td>
+  <td><b>${fmtM(o.offer_price)} ج</b>${p&&p.price>0?'<br><small>خصم '+Math.round((1-o.offer_price/p.price)*100)+'%</small>':''}</td>
+  <td>${offerState(o)}</td>
+  <td><small>${new Date(o.ends_at).toLocaleString('ar-EG')}</small></td>
+  <td><button class="btn sm gray" onclick="toggleOffer(${o.id},${!o.active})">${o.active?'أوقف':'شغّل'}</button>
+      <button class="btn sm red" onclick="delOffer(${o.id})">حذف</button></td></tr>`}).join('')}
+ </table>`:'<div class="empty">مفيش عروض لسه. الموقع مش بيعرض قسم عروض غير لما يبقى فيه عرض شغال.</div>'}
+ <details open><summary>➕ ضيف عرض جديد</summary>
+  <div class="grid2">
+   <div><label>المتجر</label><select id="noStore" onchange="offProdOptions()">${STORES.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')}</select></div>
+   <div><label>المنتج</label><select id="noProd"></select></div>
+   <div><label>سعر العرض (جنيه)</label><input id="noPrice" type="number" step="0.5" min="0.5"></div>
+   <div><label>العرض بينتهي بعد</label><select id="noHours">
+     <option value="3">3 ساعات</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option>
+     <option value="24" selected>24 ساعة</option><option value="48">48 ساعة</option><option value="72">3 أيام</option><option value="168">أسبوع</option></select></div>
+  </div>
+  <div class="empty" style="padding:8px 0;font-size:.8rem">سعر العرض لازم يكون أقل من السعر الحالي. لو في عرض تاني على نفس المنتج هيتبدل بالجديد. لما العرض يخلص السعر بيرجع لسعره العادي لوحده.</div>
+  <button class="btn" onclick="addOffer()">ضيف العرض</button>
+ </details>
+ </div>`;
+ offProdOptions();
+}
+async function addOffer(){
+ const sid=document.getElementById('noStore').value,pid=document.getElementById('noProd').value;
+ const price=parseFloat(document.getElementById('noPrice').value),hours=parseInt(document.getElementById('noHours').value,10);
+ const st=STORES.find(x=>x.id===sid),p=st&&st.products.find(x=>x.id===pid);
+ if(!p)return alert('اختار المتجر والمنتج');
+ if(isNaN(price)||price<=0)return alert('اكتب سعر العرض');
+ if(price>=p.price)return alert('سعر العرض لازم يكون أقل من السعر الحالي ('+fmtM(p.price)+' ج)');
+ const now=new Date(),ends=new Date(now.getTime()+hours*3600000);
+ if(!confirm('عرض على «'+p.name+'»: من '+fmtM(p.price)+' ج إلى '+fmtM(price)+' ج لمدة '+hours+' ساعة. تأكيد؟'))return;
+ try{
+  const r=await api('/rest/v1/offers?on_conflict=store_id,product_id',{method:'POST',headers:{...hdrs(true),Prefer:'resolution=merge-duplicates'},body:JSON.stringify({store_id:sid,product_id:pid,offer_price:price,starts_at:now.toISOString(),ends_at:ends.toISOString(),active:true})});
+  if(!r.ok)throw 0;
+  await loadOffers();
+ }catch(e){alert('حصلت مشكلة في إضافة العرض')}
+}
+async function toggleOffer(id,on){
+ try{
+  const r=await api('/rest/v1/offers?id=eq.'+id,{method:'PATCH',headers:hdrs(true),body:JSON.stringify({active:on})});
+  if(!r.ok)throw 0;
+  await loadOffers();
+ }catch(e){alert('حصلت مشكلة في تحديث العرض')}
+}
+async function delOffer(id){
+ if(!confirm('تحذف العرض ده؟'))return;
+ try{
+  const r=await api('/rest/v1/offers?id=eq.'+id,{method:'DELETE',headers:hdrs()});
+  if(!r.ok)throw 0;
+  await loadOffers();
+ }catch(e){alert('حصلت مشكلة في حذف العرض')}
+}
 function renderSupport(){
  const unread=MSGS.filter(m=>!m.is_read).length;
  app.innerHTML=`<div class="panel">
@@ -434,7 +522,7 @@ async function addProd(sid){
  const n=document.getElementById('npName').value.trim(),u=document.getElementById('npUnit').value.trim(),
        pr=parseFloat(document.getElementById('npPrice').value);
  if(!n||!u||isNaN(pr))return alert('كمّل بيانات المنتج');
- st.products.push({id:'p'+Date.now(),name:n,unit:u,price:pr});
+ st.products.push({id:'p'+Date.now(),name:n,unit:u,price:pr,added_at:new Date().toISOString()});
  try{await saveProducts(st);await loadStores()}catch(e){alert('حصلت مشكلة في إضافة المنتج');await loadStores()}
 }
 async function delProd(sid,pid){
