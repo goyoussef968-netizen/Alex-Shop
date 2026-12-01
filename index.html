@@ -184,9 +184,47 @@ body.light .ordrow .amt{color:var(--gold)}
 .seocat-note{color:var(--muted);font-size:.8rem;line-height:1.7;margin-bottom:12px}
 .seocat-more{text-align:center}
 .seocat-more a{color:var(--gold);font-weight:700;font-size:.9rem;text-decoration:none}
+
+/* ===== نافذة العروض (أول زيارة) ===== */
+#offersPopup{position:fixed;inset:0;z-index:200;background:rgba(5,5,8,.74);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:14px}
+.offsheet{position:relative;width:100%;max-width:660px;max-height:90vh;overflow-y:auto;border-radius:24px;padding:24px 18px 18px;background:radial-gradient(120% 130% at 85% 0%,rgba(212,175,55,.16),transparent 55%),linear-gradient(165deg,var(--card),var(--card2) 75%);border:1px solid var(--border2);box-shadow:0 24px 60px rgba(0,0,0,.5);animation:offpop .35s ease}
+@keyframes offpop{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.offx{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;border:1px solid var(--border2);background:var(--card2);color:var(--gold2);font-size:1.02rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+.offkick{text-align:center;font-size:.7rem;letter-spacing:3px;color:var(--gold);font-weight:700}
+.offtitle{text-align:center;font-family:'El Messiri',serif;font-size:1.55rem;font-weight:700;margin-top:6px;background:linear-gradient(135deg,var(--text),var(--gold2) 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.offsub{text-align:center;color:var(--muted);font-size:.8rem;margin-top:6px;line-height:1.8}
+.offgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px}
+@media(min-width:560px){.offgrid{grid-template-columns:repeat(3,1fr)}}
+.offcard{background:var(--card2);border:1px solid var(--border);border-radius:16px;overflow:hidden;cursor:pointer;transition:transform .15s}
+.offcard:active{transform:scale(.98)}
+.offimgw{position:relative}
+.offimgw img{width:100%;height:104px;object-fit:cover;display:block}
+.offbadge{position:absolute;top:8px;inset-inline-start:8px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk);font-size:.66rem;font-weight:800;border-radius:999px;padding:3px 9px}
+.offbody{padding:9px 10px 11px}
+.offstore{display:inline-block;font-size:.64rem;color:var(--gold2);border:1px solid var(--border2);border-radius:999px;padding:2px 8px;font-weight:700}
+body.light .offstore{color:var(--gold)}
+.offname{font-weight:700;font-size:.86rem;margin-top:6px;line-height:1.5}
+.offunit{font-size:.7rem;color:var(--muted);margin-top:2px}
+.offrow{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px}
+.offprice{font-family:'El Messiri',serif;color:var(--gold2);font-weight:700;font-size:1.04rem}
+body.light .offprice{color:var(--gold)}
+.offadd{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk);border:none;border-radius:999px;padding:6px 13px;font-weight:800;font-size:.76rem;cursor:pointer;flex:none}
+.offcta{width:100%;margin-top:16px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk);border:none;border-radius:999px;padding:13px;font-weight:800;font-size:.95rem;cursor:pointer;box-shadow:0 6px 18px rgba(212,175,55,.25)}
 </style>
 </head>
 <body>
+<!-- ===== نافذة العروض: بتظهر للعميل أول مرة بس ===== -->
+<div id="offersPopup" onclick="if(event.target===this)closeOffers()">
+ <div class="offsheet">
+  <button class="offx" onclick="closeOffers()" aria-label="إغلاق">✕</button>
+  <div class="offkick">✦ أليكس شوب ✦</div>
+  <div class="offtitle">🔥 عروض النهاردة</div>
+  <p class="offsub">عروض حقيقية من محلاتنا — دي نفس الأسعار اللي هتلاقيها جوه الموقع</p>
+  <div class="offgrid" id="offersGrid"></div>
+  <button class="offcta" onclick="closeOffers()">🛍 تصفح كل المحلات واطلب دلوقتي</button>
+ </div>
+</div>
+
 <header><div class="wrap">
 <div class="logo" onclick="go('home')">أليكس شوب<small>توصيل من محلات العجمي لباب بيتك</small></div>
 <div class="hbtns"><button id="trackBtn" onclick="location.href='track.html'">📦 تابع طلبك</button><button id="cartBtn" onclick="go('cart')">السلة <span id="cartCount">0</span></button></div>
@@ -662,7 +700,32 @@ async function placeOrder(){
   alert('حصلت مشكلة في إرسال الطلب. اتأكد من الإنترنت وجرب تاني.');
  }
 }
-loadStores();
+// ================== نافذة العروض (أول زيارة) ==================
+const OFFERS_KEY='alexshop_offers_seen_v1';
+const FEATURED_OFFERS=[['s5','k129'],['s5','k70'],['s5','k79'],['s5','k159'],['s5','k143'],['s5','k146'],['s6','ks5'],['s6','ks1'],['s6','ks28'],['s7','bl1'],['s7','bl9'],['s7','bl23']];
+function closeOffers(){const o=document.getElementById('offersPopup');if(o)o.style.display='none';document.body.style.overflow='';try{localStorage.setItem(OFFERS_KEY,'1')}catch(e){}}
+function openStoreFromOffer(sid){closeOffers();go('store',sid)}
+function showOffersOnce(){
+ try{if(localStorage.getItem(OFFERS_KEY))return}catch(e){}
+ const grid=document.getElementById('offersGrid');if(!grid)return;
+ const cards=[];
+ for(const pair of FEATURED_OFFERS){
+  const sid=pair[0],pid=pair[1];
+  const s=getStores().find(x=>x.id===sid);if(!s)continue;
+  const p=s.products.find(x=>x.id===pid);if(!p)continue;
+  const img=IMGMAP[sid+'/'+pid];
+  cards.push('<div class="offcard" onclick="openStoreFromOffer(\''+sid+'\')">'
+   +(img?'<div class="offimgw"><img src="'+esc(img)+'" alt="'+esc(p.name)+'" loading="lazy" onerror="this.parentNode.remove()"><span class="offbadge">عرض</span></div>':'')
+   +'<div class="offbody"><span class="offstore">'+esc(s.name)+'</span>'
+   +'<div class="offname">'+esc(p.name)+'</div><div class="offunit">'+esc(p.unit||'')+'</div>'
+   +'<div class="offrow"><span class="offprice">'+fmtM(p.price)+' ج</span>'
+   +'<button class="offadd" onclick="event.stopPropagation();addToCart(\''+sid+'/'+pid+'\');this.textContent=\'اتضاف ✓\'">ضيف +</button></div></div></div>');
+ }
+ if(!cards.length)return;
+ grid.innerHTML=cards.join('');
+ const o=document.getElementById('offersPopup');if(o){o.style.display='flex';document.body.style.overflow='hidden'}
+}
+loadStores().then(()=>setTimeout(showOffersOnce,800));
 checkSession();
 </script>
 </body>
