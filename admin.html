@@ -164,6 +164,7 @@ async function loadOrders(){
   ORDERS=await r.json();
  }catch(e){}
  if(cur==='orders')render();
+ loadEmailLogs();
 }
 async function loadStores(){
  try{
@@ -212,6 +213,8 @@ function renderOrders(){
   <div class="items">${(o.items||[]).map(x=>`${esc(x.name)} × ${x.qty} (${fmtM(x.price*x.qty)} ج) — ${esc(x.store)}`).join('<br>')}</div>
   ${o.discount>0?`<div class="meta" style="color:#15803d;font-weight:700">🎟 خصم: −${fmtM(o.discount)} ج${o.discount_code?' ('+esc(o.discount_code)+')':''}</div>`:''}
   <div class="tot">الإجمالي: ${fmtM(o.total)} ج (شامل توصيل ${fmtM(o.fee)} ج)</div>
+  <div class="meta" id="mail-${o.id}">✉️ الإيميل: ...</div>
+  <button class="btn sm gray" style="margin:2px 0 8px" onclick="resendMail(${o.id})">📧 إعادة إرسال إيميل التأكيد</button>
   <div class="drv">
    <select id="ds-${o.id}" class="st" style="width:100%">
     <option value="" ${(!o.driver_id&&!o.driver_name)?'selected':''}>— بدون مندوب —</option>
@@ -392,6 +395,46 @@ async function sendMail(mode){
   }
  }catch(e){alert('حصلت مشكلة في الاتصال، جرّب تاني')}
  mailBusy=false;if(cur==='mail'){render();if(mode==='test'){document.getElementById('mSub').value=sub;document.getElementById('mBody').value=body}}
+}
+// ===== حالة إيميلات الطلبات + إعادة الإرسال =====
+let EMAILLOGS=[];
+async function loadEmailLogs(){
+ try{
+  const r=await api('/rest/v1/rpc/admin_order_emails',{method:'POST',headers:hdrs(true),body:'{}'});
+  if(!r.ok)return;
+  const d=await r.json();
+  if(!d||!d.ok)return;
+  EMAILLOGS=d.logs||[];
+  ORDERS.forEach(o=>paintMailLine(o.id));
+ }catch(e){}
+}
+function mailStateTxt(l){
+ if(!l)return '—';
+ if(l.state==='sent')return 'اتبعت ✅'+(l.sent_at?' '+new Date(l.sent_at).toLocaleString('ar-EG'):'');
+ if(l.state==='queued')return 'بيتبعت ⏳';
+ if(l.state==='skipped')return 'اتخطى (مفيش إيميل)';
+ if(l.state==='failed')return 'فشل ❌ '+esc(l.error||'');
+ return l.state;
+}
+function paintMailLine(id){
+ const el=document.getElementById('mail-'+id);if(!el)return;
+ const mine=EMAILLOGS.filter(l=>l.order_id===id);
+ if(!mine.length){el.textContent='✉️ الإيميل: مفيش إرسالات مسجلة';return}
+ const conf=mine.find(l=>l.kind==='confirmation'&&!l.manual)||mine.find(l=>l.kind==='confirmation');
+ const lastStatus=mine.find(l=>l.kind==='status');
+ let t='✉️ التأكيد: '+mailStateTxt(conf);
+ if(lastStatus)t+=' · تحديث ('+esc(lastStatus.status_value)+'): '+mailStateTxt(lastStatus);
+ el.innerHTML=t;
+}
+async function resendMail(id){
+ if(!confirm('إعادة إرسال إيميل تأكيد الطلب AX-'+id+' للعميل؟'))return;
+ try{
+  const r=await api('/rest/v1/rpc/admin_resend_order_email',{method:'POST',headers:hdrs(true),body:JSON.stringify({p_order_id:id})});
+  const d=await r.json().catch(()=>null);
+  if(r.ok&&d&&d.ok){alert('اتبعت ✅');loadEmailLogs()}
+  else if(d&&d.error==='no_customer_email')alert('العميل ده مسابش إيميل — مش هينفع نبعتله');
+  else alert('حصلت مشكلة في الإرسال');
+ }catch(e){alert('حصلت مشكلة في الاتصال')}
 }
 async function loadOffers(){
  try{

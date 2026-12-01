@@ -719,7 +719,7 @@ function _render(){
    <p style="color:var(--muted);margin-top:8px">الإجمالي: <b style="color:var(--text)">${fmtM(o.total)} ج</b> (${esc(o.payment)})</p>
    <p style="color:var(--muted);margin-top:4px">⏱ التوصيل خلال 45-60 دقيقة إن شاء الله</p>
    <p style="font-size:.8rem;color:var(--muted);margin-top:12px">هنتواصل معاك على رقمك لتأكيد الطلب.</p>
-   <button class="cta" onclick="location.href='track.html?o=${o.id}'">📦 تابع حالة طلبك</button>
+   <button class="cta" id="cfTrackBtn" onclick="location.href='track.html?o=${o.id}'">📦 تابع حالة طلبك</button>
    <button class="cta ghost" onclick="go('home')">ارجع للرئيسية</button>
   </div>`;
  }
@@ -1004,6 +1004,18 @@ function useMyLocation(){
   },
   {enableHighAccuracy:true,timeout:12000,maximumAge:0});
 }
+async function enhanceConfirmTrack(orderId, phone){
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/order_tracking_token',{method:'POST',
+   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_id:orderId,p_phone:phone})});
+  if(!r.ok)return;
+  const tok=await r.json();
+  if(!tok)return;
+  const b=document.getElementById('cfTrackBtn');
+  if(b)b.setAttribute('onclick',"location.href='track.html?t="+tok+"'");
+ }catch(e){}
+}
 async function placeOrder(){
  const tk=getToken();
  if(!tk){go('profile');return}
@@ -1039,6 +1051,7 @@ async function placeOrder(){
    saveOrderRec({id:'AX-'+newId,ts:Date.now(),total:total,items:items.reduce((s,i)=>s+i.qty,0),stores:[...new Set(items.map(i=>i.store))],lines:c.map(i=>({id:i.id,qty:i.qty}))});
   }catch(e){}
   go('confirm',{id:'AX-'+newId,name:n,total:total,payment:pay,discount:disc});
+  enhanceConfirmTrack(newId,ph);
  }catch(e){
   btn.disabled=false;btn.textContent='أكّد الطلب';
   alert('حصلت مشكلة في إرسال الطلب. اتأكد من الإنترنت وجرب تاني.');
