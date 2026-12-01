@@ -256,7 +256,7 @@ function getDisc(){try{return JSON.parse(localStorage.getItem(K_DISC))||null}cat
 function setDisc(d){try{if(d)localStorage.setItem(K_DISC,JSON.stringify(d));else localStorage.removeItem(K_DISC)}catch(e){}}
 function m2(n){return Math.round((Number(n)||0)*100)/100} // تقريب الفلوس لرقمين عشريين
 function fmtM(n){return String(m2(n))}
-function discAmount(sub){const d=getDisc();if(!d||sub<=0)return 0;return m2(Math.min(d.value,sub+fee()))}
+function discAmount(sub){const d=getDisc();if(!d||sub<=0)return 0;if(d.min&&sub<d.min)return 0;return m2(Math.min(d.value,sub+fee()))}
 // ===== المظهر (داكن/فاتح) — محفوظ على الجهاز =====
 function getTheme(){try{return localStorage.getItem(K_THEME)||'dark'}catch(e){return 'dark'}}
 function applyTheme(){document.body.classList.toggle('light',getTheme()==='light')}
@@ -333,6 +333,8 @@ function render(){
     <button class="addbtn" id="discBtn" onclick="applyDiscount()">طبّق</button>
    </div>
    <div class="err" id="discMsg"></div>
+   <div id="welcomeBox"></div>
+   ${d&&d.min&&sub<d.min?`<div class="err show">كود الخصم ده لطلبات ${fmtM(d.min)} ج أو أكتر (مجموع المنتجات من غير التوصيل). زوّد في السلة عشان يتطبّق.</div>`:''}
    <div class="totalrow" style="margin-top:10px"><span>المجموع</span><span>${fmtM(sub)} ج</span></div>
    <div class="totalrow"><span>رسوم التوصيل</span><span>${fmtM(fee())} ج</span></div>
    ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a onclick="rmDisc()" style="color:var(--red);cursor:pointer">✕</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
@@ -340,6 +342,7 @@ function render(){
    <button class="cta" onclick="go('checkout')">كمّل الطلب</button>`
   :'<div class="empty">السلة فاضية 🛒<br><br><button class="addbtn" onclick="go(\'home\')">اتفرج على المحلات</button></div>'}
   </div>`;
+  if(c.length)loadWelcome();
  }
  else if(state.view==='checkout'&&!getToken()){
   app.innerHTML=`
@@ -478,16 +481,16 @@ async function applyDiscount(){
  const btn=document.getElementById('discBtn');btn.disabled=true;btn.textContent='بنشيك...';
  let errText=null;
  try{
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/check_discount',{method:'POST',
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/check_discount_v2',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({p_code:code})});
+   body:JSON.stringify({p_code:code,p_token:getToken()||null})});
   if(!r.ok)throw 0;
   const v=await r.json();
-  if(v===null||typeof v!=='number'){
+  if(v===null||typeof v!=='object'||typeof v.value!=='number'){
    setDisc(null);
    errText='الكود ده مش صح أو مش شغال دلوقتي';
   }else{
-   setDisc({code:code.toUpperCase(),value:v});
+   setDisc({code:code.toUpperCase(),value:v.value,min:v.min||0});
   }
  }catch(e){
   errText='حصلت مشكلة في الاتصال. اتأكد من الإنترنت وجرب تاني.';
@@ -499,6 +502,21 @@ async function applyDiscount(){
  }
 }
 function rmDisc(){setDisc(null);render()}
+async function loadWelcome(){
+ const tk=getToken();if(!tk)return;
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/my_welcome_code',{method:'POST',
+   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tk})});
+  if(!r.ok)return;
+  const w=await r.json();
+  const box=document.getElementById('welcomeBox');
+  if(!box||!w||w.state!=='ready')return;
+  const cur=getDisc();
+  if(cur&&cur.code===String(w.code).toUpperCase())return;
+  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" onclick="useWelcome(\''+esc(w.code)+'\')">استخدم الكود</button></div>';
+ }catch(e){}
+}
+function useWelcome(c){const i=document.getElementById('fDisc');if(i){i.value=c;applyDiscount()}}
 async function sendSupport(){
  const n=document.getElementById('sName').value.trim(),
        ph=document.getElementById('sPhone').value.trim(),
@@ -629,7 +647,7 @@ async function placeOrder(){
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
-  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
+  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
   const newId=await r.json();
   setCart([]);setDisc(null);geoLat=null;geoLng=null;
   try{
