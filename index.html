@@ -765,7 +765,7 @@ function _render(){
    ${orders.slice(0,5).map((o,oi)=>`<div class="ordrow" onclick="location.href='track.html?o=${encodeURIComponent(o.id)}'">
     <div><div class="t">${esc(o.id)} · ${esc((o.stores||[]).join('، ')||'أليكس شوب')}</div>
     <div class="d">${new Date(o.ts).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})} · ${o.items||0} منتجات</div></div>
-    <div class="rb"><span class="amt">${fmtM(o.total)} ج</span>${o.lines&&o.lines.length?`<button class="ghostbtn" onclick="event.stopPropagation();reorder(${oi})">🔁 اطلب تاني</button>`:''}</div></div>`).join('')}
+    <div class="rb"><span class="amt">${fmtM(o.total)} ج</span>${o.lines&&o.lines.length?`<button class="ghostbtn" onclick="event.stopPropagation();reorder(${oi})">🔁 اطلب تاني</button>`:''}<button class="ghostbtn" onclick="event.stopPropagation();location.href='track.html?o=${encodeURIComponent(o.id)}&rate=1'">⭐ قيّم</button></div></div>`).join('')}
   </div>
   <div class="notecard">دوس على أي طلب عشان تتابع حالته.<br>طلباتك وبياناتك محفوظة على جهازك ده بس — مفيش حد يقدر يشوفها برقمك.</div>`
   :`<div class="empty">لسه مفيش طلبات من الجهاز ده 🌱<br><br><button class="addbtn" onclick="go('home')">ابدأ أول طلب</button></div>

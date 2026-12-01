@@ -69,6 +69,7 @@ summary{cursor:pointer;font-weight:700;font-size:.88rem;color:#15803d}
   <button id="tCodes" onclick="tab('codes')">أكواد الخصم</button>
   <button id="tOffers" onclick="tab('offers')">🔥 العروض</button>
   <button id="tMail" onclick="tab('mail')">✉️ الإيميلات</button>
+  <button id="tRatings" onclick="tab('ratings')">⭐ التقييمات</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
   <button onclick="logout()">خروج</button>
@@ -153,6 +154,7 @@ function tab(t){
  document.getElementById('tCodes').className=t==='codes'?'on':'';
  document.getElementById('tOffers').className=t==='offers'?'on':'';
  document.getElementById('tMail').className=t==='mail'?'on':'';
+ document.getElementById('tRatings').className=t==='ratings'?'on':'';
  document.getElementById('tSupport').className=t==='support'?'on':'';
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
  render();
@@ -165,6 +167,7 @@ async function loadOrders(){
  }catch(e){}
  if(cur==='orders')render();
  loadEmailLogs();
+ loadOrderRatings();
 }
 async function loadStores(){
  try{
@@ -190,7 +193,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():renderCodes()}
+function render(){cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():renderCodes()}
 async function loadSupport(){
  const r=await api('/rest/v1/support_messages?select=*&order=created_at.desc',{headers:hdrs()});
  if(r.ok)MSGS=await r.json();
@@ -215,6 +218,7 @@ function renderOrders(){
   <div class="tot">الإجمالي: ${fmtM(o.total)} ج (شامل توصيل ${fmtM(o.fee)} ج)</div>
   <div class="meta" id="mail-${o.id}">✉️ الإيميل: ...</div>
   <button class="btn sm gray" style="margin:2px 0 8px" onclick="resendMail(${o.id})">📧 إعادة إرسال إيميل التأكيد</button>
+  <div class="meta" id="rate-${o.id}"></div>
   <div class="drv">
    <select id="ds-${o.id}" class="st" style="width:100%">
     <option value="" ${(!o.driver_id&&!o.driver_name)?'selected':''}>— بدون مندوب —</option>
@@ -631,6 +635,67 @@ try{
  const s=JSON.parse(sessionStorage.getItem('alexshop_admin'));
  if(s&&s.t){TOKEN=s.t;REFRESH=s.r;showPanel()}
 }catch(e){}
+
+// ===== تقييمات العملاء =====
+let RATINGS=null, ORATINGS={};
+const RATE_LBL={delivery:'🛵 التوصيل',service:'💬 الخدمة',preparation:'👨‍🍳 التحضير',quality:'🛒 جودة المنتجات',app:'📱 الموقع',overall:'⭐ العام'};
+function starsStr(v){if(v==null)return '—';const f=Math.round(v);return '★'.repeat(f)+'☆'.repeat(5-f)}
+async function loadOrderRatings(){
+ try{
+  const r=await api('/rest/v1/rpc/admin_order_ratings',{method:'POST',headers:hdrs(),body:'{}'});
+  if(!r.ok)return;
+  const d=await r.json();
+  if(d&&d.ok){ORATINGS=d.ratings||{};paintOrderRatings()}
+ }catch(e){}
+}
+function paintOrderRatings(){
+ ORDERS.forEach(o=>{
+  const el=document.getElementById('rate-'+o.id); if(!el)return;
+  const r=ORATINGS[String(o.id)];
+  if(!r){el.innerHTML='';return}
+  el.innerHTML='⭐ التقييم: <b>'+r.overall+'</b>/5 '+starsStr(r.overall)
+   +(['delivery','service','preparation','quality','app'].filter(k=>r[k]!=null).map(k=>' · '+RATE_LBL[k]+' '+r[k]).join(''))
+   +(r.comment?' · “'+esc(String(r.comment).slice(0,60))+'”':'');
+ });
+}
+async function loadRatings(){
+ RATINGS=null; if(cur==='ratings')render();
+ try{
+  const r=await api('/rest/v1/rpc/admin_rating_stats',{method:'POST',headers:hdrs(),body:'{}'});
+  if(r.ok){const d=await r.json(); if(d&&d.ok)RATINGS=d}
+ }catch(e){}
+ if(cur==='ratings')render();
+}
+function rateBar(k,v){
+ const pct=v==null?0:Math.round(v/5*100);
+ return '<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="min-width:110px;font-weight:700;font-size:.88rem">'+RATE_LBL[k]+'</span>'
+  +'<span style="flex:1;background:#e5e7eb;border-radius:8px;height:12px;overflow:hidden"><span style="display:block;height:100%;width:'+pct+'%;background:#f59e0b;border-radius:8px"></span></span>'
+  +'<b style="min-width:64px;font-size:.88rem">'+(v==null?'—':v+' / 5')+'</b></div>';
+}
+function renderRatings(){
+ if(!RATINGS){app.innerHTML='<div class="panel"><div class="refreshbar"><h2>⭐ التقييمات</h2></div><div class="empty">جاري التحميل...</div></div>';loadRatings();return}
+ const a=RATINGS.avg||{};
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>⭐ تقييمات العملاء (${RATINGS.count})</h2>
+ <button class="btn sm gray" onclick="loadRatings()">🔄 تحديث</button></div>
+ ${RATINGS.count?`
+ <div style="text-align:center;padding:10px 0 4px"><div style="font-size:2rem;letter-spacing:2px;color:#f59e0b">${starsStr(a.overall)}</div>
+ <div style="font-weight:800;font-size:1.15rem">التقييم العام: ${a.overall==null?'—':a.overall} من 5</div>
+ <div style="color:#6b7280;font-size:.85rem">من ${RATINGS.count} تقييم</div></div>
+ <div style="max-width:520px;margin:8px auto">${['delivery','service','preparation','quality','app'].map(k=>rateBar(k,a[k])).join('')}</div>
+ ${RATINGS.drivers&&RATINGS.drivers.length?`<h3 style="margin:16px 0 6px">🛵 تقييم المناديب (التوصيل)</h3>
+ <table><tr><th>المندوب</th><th>طلبات متقيّمة</th><th>توصيل</th><th>عام</th></tr>
+ ${RATINGS.drivers.map(d=>`<tr><td>${esc(d.driver_name)}</td><td>${d.rated_orders}</td><td>${d.avg_delivery==null?'—':d.avg_delivery} ★</td><td>${d.avg_overall==null?'—':d.avg_overall} ★</td></tr>`).join('')}</table>`:''}
+ <h3 style="margin:16px 0 6px">💬 أحدث التقييمات</h3>
+ ${RATINGS.recent&&RATINGS.recent.length?RATINGS.recent.map(r=>`<div class="order">
+   <div class="top"><span class="id">AX-${r.order_id}</span><span style="color:#f59e0b;font-size:1.05rem">${starsStr(r.overall)}</span><b>${r.overall}/5</b></div>
+   <div class="meta">👤 ${esc(r.customer_name||'')} · 🕐 ${new Date(r.created_at).toLocaleString('ar-EG')}${r.driver_name?' · 🛵 '+esc(r.driver_name):''}</div>
+   <div class="meta">${['delivery','service','preparation','quality','app'].filter(k=>r[k]!=null).map(k=>RATE_LBL[k]+' '+r[k]+' ★').join(' · ')}</div>
+   ${r.comment?`<div style="margin-top:4px;font-size:.92rem">“${esc(r.comment)}”</div>`:''}
+  </div>`).join(''):'<div class="empty">لسه مفيش تعليقات.</div>'}`
+ :'<div class="empty">لسه مفيش تقييمات. أول ما عميل يقيّم طلب اتسلّم، هيظهر هنا.</div>'}
+ </div>`;
+}
 </script>
 </body>
 </html>

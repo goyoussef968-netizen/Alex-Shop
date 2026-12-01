@@ -51,6 +51,7 @@ main{max-width:720px;margin:0 auto;padding:16px}
 </div></header>
 <main>
  <div class="msg" id="msg"></div>
+ <div id="drvRate"></div>
  <div id="app"><div class="spin">جاري التحميل...</div></div>
  <div class="note">اللينك ده ليك انت بس — متبعتوش لأي حد تاني.</div>
 </main>
@@ -104,6 +105,7 @@ async function load(){
   renderDuty();
   document.getElementById('drvName').textContent='أهلاً '+DRIVER+' 👋';
   render(d.orders||[]);
+  loadDriverRating();
  }catch(e){
   app.innerHTML='<div class="spin">حصلت مشكلة في الاتصال — <a href="" style="color:#15803d;font-weight:700">جرّب تاني</a></div>';
  }
@@ -150,6 +152,16 @@ function markDone(id){
 load();
 // تحديث تلقائي كل دقيقة
 setInterval(()=>{if(!busy)load()},60000);
+
+async function loadDriverRating(){
+ try{
+  const d=await rpc('driver_my_rating',{p_token:TOKEN_PARAM});
+  const el=document.getElementById('drvRate'); if(!el)return;
+  if(d&&d.ok&&d.count>0){
+   el.innerHTML='<div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:800;color:#92400e">⭐ تقييم العملاء لتوصيلك: '+(d.avg_delivery==null?'—':d.avg_delivery)+' من 5 <span style="color:#b45309;font-weight:700;font-size:.82rem">(من '+d.count+' تقييم)</span></div>';
+  } else el.innerHTML='';
+ }catch(e){}
+}
 </script>
 </body>
 </html>
