@@ -286,6 +286,13 @@ body.light .rc .rp{color:var(--gold)}
 @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(212,175,55,.05)}}
 .ordrow .rb{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .ordrow .rb .ghostbtn{padding:5px 12px;font-size:.72rem}
+
+/* ===== v19: عروض بعداد حقيقي، الأكثر مبيعاً، وصل حديثاً ===== */
+.oldp{text-decoration:line-through;color:var(--muted);font-size:.76rem;font-weight:400;margin-inline-end:6px}
+.offtag{display:inline-block;background:#f4506e;color:#fff;border-radius:999px;font-size:.64rem;padding:1px 8px;margin-inline-start:6px;font-weight:800;vertical-align:middle}
+.cd{font-variant-numeric:tabular-nums}
+.rc .rw.cd{color:#f4506e}
+.prod .cdl{font-size:.7rem;color:#f4506e;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -370,13 +377,81 @@ function recommend(n){
  out.sort((a,b)=>b.sc-a.sc);
  return out.slice(0,n);
 }
+
+// ===== v19: العروض + الأكثر مبيعاً + وصل حديثاً (بيانات حقيقية من قاعدة البيانات، والأقسام بتختفي لو مفيش بيانات) =====
+let POP={products:[],stores:[]},NEXTEND=0,OFFSYNC=0;
+function allProducts(){const o=[];for(const s of getStores())for(const p of s.products)o.push({s,p,pid:s.id+'/'+p.id});return o}
+function applyOffers(list){
+ for(const s of getStores())for(const p of s.products){if(p.base!==undefined){p.price=p.base;delete p.base}delete p.old;delete p.ends}
+ NEXTEND=0;
+ const now=Date.now();
+ for(const o of (Array.isArray(list)?list:[])){
+  const st=getStores().find(x=>x.id===o.store_id);const p=st&&st.products.find(x=>x.id===o.product_id);
+  const end=new Date(o.ends_at).getTime();
+  if(!p||!(end>now)||!(Number(o.offer_price)>0)||!(Number(o.offer_price)<p.price))continue;
+  p.base=p.price;p.old=p.price;p.price=m2(o.offer_price);p.ends=end;
+  if(!NEXTEND||end<NEXTEND)NEXTEND=end;
+ }
+}
+async function fetchOffers(){
+ try{const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_offers',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok)return null;return await r.json()}catch(e){return null}
+}
+async function refreshOffers(){
+ const l=await fetchOffers();OFFSYNC=Date.now();
+ if(l===null)return;
+ const had=NEXTEND;applyOffers(l);
+ if(state.view!=='checkout'&&state.view!=='confirm')render();
+ if(had&&!NEXTEND)toast('انتهى عرض، الأسعار اتحدّثت');
+}
+async function loadPop(){
+ try{const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_popularity',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok)return;const d=await r.json();
+  if(d&&Array.isArray(d.products)){POP={products:d.products,stores:Array.isArray(d.stores)?d.stores:[]};if(state.view==='home')render()}}catch(e){}
+}
+function cdText(ms){
+ if(ms<=0)return'خلص العرض';
+ const d=Math.floor(ms/86400000);if(d>=2)return'⏳ ينتهي بعد '+d+' أيام';
+ const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),x=Math.floor(ms%60000/1000);
+ return'⏳ '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0');
+}
+function tickOffers(){
+ const now=Date.now();
+ document.querySelectorAll('[data-end]').forEach(e=>{e.textContent=cdText(+e.dataset.end-now)});
+ if(NEXTEND&&now>=NEXTEND&&now-OFFSYNC>3000)refreshOffers();
+}
+setInterval(tickOffers,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-OFFSYNC>120000)refreshOffers()});
+function pct(p){return p.old?Math.round((1-p.price/p.old)*100):0}
+function rcCard(s,p,pid,why){
+ return `<div class="rc" data-rec="${pid}">
+  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;rimg&quot;>🛍</div>'">`:'<div class="rimg">🛍</div>'}
+  <div class="rw">${why}</div><div class="rn">${esc(p.name)}</div>
+  <div class="rp">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
+  ${p.ends?`<div class="rw cd" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}
+  <button class="addbtn" onclick="qAdd('${pid}')">ضيف</button></div>`;
+}
+function strip(title,rows){return rows.length?`<div class="sec"><h2>${title}</h2></div><div class="hscroll">`+rows.map(r=>rcCard(r.s,r.p,r.pid,r.why)).join('')+`</div>`:''}
+function offersHtml(){
+ const rows=allProducts().filter(x=>x.p.ends).sort((a,b)=>a.p.ends-b.p.ends).slice(0,12).map(x=>({...x,why:'🔥 خصم <bdi dir="ltr">'+pct(x.p)+'%</bdi>'}));
+ return strip('🔥 عروض لفترة محدودة',rows);
+}
+function bestHtml(){
+ const rows=[];
+ for(const b of (POP.products||[])){
+  const st=getStores().find(x=>x.name===b.store);const p=st&&st.products.find(x=>x.name===b.name);
+  if(p)rows.push({s:st,p,pid:st.id+'/'+p.id,why:'🏆 اتباع '+Number(b.qty)+' قطعة آخر 30 يوم'});
+ }
+ return strip('🏆 الأكثر مبيعاً',rows.slice(0,8));
+}
+function newHtml(){
+ const lim=Date.now()-14*86400000;
+ const rows=allProducts().map(x=>({...x,t:Date.parse(x.p.added_at)})).filter(x=>x.t>lim&&x.t<=Date.now()+3600000).sort((a,b)=>b.t-a.t).slice(0,10).map(x=>({...x,why:'🆕 وصل حديثاً'}));
+ return strip('🆕 وصل حديثاً',rows);
+}
 function recsHtml(){
  let r=[];try{r=recommend(8)}catch(e){}
- if(!r.length)return'';
- return `<div class="sec"><h2>مقترحة ليك</h2></div><div class="hscroll">`+r.map(({s,p,pid,why})=>`<div class="rc" data-rec="${pid}">
-  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;rimg&quot;>🛍</div>'">`:'<div class="rimg">🛍</div>'}
-  <div class="rw">${why}</div><div class="rn">${esc(p.name)}</div><div class="rp">${fmtM(p.price)} ج</div>
-  <button class="addbtn" onclick="qAdd('${pid}')">ضيف</button></div>`).join('')+`</div>`;
+ return strip('مقترحة ليك',r.map(({s,p,pid,why})=>({s,p,pid,why})));
 }
 function reorder(i){
  const o=getOrders()[i];if(!o||!Array.isArray(o.lines)||!o.lines.length)return;
@@ -435,7 +510,7 @@ function prodCard(s,p){
  return `<div class="prod" data-pid="${pid}">
   ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;pimg ph&quot;>🛍</div>'">`:'<div class="pimg ph">🛍</div>'}
   <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" onclick="toggleWish('${pid}',event)">${isWish(pid)?'♥':'♡'}</button>
-  <div class="info"><div class="name">${esc(p.name)}</div><div class="unit">${esc(p.unit)}</div><div class="price">${fmtM(p.price)} ج</div></div>
+  <div class="info"><div class="name">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
   ${q===0?`<button class="addbtn" onclick="addToCart('${pid}')">ضيف</button>`
    :`<div class="stepper"><button onclick="addToCart('${pid}')">+</button><span class="q">${q}</span><button onclick="decCart('${pid}')">−</button></div>`}
  </div>`}
@@ -457,7 +532,7 @@ function doSearch(v,keep){
   const pid=s.id+'/'+p.id,qn=cartQty(pid);
   return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" onerror="this.remove()">`:''}
    <div class="inf"><div class="n">${esc(p.name)}</div><div class="m">${esc(s.name)} · ${esc(p.unit||'')}</div></div>
-   <div class="pr">${fmtM(p.price)} ج</div>
+   <div class="pr">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
    ${qn===0?`<button class="addbtn" onclick="qAdd('${pid}')">ضيف</button>`:`<div class="stepper"><button onclick="qAdd('${pid}')">+</button><span class="q">${qn}</span><button onclick="qDec('${pid}')">−</button></div>`}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
 }
 function qAdd(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
@@ -477,7 +552,9 @@ async function loadStores(){
   try{const mr=await fetch('images-manifest.json');if(mr.ok)IMGMAP=await mr.json()}catch(e){}
  }catch(e){LOADING=false}
  LOADING=false;
+ try{const l=await Promise.race([fetchOffers(),new Promise(r=>setTimeout(()=>r(null),1500))]);OFFSYNC=Date.now();if(l)applyOffers(l)}catch(e){}
  render();
+ loadPop();
 }
 function getStores(){return STORES}
 function getCart(){try{return JSON.parse(localStorage.getItem(K_CART))||[]}catch(e){return[]}}
@@ -539,12 +616,15 @@ function _render(){
   </div>
   ${welcomeBanner()}
   ${stores.length?searchBox():''}
+  ${offersHtml()}
   <div class="sec"><h2>المحلات</h2></div>
   ${stores.map(s=>`<div class="store" onclick="go('store','${s.id}')">
    <div class="icon">${iconHtml(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
-   <div class="meta"><span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span><span class="badge">${s.products.length} منتج</span></div></div>
+   <div class="meta"><span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span><span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
   </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
+  ${bestHtml()}
+  ${newHtml()}
   ${recsHtml()}`;
  }
  else if(state.view==='store'){
@@ -888,7 +968,7 @@ async function placeOrder(){
  if(!ok)return;
  const btn=document.getElementById('orderBtn');btn.disabled=true;btn.textContent='جاري إرسال الطلب...';
  const c=getCart();let sub=0;
- const items=c.map(i=>{const p=findProd(i.id);sub+=p.price*i.qty;return{name:p.name,price:p.price,qty:i.qty,store:p.storeName}});
+ const items=c.map(i=>{const p=findProd(i.id);sub+=p.price*i.qty;return{id:p.id,name:p.name,price:p.price,qty:i.qty,store:p.storeName}});
  const pay=document.querySelector('input[name=pay]:checked').value;
  const d=getDisc();
  sub=m2(sub);
