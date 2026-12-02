@@ -744,6 +744,7 @@ function _render(){
     <div class="meta" style="margin-bottom:8px">اختياري. هنبعتلك عروض بس لو وافقت تحت، وتقدر تمسحه أو توقف العروض في أي وقت.</div>
     <input id="pEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" value="${esc(getEmail())}">
     ${consentBox('pMk',getMk())}
+    ${getEmail()&&getMk()?`<div class="emhint">${getConf()?'✓ إيميلك مؤكد وهتوصلك العروض':'⏳ مستني تأكيدك: افتح الإيميل اللي بعتناه ودوس على الزرار'}</div>`:''}
     <div id="pEmailMsg" class="err"></div>
     <button class="cta" id="pEmailBtn" onclick="saveProfileEmail()">حفظ الإيميل</button></div>`
   :`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${authMode==='signup'?'🆕 اعمل حساب جديد':'🔐 سجل دخولك'}</h2>
@@ -933,7 +934,7 @@ async function authSubmit(fn){
  }
 }
 function doLogout(){
- try{['alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+ try{['alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk','alexshop_conf'].forEach(k=>localStorage.removeItem(k))}catch(e){}
  authMode='login';render();
 }
 async function checkSession(){
@@ -943,23 +944,25 @@ async function checkSession(){
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:t})});
   const d=await r.json().catch(()=>null);
-  if(!d||!d.ok){try{['alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk'].forEach(k=>localStorage.removeItem(k))}catch(e){}render();return}
-  try{localStorage.setItem('alexshop_phone',d.phone||'');if(d.name)localStorage.setItem('alexshop_name',d.name);localStorage.setItem('alexshop_email',d.email||'');localStorage.setItem('alexshop_mk',d.marketing?'1':'0')}catch(e){}
+  if(!d||!d.ok){try{['alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk','alexshop_conf'].forEach(k=>localStorage.removeItem(k))}catch(e){}render();return}
+  try{localStorage.setItem('alexshop_phone',d.phone||'');if(d.name)localStorage.setItem('alexshop_name',d.name);localStorage.setItem('alexshop_email',d.email||'');localStorage.setItem('alexshop_mk',d.marketing?'1':'0');localStorage.setItem('alexshop_conf',d.confirmed?'1':'0')}catch(e){}
  }catch(e){}
 }
 
 // ===== v20: إيميل العميل (اختياري) + موافقة العروض (مش متعلّمة تلقائياً) =====
 const EMAIL_RE=/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 function getEmail(){try{return localStorage.getItem('alexshop_email')||''}catch(e){return ''}}
+function getConf(){try{return localStorage.getItem('alexshop_conf')==='1'}catch(e){return false}}
+function sendConfirm(t){try{fetch(SUPABASE_URL+'/functions/v1/welcome-email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:t,mode:'confirm'})}).catch(()=>{})}catch(e){}}
 function getMk(){try{return localStorage.getItem('alexshop_mk')==='1'}catch(e){return false}}
-function consentBox(id,on){return `<label class="consent"><input type="checkbox" id="${id}"${on?' checked':''}><span>أوافق أستلم عروض وأخبار أليكس شوب على إيميلي (اختياري، وتقدر تلغي في أي وقت).</span></label>`}
+function consentBox(id,on){return `<label class="consent"><input type="checkbox" id="${id}"${on?' checked':''}><span>أوافق أستلم عروض وأخبار أليكس شوب على إيميلي. هنبعتلك إيميل فيه زرار تأكيد الأول، ومفيش عروض من غيره (اختياري، وتقدر تلغي في أي وقت).</span></label>`}
 async function saveEmail(token,email,mk){
  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/set_my_email',{method:'POST',
   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
   body:JSON.stringify({p_token:token,p_email:email,p_marketing:!!mk})});
  const d=await r.json().catch(()=>null);
  if(!r.ok||!d||!d.ok)throw new Error((d&&d.error)||'fail');
- try{localStorage.setItem('alexshop_email',d.email||'');localStorage.setItem('alexshop_mk',d.marketing?'1':'0')}catch(e){}
+ try{localStorage.setItem('alexshop_email',d.email||'');localStorage.setItem('alexshop_mk',d.marketing?'1':'0');localStorage.setItem('alexshop_conf',d.confirmed?'1':'0')}catch(e){}
  return d;
 }
 async function saveProfileEmail(){
@@ -969,8 +972,10 @@ async function saveProfileEmail(){
  if(v&&!EMAIL_RE.test(v)){msg.textContent='اكتب إيميل صحيح';msg.style.display='block';return}
  btn.disabled=true;btn.textContent='لحظة...';
  try{
-  await saveEmail(getToken(),v,v&&ck.checked);
-  msg.className='emok show';msg.style.display='block';msg.textContent=v?'✓ اتحفظ':'✓ اتمسح الإيميل';
+  const d=await saveEmail(getToken(),v,v&&ck.checked);
+  const need=!!(v&&d.marketing&&!d.confirmed);
+  if(need)sendConfirm(getToken());
+  msg.className='emok show';msg.style.display='block';msg.textContent=v?(need?'✓ اتحفظ. هنبعتلك إيميل فيه زرار تأكيد، دوس عليه عشان توصلك العروض':'✓ اتحفظ'):'✓ اتمسح الإيميل';
  }catch(e){msg.className='err';msg.textContent='حصلت مشكلة — جرّب تاني';msg.style.display='block'}
  btn.disabled=false;btn.textContent='حفظ الإيميل';
 }
@@ -1036,14 +1041,16 @@ async function placeOrder(){
  sub=m2(sub);
  const disc=discAmount(sub);
  const total=m2(Math.max(0,sub+fee()-disc));
+ let svd=null;
  try{
+  if(emV!==getEmail()||(emV&&mkV!==getMk())){try{svd=await Promise.race([saveEmail(tk,emV,emV&&mkV),new Promise(z=>setTimeout(()=>z(null),4000))])}catch(e){}}
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
   if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
   const newId=await r.json();
   setCart([]);setDisc(null);geoLat=null;geoLng=null;
-  if(emV!==getEmail()||(emV&&mkV!==getMk())){saveEmail(tk,emV,emV&&mkV).catch(()=>{})}
+  if(svd&&svd.marketing&&!svd.confirmed)sendConfirm(tk);
   try{
    localStorage.setItem('alexshop_phone',ph);
    localStorage.setItem('alexshop_name',n);
@@ -1072,6 +1079,25 @@ async function placeOrder(){
   const d=await r.json().catch(()=>null);
   m.textContent=(r.ok&&d&&d.ok)?'✓ تم إلغاء اشتراكك. مش هتوصلك عروض على الإيميل تاني.':'حصلت مشكلة — جرّب تاني بعد شوية.';
   if(r.ok&&d&&d.ok){try{localStorage.setItem('alexshop_mk','0')}catch(e){}}
+ }catch(e){m.textContent='حصلت مشكلة في الاتصال — جرّب تاني.'}
+ b.style.display='inline-block';
+ try{history.replaceState(null,'',location.pathname)}catch(e){}
+})();
+
+// ===== v23: تأكيد الإيميل من رابط الإيميل (?confirm=...) =====
+(async function(){
+ let t='';try{t=new URLSearchParams(location.search).get('confirm')||''}catch(e){}
+ if(!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(t))return;
+ const bx=document.createElement('div');
+ bx.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px';
+ bx.innerHTML='<div style="background:#16161c;color:#fff;border:1px solid #d4af37;border-radius:18px;padding:26px 22px;max-width:360px;text-align:center;line-height:1.9;font-family:inherit"><div id="cfM">لحظة...</div><button id="cfB" style="margin-top:16px;background:#d4af37;color:#111;border:none;border-radius:12px;padding:10px 26px;font-weight:800;font-family:inherit;display:none" onclick="this.parentNode.parentNode.remove()">تمام</button></div>';
+ document.body.appendChild(bx);
+ const m=document.getElementById('cfM'),b=document.getElementById('cfB');
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/confirm_email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:t})});
+  const d=await r.json().catch(()=>null);
+  m.textContent=(r.ok&&d&&d.ok)?'✓ تمام، إيميلك اتأكد. هتوصلك عروض أليكس شوب، وتقدر تلغي في أي وقت.':'حصلت مشكلة — جرّب تاني بعد شوية.';
+  if(r.ok&&d&&d.ok){try{localStorage.setItem('alexshop_conf','1')}catch(e){}}
  }catch(e){m.textContent='حصلت مشكلة في الاتصال — جرّب تاني.'}
  b.style.display='inline-block';
  try{history.replaceState(null,'',location.pathname)}catch(e){}
