@@ -637,7 +637,7 @@ try{
 }catch(e){}
 
 // ===== تقييمات العملاء =====
-let RATINGS=null, ORATINGS={};
+let RATINGS=null, ORATINGS={}, RLOADING=false, RFAIL=false;
 const RATE_LBL={delivery:'🛵 التوصيل',service:'💬 الخدمة',preparation:'👨‍🍳 التحضير',quality:'🛒 جودة المنتجات',app:'📱 الموقع',overall:'⭐ العام'};
 function starsStr(v){if(v==null)return '—';const f=Math.round(v);return '★'.repeat(f)+'☆'.repeat(5-f)}
 async function loadOrderRatings(){
@@ -659,13 +659,16 @@ function paintOrderRatings(){
  });
 }
 async function loadRatings(){
- RATINGS=null; if(cur==='ratings')render();
+ if(RLOADING)return;
+ RLOADING=true;RFAIL=false;
  try{
   const r=await api('/rest/v1/rpc/admin_rating_stats',{method:'POST',headers:hdrs(),body:'{}'});
-  if(r.ok){const d=await r.json(); if(d&&d.ok)RATINGS=d}
- }catch(e){}
+  if(r.ok){const d=await r.json(); if(d&&d.ok)RATINGS=d; else RFAIL=true}else RFAIL=true;
+ }catch(e){RFAIL=true}
+ RLOADING=false;
  if(cur==='ratings')render();
 }
+function reloadRatings(){RATINGS=null;RFAIL=false;renderRatings()}
 function rateBar(k,v){
  const pct=v==null?0:Math.round(v/5*100);
  return '<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="min-width:110px;font-weight:700;font-size:.88rem">'+RATE_LBL[k]+'</span>'
@@ -673,11 +676,13 @@ function rateBar(k,v){
   +'<b style="min-width:64px;font-size:.88rem">'+(v==null?'—':v+' / 5')+'</b></div>';
 }
 function renderRatings(){
- if(!RATINGS){app.innerHTML='<div class="panel"><div class="refreshbar"><h2>⭐ التقييمات</h2></div><div class="empty">جاري التحميل...</div></div>';loadRatings();return}
+ if(!RATINGS){
+  if(RFAIL){app.innerHTML='<div class="panel"><div class="refreshbar"><h2>⭐ التقييمات</h2><button class="btn sm gray" onclick="reloadRatings()">🔄 جرّب تاني</button></div><div class="empty">مقدرتش أحمّل التقييمات. جرّب تاني.</div></div>';return}
+  app.innerHTML='<div class="panel"><div class="refreshbar"><h2>⭐ التقييمات</h2></div><div class="empty">جاري التحميل...</div></div>';loadRatings();return}
  const a=RATINGS.avg||{};
  app.innerHTML=`<div class="panel">
  <div class="refreshbar"><h2>⭐ تقييمات العملاء (${RATINGS.count})</h2>
- <button class="btn sm gray" onclick="loadRatings()">🔄 تحديث</button></div>
+ <button class="btn sm gray" onclick="reloadRatings()">🔄 تحديث</button></div>
  ${RATINGS.count?`
  <div style="text-align:center;padding:10px 0 4px"><div style="font-size:2rem;letter-spacing:2px;color:#f59e0b">${starsStr(a.overall)}</div>
  <div style="font-weight:800;font-size:1.15rem">التقييم العام: ${a.overall==null?'—':a.overall} من 5</div>
