@@ -363,17 +363,17 @@ function renderMail(){
  app.innerHTML=`<div class="panel">
  <div class="refreshbar"><h2>✉️ الإيميلات</h2>
  <button class="btn sm gray" onclick="loadEmails()">🔄 تحديث</button></div>
- <div class="note">عملاء سابوا إيميل: <b>${EMAILS.length}</b> — منهم وافقوا يستلموا عروض: <b>${opted}</b>. الإرسال للموافقين بس. الحد الأقصى 90 إيميل في المرة، وجيميل بيسمح بـ 100 إيميل في اليوم.</div>
+ <div class="note">عملاء سابوا إيميل: <b>${EMAILS.length}</b> — منهم أكدوا من الإيميل وهتوصلهم العروض: <b>${opted}</b>، ومنهم مستنيين التأكيد: <b>${EMAILS.filter(c=>c.requested&&!c.marketing_opt_in).length}</b>. الإرسال للمؤكدين بس. الحد الأقصى 40 إيميل في المرة (وبيقل لو إيميلات الطلبات النهارده كتير)، وجيميل بيسمح بـ 100 إيميل في اليوم: 20 محجوزين للترحيب والتأكيد والباقي مشترك بين إيميلات الطلبات والعروض.</div>
  <label>العنوان</label><input id="mSub" maxlength="150" placeholder="مثلاً: عرض اليوم من أليكس شوب">
  <label>الرسالة (نص عادي)</label><textarea id="mBody" rows="6" maxlength="5000" style="width:100%;padding:9px 11px;border:1.5px solid #d1d5db;border-radius:9px;font-size:.95rem;font-family:inherit" placeholder="اكتب رسالتك هنا"></textarea>
  <div class="empty" style="padding:8px 0;font-size:.8rem">كل إيميل بيوصل معاه رابط إلغاء اشتراك تلقائي. جرّب «إرسال تجريبي» الأول، بيوصل لإيميل حسابك أنت بس.</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button class="btn gray" id="mTest" onclick="sendMail('test')">إرسال تجريبي لإيميلي</button>
-  <button class="btn" id="mSend" onclick="sendMail('send')"${opted?'':' disabled'}>إرسال للموافقين (${Math.min(opted,90)})</button>
+  <button class="btn" id="mSend" onclick="sendMail('send')"${opted?'':' disabled'}>إرسال للموافقين (${Math.min(opted,40)})</button>
  </div></div>
  <div class="panel"><h2 style="margin-bottom:8px">القايمة (${EMAILS.length})</h2>
- ${EMAILS.length?`<table><tr><th>الموبايل</th><th>الاسم</th><th>الإيميل</th><th>عروض</th></tr>
- ${EMAILS.map(c=>`<tr><td dir="ltr">${esc(c.phone)}</td><td>${esc(c.name||'—')}</td><td dir="ltr">${esc(c.email)}</td><td>${c.marketing_opt_in?'✅':'—'}</td></tr>`).join('')}</table>`:'<div class="empty">لسه مفيش حد سايب إيميل.</div>'}
+ ${EMAILS.length?`<table><tr><th>الموبايل</th><th>الاسم</th><th>الإيميل</th><th>الحالة</th></tr>
+ ${EMAILS.map(c=>`<tr><td dir="ltr">${esc(c.phone)}</td><td>${esc(c.name||'—')}</td><td dir="ltr">${esc(c.email)}</td><td>${c.marketing_opt_in?'✅ مؤكد':(c.requested?'⏳ مستني التأكيد':'—')}</td></tr>`).join('')}</table>`:'<div class="empty">لسه مفيش حد سايب إيميل.</div>'}
  </div>`;
 }
 async function sendMail(mode){
@@ -382,7 +382,7 @@ async function sendMail(mode){
  if(!sub)return alert('اكتب العنوان');
  if(!body)return alert('اكتب الرسالة');
  if(mode==='send'){
-  const n=Math.min(EMAILS.filter(c=>c.marketing_opt_in).length,90);
+  const n=Math.min(EMAILS.filter(c=>c.marketing_opt_in).length,40);
   if(!n)return alert('مفيش حد موافق على العروض');
   if(!confirm('هتبعت الإيميل ده لـ '+n+' عميل موافقين على العروض. تأكيد؟'))return;
  }
