@@ -164,7 +164,7 @@ function renderOrder(o){
  html+='<div id="rateBox"></div>';
  html+='</div>';
  document.getElementById('result').innerHTML=html;
- initRating(o,{id:parseInt((document.getElementById('fOrder')||{}).value||'0',10)||null,phone:(document.getElementById('fPhone')||{}).value||''});
+ initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value),phone:(document.getElementById('fPhone')||{}).value||''});
 }
 // لو جاي من صفحة التأكيد، عبّي رقم الطلب والموبايل لوحدهم
 try{
