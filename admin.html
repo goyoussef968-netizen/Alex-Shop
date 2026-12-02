@@ -642,7 +642,7 @@ const RATE_LBL={delivery:'🛵 التوصيل',service:'💬 الخدمة',prepa
 function starsStr(v){if(v==null)return '—';const f=Math.round(v);return '★'.repeat(f)+'☆'.repeat(5-f)}
 async function loadOrderRatings(){
  try{
-  const r=await api('/rest/v1/rpc/admin_order_ratings',{method:'POST',headers:hdrs(),body:'{}'});
+  const r=await api('/rest/v1/rpc/admin_order_ratings',{method:'POST',headers:hdrs(true),body:'{}',signal:AbortSignal.timeout(15000)});
   if(!r.ok)return;
   const d=await r.json();
   if(d&&d.ok){ORATINGS=d.ratings||{};paintOrderRatings()}
@@ -662,7 +662,7 @@ async function loadRatings(){
  if(RLOADING)return;
  RLOADING=true;RFAIL=false;
  try{
-  const r=await api('/rest/v1/rpc/admin_rating_stats',{method:'POST',headers:hdrs(),body:'{}'});
+  const r=await api('/rest/v1/rpc/admin_rating_stats',{method:'POST',headers:hdrs(true),body:'{}',signal:AbortSignal.timeout(15000)});
   if(r.ok){const d=await r.json(); if(d&&d.ok)RATINGS=d; else RFAIL=true}else RFAIL=true;
  }catch(e){RFAIL=true}
  RLOADING=false;
