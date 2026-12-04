@@ -31,14 +31,14 @@ function searchFallback(items, q) {
 
 function pub(it) { return { pid: it.pid, name: it.name, unit: it.unit, price: it.price, old: it.old, store: it.store }; }
 
-async function askAI(env, items, q) {
+async function askAI(env, items, q, only) {
   const lines = items.map(i => i.pid + ' | ' + i.name + (i.unit ? ' (' + i.unit + ')' : '') + ' | ' + i.price + ' | ' + i.store).join('\n');
   const sys = 'You are the shopping helper of Alex Shop, a grocery delivery shop in Agamy, Alexandria. Reply in short Egyptian Arabic. ' +
     'You may ONLY pick products from the CATALOG below, by their exact id (first column). Never invent a product, brand or price, and do not write prices or numbers in your reply. ' +
     'Pick at most 6 products that fit the customer request (for a meal or occasion, pick the ingredients or items that fit). ' +
     'If nothing fits, return an empty ids list and say so politely. Output ONLY JSON like {"reply":"...","ids":["s5/k1"]}.\nCATALOG (id | name | price | store):\n' + lines;
   let lastErr; const errs=[];
-  for (const m of MODELS) {
+  for (const m of (only ? [only] : MODELS)) {
     try {
       const out = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], max_tokens: 300, temperature: 0.2 });
       const txt = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
@@ -71,7 +71,7 @@ export async function handleAssist(req, env) {
   try {
     if (!env.AI || dayCount >= DAILY_AI_CAP) throw new Error('limit');
     dayCount++;
-    const r = await askAI(env, items, q);
+    const r = await askAI(env, items, q, (body.dbg === 1 && /^@cf\//.test(String(body.model||''))) ? String(body.model) : null);
     picked = [...new Set(r.ids)].filter(id => byId.has(id)).slice(0, 6).map(id => byId.get(id));
     reply = r.reply; dbg = { model: r.model, raw: r.raw };
     if (/[0-9\u0660-\u0669]/.test(reply)) reply = '';
