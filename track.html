@@ -101,8 +101,8 @@ const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 // لو سيبته فاضي زرار الدعم مش هيظهر
 const SUPPORT_WA='201202255463';
 // ============================================================
-const STEPS=['جديد','مقبول','اتجهز','خرج للتوصيل','اتسلّم'];
-const ICONS=['📝','✅','📦','🛵','🎉'];
+const STEPS=['جديد','مقبول','جاري تجهيز طلبك','جاهز للاستلام أو التسليم','اتجهز','خرج للتوصيل','اتسلّم'];
+const ICONS=['📝','✅','🔥','📦','✅','🛵','🎉'];
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
 function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
@@ -142,7 +142,9 @@ function renderOrder(o){
   html+='<div class="steps">'+STEPS.map((s,i)=>
    '<div class="step '+(i<=idx?'done':'')+'"><div class="dot">'+(i<idx?'✓':ICONS[i])+'</div><p>'+s+'</p></div>'
   ).join('')+'</div>';
-  if(idx===0)html+='<div class="meta" style="margin-top:8px">طلبك اتسجّل وبنراجعه 👍</div>';
+  if(o.status==='جاري تجهيز طلبك')html+='<div class="meta" style="margin-top:8px">المتجر بيجهّز طلبك دلوقتي 🔥</div>';
+  else if(o.status==='جاهز للاستلام أو التسليم')html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك 📦</div>';
+  else if(idx===0)html+='<div class="meta" style="margin-top:8px">طلبك اتسجّل وبنراجعه 👍</div>';
   else if(idx===1)html+='<div class="meta" style="margin-top:8px">طلبك اتقبل وبنجهزه 👨‍🍳</div>';
   else if(idx===2)html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك 📦</div>';
   else if(idx===3)html+='<div class="meta" style="margin-top:8px">الطلب خرج للتوصيل، في الطريق ليك 🛵</div>';
@@ -196,7 +198,7 @@ const STAGES7=[
  {label:'جاري تجهيز طلبك',icon:'📦',db:'اتجهز'},
  {label:'الطلب في الطريق إليك',icon:'🛵',db:'خرج للتوصيل'},
  {label:'تم تسليم طلبك بنجاح',icon:'🎉',db:'اتسلّم'}];
-const STATUS_IDX={'جديد':1,'مقبول':2,'اتجهز':3,'خرج للتوصيل':4,'اتسلّم':5};
+const STATUS_IDX={'جديد':1,'مقبول':2,'جاري تجهيز طلبك':3,'جاهز للاستلام أو التسليم':3,'اتجهز':3,'خرج للتوصيل':4,'اتسلّم':5};
 function stageTime(o,s){
  if(s.db==='جديد')return o.created_at;
  const h=(o.history||[]).find(x=>x.status===s.db);
