@@ -66,7 +66,8 @@ a{color:#8ab4ff}
 [style*="background:#f9fafb"],[style*="background:#fff"]{background:var(--s2)!important}
 [style*="border:1.5px solid #d1d5db"]{border:1px solid var(--line)!important;background:var(--s2)!important;color:var(--tx)!important}
 .wamsg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.wamsg .btn{text-decoration:none}
-</style>
+.statg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.statc{background:#1a1a1a;border:1px solid #3a3320;border-radius:12px;padding:10px;text-align:center}.statc .sl{font-size:12px;opacity:.7}.statc .sv{font-size:17px;font-weight:800;color:#d4a937;margin:4px 0}.statc .ss{font-size:11px;opacity:.7}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:#222;border:1px solid #3a3320;border-radius:20px;padding:4px 10px;font-size:12px}@media(max-width:420px){.statg{grid-template-columns:1fr}}
+.hint{font-size:12px;opacity:.7;margin:8px 0}</style>
 </head>
 <body>
 <div class="gate" id="gate">
@@ -91,6 +92,7 @@ a{color:#8ab4ff}
   <button id="tRatings" onclick="tab('ratings')">⭐ التقييمات</button>
   <button id="tRefs" onclick="tab('refs')">🎁 الدعوات</button>
   <button id="tStaff" onclick="tab('staff')">🧑‍🍳 التجهيز</button>
+  <button id="tStats" onclick="tab('stats')">📊 الإحصائيات</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tSugg" onclick="tab('sugg')">💡 الاقتراحات</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
@@ -214,6 +216,7 @@ function tab(t){
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
  document.getElementById('tRefs').className=t==='refs'?'on':'';
  document.getElementById('tStaff').className=t==='staff'?'on':'';
+ document.getElementById('tStats').className=t==='stats'?'on':'';
  render();
 }
 async function loadOrders(){
@@ -250,7 +253,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
+function render(){cur==='stats'?renderStats():cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
 
 // ---- التجهيز: حسابات المتاجر (خطوة 47) ----
 let STAFF=null,STAFFERR=false,STAFFLOADING=false;
@@ -263,6 +266,41 @@ async function loadStaff(){
  }catch(e){STAFF=null;STAFFERR=true}
  STAFFLOADING=false;
  if(cur==='staff')render();
+}
+function statRows(days){
+ const from=days===0?new Date(new Date().setHours(0,0,0,0)):new Date(Date.now()-days*864e5);
+ return ORDERS.filter(o=>o.status!=='ملغي'&&new Date(o.created_at)>=from);
+}
+function statSum(a){return a.reduce((t,o)=>t+(parseFloat(o.total)||0),0)}
+function renderStats(){
+ const per=[['النهارده',0],['آخر 7 أيام',7],['آخر 30 يوم',30]];
+ const cards=per.map(([l,d])=>{const a=statRows(d);const t=statSum(a);return `<div class="statc"><div class="sl">${l}</div><div class="sv">${fmtM(t)} ج</div><div class="ss">${a.length} طلب${a.length?' · متوسط '+fmtM(t/a.length)+' ج':''}</div></div>`}).join('');
+ const valid=ORDERS.filter(o=>o.status!=='ملغي');
+ const sc={};ORDERS.forEach(o=>{sc[o.status]=(sc[o.status]||0)+1});
+ const prod={},store={},hr={};
+ valid.forEach(o=>{
+  const h=new Date(o.created_at).toLocaleString('en-GB',{hour:'2-digit',hour12:false,timeZone:'Africa/Cairo'});hr[h]=(hr[h]||0)+1;
+  (Array.isArray(o.items)?o.items:[]).forEach(i=>{const q=parseInt(i.qty)||0,v=(parseFloat(i.price)||0)*q;const k=(i.name||'')+'|'+(i.store||'');prod[k]=prod[k]||{n:i.name,s:i.store,q:0,v:0};prod[k].q+=q;prod[k].v+=v;const sk=i.store||'—';store[sk]=store[sk]||{q:0,v:0};store[sk].q+=q;store[sk].v+=v});
+ });
+ const top=Object.values(prod).sort((a,b)=>b.q-a.q).slice(0,10);
+ const tstores=Object.entries(store).sort((a,b)=>b[1].v-a[1].v);
+ const hrs=Object.entries(hr).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const cust={};valid.forEach(o=>{cust[o.phone]=(cust[o.phone]||0)+1});
+ const rep=Object.values(cust).filter(n=>n>1).length;
+ app.innerHTML=`<div class="panel"><div class="refreshbar"><h2>📊 الإحصائيات</h2><button class="btn sm gray" onclick="loadOrders().then(renderStats)">🔄 تحديث</button></div>
+ <div class="statg">${cards}</div>
+ <p class="hint">الأرقام من الطلبات غير الملغية بس. إجمالي الطلبات: ${ORDERS.length} · عملاء طلبوا أكتر من مرة: ${rep} من ${Object.keys(cust).length}</p>
+ <h3>حالات الطلبات</h3><div class="chips">${Object.entries(sc).map(([k,v])=>`<span class="chip">${esc(k)}: ${v}</span>`).join('')||'—'}</div>
+ <h3>أكتر 10 منتجات مطلوبة</h3>${top.length?`<table class="tbl"><tr><th>المنتج</th><th>المحل</th><th>الكمية</th><th>المبيعات</th></tr>${top.map(p=>`<tr><td>${esc(p.n)}</td><td>${esc(p.s)}</td><td>${p.q}</td><td>${fmtM(p.v)} ج</td></tr>`).join('')}</table>`:'<p class="hint">لسه مفيش طلبات.</p>'}
+ <h3>المبيعات حسب المحل</h3>${tstores.length?`<table class="tbl"><tr><th>المحل</th><th>القطع</th><th>المبيعات</th></tr>${tstores.map(([n,x])=>`<tr><td>${esc(n)}</td><td>${x.q}</td><td>${fmtM(x.v)} ج</td></tr>`).join('')}</table>`:'—'}
+ <h3>أكتر ساعات الطلب</h3><div class="chips">${hrs.map(([h,n])=>`<span class="chip">${esc(h)}:00 · ${n} طلب</span>`).join('')||'—'}</div>
+ <h3>تصدير</h3><button class="btn sm" onclick="exportOrdersCsv()">⬇️ تحميل الطلبات CSV</button></div>`;
+}
+function exportOrdersCsv(){
+ const q=v=>{let t=String(v==null?'':v);if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const rows=[['رقم','التاريخ','الحالة','المبلغ','التوصيل','الخصم','الدفع','المناديب']].concat(ORDERS.map(o=>['AX-'+o.id,o.created_at,o.status,o.total,o.fee,o.discount,o.payment,o.driver_name||'']));
+ const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='orders.csv';document.body.appendChild(a);a.click();a.remove();
 }
 function renderStaff(){
  if(STAFF===null&&!STAFFERR&&!STAFFLOADING)loadStaff();
@@ -747,7 +785,7 @@ function renderStores(){
  <table><tr><th>المتجر</th><th>القسم</th><th>وقت التوصيل</th><th>حد أدنى</th><th>مواعيد / توصيل</th><th></th></tr>
  ${STORES.map(s=>`<tr>
   <td><b>${s.icon||'🏪'} ${esc(s.name)}</b><br><small style="color:#888">${s.products.length} منتج</small></td>
-  <td>${esc(s.cat)}</td><td>${esc(s.time)}</td><td>${fmtM(s.min)} ج</td>
+  <td>${esc(s.cat)}</td><td>${esc(s.time||'—')}</td><td>${fmtM(s.min)} ج</td>
   <td><small>${s.from&&s.to?esc(s.from)+' ← '+esc(s.to):'مفتوح دايماً'}<br>توصيل: ${s.dfee===''?'20 ج (افتراضي)':fmtM(s.dfee)+' ج'}</small></td>
   <td><button class="btn sm" onclick="selSet='${s.id}';render()">إعدادات</button> <button class="btn sm" onclick="editStore('${s.id}')">منتجات</button>
       <button class="btn sm red" onclick="delStore('${s.id}')">حذف</button></td></tr>`).join('')}
