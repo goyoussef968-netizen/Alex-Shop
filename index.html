@@ -1030,6 +1030,15 @@ function _render(){
     </div>
    </div>
   </div>
+  ${getToken()?`<div class="panel" id="acctBox" style="margin-top:12px"><h3 style="margin:0 0 8px">👤 حسابي</h3>
+   <label class="d" style="font-size:.78rem;color:var(--muted)">الاسم</label>
+   <div style="display:flex;gap:8px;margin:4px 0 12px"><input id="acName" maxlength="100" value="${esc((()=>{try{return localStorage.getItem('alexshop_name')||''}catch(e){return ''}})())}"><button class="addbtn" style="white-space:nowrap" onclick="acSaveName()">حفظ</button></div>
+   <label class="d" style="font-size:.78rem;color:var(--muted)">تغيير كلمة السر</label>
+   <input id="acOld" type="password" autocomplete="current-password" placeholder="كلمة السر الحالية" style="margin:4px 0">
+   <input id="acNew" type="password" autocomplete="new-password" placeholder="كلمة السر الجديدة (8 حروف على الأقل)" style="margin:4px 0">
+   <button class="addbtn" style="width:100%;margin:6px 0 12px" onclick="acChangePw()">تغيير كلمة السر</button>
+   <button class="ghostbtn" style="width:100%;min-height:44px" onclick="acLogoutOthers()">🔒 سجّل خروج من باقي الأجهزة</button>
+  </div>`:''}
   ${getToken()?'<div class="panel" id="refBox" style="margin-top:12px"><div class="notecard">...</div></div>':''}
   <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
   ${getToken()?'<button class="ghostbtn" style="width:100%;margin-top:12px;min-height:44px" onclick="reqDelete()">🗑 اطلب حذف حسابي وبياناتي</button>':''}
@@ -1102,6 +1111,10 @@ async function sendSuggest(){
   e.textContent=(typeof x==='string'&&x)?x:'حصلت مشكلة في الإرسال — جرّب تاني';e.classList.add('show');
  }
 }
+async function acRpc(name,body){const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json().catch(()=>null)}
+async function acSaveName(){const v=(document.getElementById('acName').value||'').trim();if(!v){toast('اكتب الاسم');return}const d=await acRpc('update_my_name',{p_token:getToken(),p_name:v});if(d&&d.ok){try{localStorage.setItem('alexshop_name',d.name)}catch(e){}toast('اتحفظ الاسم ✓')}else if(d&&d.error==='invalid_session'){toast('جلستك خلصت — سجل دخولك تاني')}else toast('مقدرناش نحفظ الاسم، جرّب تاني')}
+async function acChangePw(){const o=document.getElementById('acOld').value,n=document.getElementById('acNew').value;if(!o||!n){toast('املا الخانتين');return}if(n.length<8){toast('كلمة السر الجديدة لازم 8 حروف على الأقل');return}const d=await acRpc('change_my_password',{p_token:getToken(),p_old:o,p_new:n});if(d&&d.ok){document.getElementById('acOld').value='';document.getElementById('acNew').value='';toast('اتغيّرت كلمة السر ✓ وخرجنا باقي الأجهزة')}else{const e=d&&d.error;toast(e==='wrong_password'?'كلمة السر الحالية غلط':e==='too_many_attempts'?'محاولات كتير، جرّب بعد شوية':e==='weak_password'?'كلمة السر الجديدة لازم 8 حروف على الأقل':e==='invalid_session'?'جلستك خلصت — سجل دخولك تاني':'حصلت مشكلة، جرّب تاني')}}
+async function acLogoutOthers(){if(!confirm('هنخرّجك من كل الأجهزة التانية. تكمّل؟'))return;const d=await acRpc('logout_other_devices',{p_token:getToken()});toast(d&&d.ok?'اتسجّل الخروج من باقي الأجهزة ✓':'حصلت مشكلة، جرّب تاني')}
 function reqDelete(){if(!confirm('هنبعت للدعم طلب حذف حسابك وبياناتك. موافق؟'))return;go('support');setTimeout(()=>{const m=document.getElementById('sMsg');if(m)m.value='طلب حذف الحساب والبيانات: عايز أحذف حسابي وكل بياناتي من أليكس شوب.'},0)}
 async function sendSupport(){
  const n=document.getElementById('sName').value.trim(),
