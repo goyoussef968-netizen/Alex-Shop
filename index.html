@@ -362,6 +362,11 @@ html[dir=ltr] body{font-family:'Cairo',system-ui,sans-serif}
 html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 #langBtn{background:transparent;color:var(--gold2);border:1px solid var(--border2);border-radius:999px;padding:6px 10px;font-size:.8rem;cursor:pointer}
 #langBtn{font-family:inherit;font-weight:800;min-height:40px;min-width:48px}
+
+.prod.oos .pimg,.prod.oos .info{opacity:.55}
+.addbtn.oosb{background:none;border:1px solid var(--border2);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.legal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0 4px}
+.legal a{color:var(--muted);font-size:.78rem;font-weight:700;padding:10px 8px;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}
 </style>
 <script src="i18n.js"></script>
 </head>
@@ -667,11 +672,11 @@ function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|w
 function normAr(x){return String(x||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function prodCard(s,p){
  const pid=s.id+'/'+p.id,q=cartQty(pid);
- return `<div class="prod" data-pid="${pid}">
+ return `<div class="prod${p.oos?' oos':''}" data-pid="${pid}">
   ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;pimg ph&quot;>🛍</div>'">`:'<div class="pimg ph">🛍</div>'}
   <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" onclick="toggleWish('${pid}',event)">${isWish(pid)?'♥':'♡'}</button>
   <div class="info"><div class="name">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
-  ${q===0?`<button class="addbtn" onclick="addToCart('${pid}')">ضيف</button>`
+  ${q===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:q===0?`<button class="addbtn" onclick="addToCart('${pid}')">ضيف</button>`
    :`<div class="stepper"><button onclick="addToCart('${pid}')">+</button><span class="q">${q}</span><button onclick="decCart('${pid}')">−</button></div>`}
  </div>`}
 function searchBox(){return `<div class="sbox"><span class="si">🔍</span><input id="sq" type="search" autocomplete="off" placeholder="دوّر على منتج..." value="${esc(SEARCHQ)}" oninput="doSearch(this.value)"></div><div id="sres"></div>`}
@@ -693,9 +698,9 @@ function doSearch(v,keep){
   return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" onerror="this.remove()">`:''}
    <div class="inf"><div class="n">${esc(p.name)}</div><div class="m">${esc(s.name)} · ${esc(p.unit||'')}</div></div>
    <div class="pr">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
-   ${qn===0?`<button class="addbtn" onclick="qAdd('${pid}')">ضيف</button>`:`<div class="stepper"><button onclick="qAdd('${pid}')">+</button><span class="q">${qn}</span><button onclick="qDec('${pid}')">−</button></div>`}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
+   ${qn===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:qn===0?`<button class="addbtn" onclick="qAdd('${pid}')">ضيف</button>`:`<div class="stepper"><button onclick="qAdd('${pid}')">+</button><span class="q">${qn}</span><button onclick="qDec('${pid}')">−</button></div>`}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
 }
-function qAdd(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
+function qAdd(pid){if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
 function qDec(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);refreshMini();doSearch(SEARCHQ,true)}
 function trustStrip(){
  const wa=(typeof SUPPORT_WA!=='undefined'&&SUPPORT_WA)?`<a class="tc" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ti">💬</span>دعم واتساب<small>بنرد عليك</small></a>`:'';
@@ -725,7 +730,8 @@ function getCart(){try{return JSON.parse(localStorage.getItem(K_CART))||[]}catch
 function setCart(c){localStorage.setItem(K_CART,JSON.stringify(c));updateCount()}
 function updateCount(){document.getElementById('cartCount').textContent=getCart().reduce((a,i)=>a+i.qty,0)}
 function findProd(pid){for(const s of getStores())for(const p of s.products)if(s.id+'/'+p.id===pid)return{...p,storeId:s.id,storeName:s.name};return null}
-function addToCart(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);render();if(state.view==='store'||state.view==='home'){const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();popQ(pid)}}
+function isOos(pid){const p=findProd(pid);return !!(p&&p.oos)}
+function addToCart(pid){if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);render();if(state.view==='store'||state.view==='home'){const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();popQ(pid)}}
 function decCart(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);render()}
 function cartQty(pid){const f=getCart().find(i=>i.id===pid);return f?f.qty:0}
 function storeFee(s){return(s&&typeof s.dfee==='number')?s.dfee:20}
@@ -737,7 +743,7 @@ function storeOpenNow(s){if(!s||!s.from||!s.to)return true;const f=hm(s.from),t=
 function lbl12(t){const m=hm(t),h=Math.floor(m/60),mm=m%60,ap=h>=12?'م':'ص',h12=h%12||12;return h12+(mm?':'+_pad(mm):'')+' '+ap}
 function hoursBadge(s){if(!s.from||!s.to||hm(s.from)===hm(s.to))return'';return storeOpenNow(s)?'<span class="badge open">مفتوح لحد '+lbl12(s.to)+'</span>':'<span class="badge closed">مقفول دلوقتي · بيفتح '+lbl12(s.from)+'</span>'}
 function cartByStore(){const o={};for(const i of getCart()){const p=findProd(i.id);if(!p)continue;(o[p.storeId]=o[p.storeId]||{sub:0,name:p.storeName}).sub+=p.price*i.qty}return o}
-function cartIssues(){const out=[];const bs=cartByStore();for(const id of Object.keys(bs)){const s=getStores().find(x=>x.id===id);if(!s)continue;if(!storeOpenNow(s))out.push({t:'closed',msg:'🔒 '+s.name+' مقفول دلوقتي'+(s.from?' وبيفتح '+lbl12(s.from):'')+'. شيل منتجاته من السلة عشان تكمّل.'});const mn=Number(s.min)||0;if(mn>0&&m2(bs[id].sub)<mn)out.push({t:'min',msg:'الحد الأدنى في '+s.name+' '+fmtM(mn)+' ج. فاضل '+fmtM(m2(mn-bs[id].sub))+' ج.'})}return out}
+function cartIssues(){const out=[];for(const i of getCart()){const p=findProd(i.id);if(p&&p.oos)out.push({t:'oos',msg:'🚫 '+p.name+' ('+p.storeName+') نفد حالياً. شيله من السلة عشان تكمّل.'})}const bs=cartByStore();for(const id of Object.keys(bs)){const s=getStores().find(x=>x.id===id);if(!s)continue;if(!storeOpenNow(s))out.push({t:'closed',msg:'🔒 '+s.name+' مقفول دلوقتي'+(s.from?' وبيفتح '+lbl12(s.from):'')+'. شيل منتجاته من السلة عشان تكمّل.'});const mn=Number(s.min)||0;if(mn>0&&m2(bs[id].sub)<mn)out.push({t:'min',msg:'الحد الأدنى في '+s.name+' '+fmtM(mn)+' ج. فاضل '+fmtM(m2(mn-bs[id].sub))+' ج.'})}return out}
 function cartIssuesHtml(){const is=cartIssues();const bs=Object.keys(cartByStore());let h=is.map(x=>'<div class="cissue">'+esc(x.msg)+'</div>').join('');const f=fee();if(bs.length>1)h+='<div class="cinfo">طلبك من '+bs.length+' محلات. رسوم التوصيل '+fmtM(f)+' ج للطلب كله (أعلى رسوم بين المحلات).</div>';return h}
 
 function getDisc(){try{return JSON.parse(localStorage.getItem(K_DISC))||null}catch(e){return null}}
@@ -1026,6 +1032,8 @@ function _render(){
   </div>
   ${getToken()?'<div class="panel" id="refBox" style="margin-top:12px"><div class="notecard">...</div></div>':''}
   <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
+  ${getToken()?'<button class="ghostbtn" style="width:100%;margin-top:12px;min-height:44px" onclick="reqDelete()">🗑 اطلب حذف حسابي وبياناتي</button>':''}
+  <div class="legal"><a href="privacy.html">سياسة الخصوصية</a><a href="terms.html">شروط الاستخدام</a><a href="help.html">مركز المساعدة</a></div>
   <div class="notecard">أليكس شوب © 2026 · صُنع بحب في العجمي ✦</div>`;
   loadReferral();
  }
@@ -1094,6 +1102,7 @@ async function sendSuggest(){
   e.textContent=(typeof x==='string'&&x)?x:'حصلت مشكلة في الإرسال — جرّب تاني';e.classList.add('show');
  }
 }
+function reqDelete(){if(!confirm('هنبعت للدعم طلب حذف حسابك وبياناتك. موافق؟'))return;go('support');setTimeout(()=>{const m=document.getElementById('sMsg');if(m)m.value='طلب حذف الحساب والبيانات: عايز أحذف حسابي وكل بياناتي من أليكس شوب.'},0)}
 async function sendSupport(){
  const n=document.getElementById('sName').value.trim(),
        ph=document.getElementById('sPhone').value.trim(),
@@ -1351,7 +1360,7 @@ async function placeOrder(){
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
-  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&/store_closed|min_not_met/.test(String(e.message))){btn.disabled=false;btn.textContent='أكّد الطلب';const dt=String(e.details||'');alert(String(e.message).includes('store_closed')?('المحل '+dt+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+dt.split('|')[0]+' '+(dt.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
+  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&String(e.message).includes('out_of_stock')){btn.disabled=false;btn.textContent='أكّد الطلب';alert('المنتج '+String(e.details||'')+' نفد حالياً. شيله من السلة وكمّل.');go('cart');return}if(e&&e.message&&/store_closed|min_not_met/.test(String(e.message))){btn.disabled=false;btn.textContent='أكّد الطلب';const dt=String(e.details||'');alert(String(e.message).includes('store_closed')?('المحل '+dt+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+dt.split('|')[0]+' '+(dt.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
   const newId=await r.json();
   let slotTxt='',slotFail=false;
   if(slc){
