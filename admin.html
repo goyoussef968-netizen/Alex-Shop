@@ -116,7 +116,7 @@ function copyTxt(t,okMsg){
 }
 const app=document.getElementById('app');
 const STATUSES=['جديد','مقبول','جاري تجهيز طلبك','جاهز للاستلام أو التسليم','اتجهز','خرج للتوصيل','اتسلّم','ملغي'];
-function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
 function hdrs(json){const h={apikey:SUPABASE_KEY};if(TOKEN)h.Authorization='Bearer '+TOKEN;if(json)h['Content-Type']='application/json';return h}
@@ -360,7 +360,7 @@ function renderOrders(){
    ${STATUSES.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>
   <div class="meta">👤 ${esc(o.customer_name)} · 📞 ${esc(o.phone)} · 💳 ${esc(o.payment)}</div>
   <div class="meta">📍 ${esc(o.address)}</div>
-  ${o.location_lat!=null&&o.location_lng!=null?`<div class="meta">🗺 <a href="https://maps.google.com/?q=${o.location_lat},${o.location_lng}" target="_blank" style="color:#2563eb;font-weight:700">افتح موقع العميل على الخريطة</a></div>`:''}
+  ${o.location_lat!=null&&o.location_lng!=null?`<div class="meta">🗺 <a href="https://maps.google.com/?q=${o.location_lat},${o.location_lng}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:700">افتح موقع العميل على الخريطة</a></div>`:''}
   <div class="meta">🕐 ${new Date(o.created_at).toLocaleString('ar-EG')}</div>
   <div class="meta" style="color:var(--gold2);font-weight:700">⏰ موعد التوصيل: ${o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت'}</div>
   <div class="wamsg"><span class="meta">💬 رسالة للعميل (واتساب — بتتفتح وانت تبعتها):</span>
@@ -419,7 +419,7 @@ function renderDrivers(){
   <td>${d.on_duty?'🟢 متاح':'🔴 مش متاح'}</td>
   <td style="white-space:nowrap">
    <button class="btn sm" onclick="copyTxt(DRV_URL+'${d.token}','اللينك اتنسخ ✅ ابعته للمندوب')">نسخ اللينك</button>
-   ${d.phone?`<a class="btn sm" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/${waNum(d.phone)}?text=${encodeURIComponent('لينك صفحة طلباتك في أليكس شوب (ليك انت بس، متبعتوش لحد):\n'+DRV_URL+d.token)}">ابعت واتساب</a>`:''}
+   ${d.phone?`<a class="btn sm" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener" href="https://wa.me/${waNum(d.phone)}?text=${encodeURIComponent('لينك صفحة طلباتك في أليكس شوب (ليك انت بس، متبعتوش لحد):\n'+DRV_URL+d.token)}">ابعت واتساب</a>`:''}
    <button class="btn sm gray" onclick="toggleDriver('${d.id}',${!d.active})">${d.active?'أوقف':'شغّل'}</button>
   </td></tr>`).join('')}
  </table>`:'<div class="empty">مفيش مناديب لسه. ضيف أول مندوب من تحت.</div>'}
@@ -725,7 +725,7 @@ function renderSupport(){
   <div class="meta">📞 <span dir="ltr">${esc(m.phone)}</span></div>
   <div class="items">${esc(m.message)}</div>
   <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-   <a class="btn sm" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(m.phone)}?text=${encodeURIComponent('أهلاً '+(m.name||'')+' 👋 معاك دعم أليكس شوب — بخصوص رسالتك:')}">💬 رد واتساب</a>
+   <a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${waNum(m.phone)}?text=${encodeURIComponent('أهلاً '+(m.name||'')+' 👋 معاك دعم أليكس شوب — بخصوص رسالتك:')}">💬 رد واتساب</a>
    <a class="btn sm gray" style="text-decoration:none" href="tel:${esc(m.phone)}">📞 اتصال</a>
    ${m.is_read?'':'<button class="btn sm gray" onclick="markRead('+m.id+')">✓ اتقرت</button>'}
   </div>
