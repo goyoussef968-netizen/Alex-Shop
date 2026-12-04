@@ -13,7 +13,7 @@ var D=[
 ['أليكس شوب','Alex Shop'],
 ['توصيل من محلات العجمي لباب بيتك','Agamy delivery to your door'],
 ['توصيل بقالة ومحلات العجمي لباب بيتك','Groceries and Agamy shops delivered to your door'],
-['تابع طلبك','Track order'],['السلة','Cart'],['الملف','Profile'],['الدعم','Support'],['اطلب','Order'],['المفضلة','Favorites'],['الإعدادات','Settings'],['المحلات','Shops'],
+['تابع طلبك','Track order'],['توصيل أكل وبقالة في العجمي','food and groceries delivery in Agamy'],['السلة','Cart'],['الملف','Profile'],['الدعم','Support'],['اطلب','Order'],['المفضلة','Favorites'],['الإعدادات','Settings'],['المحلات','Shops'],
 ['أليكس شوب — توصيل بقالة ومحلات العجمي','Alex Shop: groceries and Agamy shops delivered'],
 ['أليكس شوب بيوصّل طلبات البقالة والسوبر ماركت من محلات العجمي في الإسكندرية لحد باب البيت. التوصيل في حدود 30 لـ 45 دقيقة، والدفع كاش عند الاستلام أو فودافون كاش.','Alex Shop delivers grocery and supermarket orders from Agamy shops in Alexandria to your door. Delivery takes about 30 to 45 minutes, and you pay cash on delivery or by Vodafone Cash.'],
 ['الأقسام اللي بتلاقيها على أليكس شوب','Categories you will find on Alex Shop'],
