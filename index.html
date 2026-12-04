@@ -308,6 +308,14 @@ body.light .rc .rp{color:var(--gold)}
 .trust .tc small{display:block;font-size:.64rem;font-weight:400;color:var(--muted)}
 .trust a.tc{border-color:var(--border2)}
 .trust a.tc:active{transform:scale(.97)}
+
+.achips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.achip{border:1.5px solid var(--border2);border-radius:999px;padding:8px 14px;font-weight:700;font-size:.85rem;cursor:pointer;background:var(--inputbg);color:var(--text);font-family:inherit;min-height:40px}
+.achip.on{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk);border-color:transparent}
+.asave{display:flex;gap:8px;align-items:center;margin:6px 0 2px;flex-wrap:wrap}
+.asave select{width:auto;flex:0 0 auto;padding:8px 10px;font-size:.85rem}
+.asave button{border:1px dashed var(--border2);background:transparent;color:var(--gold2);border-radius:999px;padding:8px 14px;font-weight:700;font-size:.82rem;cursor:pointer;font-family:inherit;min-height:40px}
+.slotrow{display:flex;gap:8px;margin-top:8px}.slotrow select{flex:1}
 </style>
 </head>
 <body>
@@ -721,7 +729,8 @@ function _render(){
   </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
   ${bestHtml()}
   ${newHtml()}
-  ${recsHtml()}`;
+  ${recsHtml()}
+  <a class="bigbtn" onclick="go('suggest')"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها وهنحاول نوفرها</div></span></a>`;
  }
  else if(state.view==='store'){
   const s=getStores().find(x=>x.id===state.arg);if(!s)return go('home');
@@ -782,7 +791,8 @@ function _render(){
   <div class="panel"><h2>📦 بيانات التوصيل</h2>
    <label>الاسم</label><input id="fName" placeholder="اسمك الكامل" value="${esc(savedName)}"><div class="err" id="eName">اكتب اسمك</div>
    <label>رقم الموبايل (من حسابك)</label><input id="fPhone" inputmode="tel" value="${esc(savedPhone)}" readonly style="opacity:.7"><div class="err" id="ePhone">اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01)</div>
-   <label>العنوان بالتفصيل</label><input id="fAddr" placeholder="المنطقة، الشارع، رقم العمارة والشقة" value="${esc(savedArea)}"><div class="err" id="eAddr">اكتب العنوان</div>
+   <label>العنوان بالتفصيل</label><div id="addrChips" class="achips"></div><input id="fAddr" placeholder="المنطقة، الشارع، رقم العمارة والشقة" value="${esc(addrDefault(savedArea))}"><div class="err" id="eAddr">اكتب العنوان</div>
+   <div class="asave"><select id="addrLbl" aria-label="نوع العنوان"><option>البيت</option><option>الشغل</option><option>تاني</option></select><button type="button" onclick="addrAdd()">➕ احفظ العنوان ده على جهازي</button></div>
    <label>الإيميل (اختياري)</label><input id="fEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" value="${esc(getEmail())}"><div class="err" id="eEmail">اكتب إيميل صحيح أو سيبه فاضي</div>
    ${consentBox('fMk',getMk())}
    <label>موقعك على الخريطة (اختياري)</label>
@@ -793,8 +803,16 @@ function _render(){
     <label class="opt"><input type="radio" name="pay" value="كاش عند الاستلام" checked><span>💵 كاش عند الاستلام</span></label>
     <label class="opt"><input type="radio" name="pay" value="فودافون كاش"><span>📱 فودافون كاش</span></label>
    </div>
+   <label>ميعاد التوصيل</label>
+   <div class="pay">
+    <label class="opt"><input type="radio" name="slotm" value="asap" checked onchange="slotToggle()"><span>⚡ في أقرب وقت</span></label>
+    <label class="opt"><input type="radio" name="slotm" value="pick" onchange="slotToggle()"><span>🗓 اختار ميعاد</span></label>
+   </div>
+   <div class="slotrow" id="slotRow" style="display:none"><select id="slDay" onchange="slotFill()"><option value="today">النهارده</option><option value="tomorrow">بكره</option></select><select id="slHr"></select></div>
+   <div class="err" id="eSlot">الميعاد ده عدّى — اختار ميعاد تاني</div>
    <button class="cta" id="orderBtn" onclick="placeOrder()">أكّد الطلب</button>
   </div>`;
+  setTimeout(addrPaint,0);
  }
  else if(state.view==='confirm'){
   const o=state.arg;
@@ -806,7 +824,8 @@ function _render(){
    <div class="num">${o.id}</div>
    ${o.discount>0?`<p style="color:var(--gold2);margin-top:8px;font-weight:700">🎟 اتحسب ليك خصم −${fmtM(o.discount)} ج</p>`:''}
    <p style="color:var(--muted);margin-top:8px">الإجمالي: <b style="color:var(--text)">${fmtM(o.total)} ج</b> (${esc(o.payment)})</p>
-   <p style="color:var(--muted);margin-top:4px">⏱ التوصيل خلال 45-60 دقيقة إن شاء الله</p>
+   ${o.slot?`<p style="color:var(--gold2);margin-top:6px;font-weight:700">⏰ ميعاد التوصيل: ${esc(o.slot)}</p>`:`<p style="color:var(--muted);margin-top:4px">⏱ التوصيل خلال 45-60 دقيقة إن شاء الله</p>`}
+   ${o.slotFail?`<p style="color:var(--red);font-size:.82rem;margin-top:6px">معرفناش نسجّل الميعاد اللي اخترته — هنتواصل معاك لتحديده.</p>`:''}
    <p style="font-size:.8rem;color:var(--muted);margin-top:12px">هنتواصل معاك على رقمك لتأكيد الطلب.</p>
    <button class="cta" id="cfTrackBtn" onclick="location.href='track.html?o=${o.id}'">📦 تابع حالة طلبك</button>
    <button class="cta ghost" onclick="go('home')">ارجع للرئيسية</button>
@@ -888,8 +907,22 @@ function _render(){
   </div>
   ${waNum?`<a class="bigbtn" target="_blank" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">💬</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
   <a class="bigbtn" href="tel:${telLocal}"><span class="ic">📞</span><span><div class="t">اتصال مباشر</div><div class="d" dir="ltr">${telLocal}</div></span></a>`:''}
+  <a class="bigbtn" onclick="go('suggest')"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها</div></span></a>
   <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">مشكلة في طلب؟</div><div class="d">تابع حالة طلبك الأول من صفحة المتابعة</div></span></a>
   `;
+ }
+ else if(state.view==='suggest'){
+  const sp=(()=>{try{return localStorage.getItem('alexshop_phone')||''}catch(e){return ''}})();
+  app.innerHTML=`
+  <button class="back" onclick="go('home')">→ رجوع</button>
+  <div class="panel"><h2>💡 اقترح منتج</h2>
+   <div class="sub" style="color:var(--muted);margin:6px 0 10px">قولنا إيه المنتج اللي نفسك نوفّره، وهنحاول نضيفه.</div>
+   <label>اسم المنتج</label><textarea id="gText" rows="2" maxlength="300" placeholder="مثال: جبنة رومي، زيت زيتون…"></textarea>
+   <label>المحل (اختياري)</label><input id="gStore" maxlength="100" placeholder="لو عارف المحل">
+   <label>رقم موبايلك (اختياري، لو عايزنا نرد عليك)</label><input id="gPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(sp)}">
+   <div class="err" id="eSg"></div>
+   <button class="cta" id="sgBtn" onclick="sendSuggest()">ابعت الاقتراح</button>
+  </div>`;
  }
  else if(state.view==='settings'){
   const theme=getTheme(), area=getArea();
@@ -959,6 +992,27 @@ async function loadWelcome(){
  }catch(e){}
 }
 function useWelcome(c){const i=document.getElementById('fDisc');if(i){i.value=c;applyDiscount()}}
+async function sendSuggest(){
+ const t=document.getElementById('gText').value.trim(),st=document.getElementById('gStore').value.trim(),
+       ph=document.getElementById('gPhone').value.trim(),e=document.getElementById('eSg'),btn=document.getElementById('sgBtn');
+ e.classList.remove('show');
+ if(t.length<3){e.textContent='اكتب اسم المنتج الأول';e.classList.add('show');return}
+ if(ph&&!/^01[0-9]{9}$/.test(ph.replace(/\s/g,''))){e.textContent='رقم الموبايل مش صحيح (أو سيبه فاضي)';e.classList.add('show');return}
+ btn.disabled=true;btn.textContent='جاري الإرسال...';
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/submit_product_suggestion',{method:'POST',
+   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_text:t,p_store:st||null,p_phone:ph||null})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok)throw ((d&&d.msg)||0);
+  document.getElementById('gText').value='';document.getElementById('gStore').value='';
+  btn.textContent='✓ وصل اقتراحك — شكراً ليك';
+  setTimeout(()=>{btn.disabled=false;btn.textContent='ابعت اقتراح تاني'},3000);
+ }catch(x){
+  btn.disabled=false;btn.textContent='ابعت الاقتراح';
+  e.textContent=(typeof x==='string'&&x)?x:'حصلت مشكلة في الإرسال — جرّب تاني';e.classList.add('show');
+ }
+}
 async function sendSupport(){
  const n=document.getElementById('sName').value.trim(),
        ph=document.getElementById('sPhone').value.trim(),
@@ -1148,6 +1202,46 @@ async function enhanceConfirmTrack(orderId, phone){
   if(b)b.setAttribute('onclick',"location.href='track.html?t="+tok+"'");
  }catch(e){}
 }
+// ===== v30: عناوين محفوظة على الجهاز + مواعيد التوصيل =====
+const K_ADDRS='alexshop_addrs';
+function addrList(){try{const a=JSON.parse(localStorage.getItem(K_ADDRS)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.a==='string'&&x.a.length>=5).slice(0,6):[]}catch(e){return []}}
+function addrSet(l){try{localStorage.setItem(K_ADDRS,JSON.stringify(l.slice(0,6)))}catch(e){}}
+function addrDefault(area){const l=addrList();return l.length?l[0].a:area}
+function addrPaint(){
+ const box=document.getElementById('addrChips');if(!box)return;
+ const l=addrList(),cur=(document.getElementById('fAddr')||{value:''}).value.trim();
+ box.innerHTML=l.map((x,i)=>`<span style="display:inline-flex;gap:4px"><button type="button" class="achip${x.a===cur?' on':''}" onclick="addrPick(${i})">${x.l==='الشغل'?'💼':x.l==='البيت'?'🏠':'📍'} ${esc(x.l)}</button>${x.a===cur?`<button type="button" class="achip" aria-label="مسح العنوان" onclick="addrDel(${i})">🗑</button>`:''}</span>`).join('');
+}
+function addrPick(i){const l=addrList();if(!l[i])return;document.getElementById('fAddr').value=l[i].a;addrPaint()}
+function addrDel(i){const l=addrList();l.splice(i,1);addrSet(l);addrPaint()}
+function addrAdd(){
+ const v=document.getElementById('fAddr').value.trim(),lb=document.getElementById('addrLbl').value;
+ const e=document.getElementById('eAddr');
+ if(v.length<5){e.classList.add('show');return}
+ e.classList.remove('show');
+ const l=addrList().filter(x=>x.a!==v&&x.l!==lb);l.unshift({l:lb,a:v});addrSet(l);addrPaint();
+}
+function addrAfterOrder(a){ // أول طلب: نحفظ العنوان تلقائي
+ try{const l=addrList();if(!l.length&&a.length>=5)addrSet([{l:'البيت',a:a}])}catch(e){}
+}
+function cairoHour(){try{return +new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Africa/Cairo'}).format(new Date())}catch(e){return new Date().getHours()}}
+const SLOTS=[['10-12','10 ص – 12 ظ'],['12-14','12 ظ – 2 م'],['14-16','2 – 4 م'],['16-18','4 – 6 م'],['18-20','6 – 8 م'],['20-22','8 – 10 م']];
+function slotToggle(){
+ const pick=(document.querySelector('input[name=slotm]:checked')||{}).value==='pick';
+ document.getElementById('slotRow').style.display=pick?'flex':'none';
+ document.getElementById('eSlot').classList.remove('show');
+ if(pick)slotFill();
+}
+function slotFill(){
+ const day=document.getElementById('slDay').value,h=cairoHour(),sel=document.getElementById('slHr');
+ const opts=SLOTS.filter(x=>day==='tomorrow'||+x[0].split('-')[1]>h);
+ sel.innerHTML=opts.length?opts.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join(''):'<option value="">مفيش مواعيد النهارده — اختار بكره</option>';
+}
+function slotChoice(){
+ if((document.querySelector('input[name=slotm]:checked')||{}).value!=='pick')return null;
+ const day=document.getElementById('slDay').value,hr=document.getElementById('slHr').value;
+ return hr?{day:day,slot:hr}:false;
+}
 async function placeOrder(){
  const tk=getToken();
  if(!tk){go('profile');return}
@@ -1159,6 +1253,7 @@ async function placeOrder(){
  chk(n.length>=2,'eName');chk(/^01[0-9]{9}$/.test(ph.replace(/\s/g,'')),'ePhone');chk(a.length>=5,'eAddr');
  const emV=(document.getElementById('fEmail')||{value:''}).value.trim(),mkV=!!(document.getElementById('fMk')||{}).checked;
  chk(!emV||EMAIL_RE.test(emV),'eEmail');
+ const slc=slotChoice();chk(slc!==false,'eSlot');
  if(!ok)return;
  const btn=document.getElementById('orderBtn');btn.disabled=true;btn.textContent='جاري إرسال الطلب...';
  const c=getCart();let sub=0;
@@ -1176,15 +1271,25 @@ async function placeOrder(){
    body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
   if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
   const newId=await r.json();
+  let slotTxt='',slotFail=false;
+  if(slc){
+   try{
+    const sr=await fetch(SUPABASE_URL+'/rest/v1/rpc/set_order_slot',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+     body:JSON.stringify({p_token:tk,p_order_id:newId,p_day:slc.day,p_slot:slc.slot})});
+    const sd=await sr.json().catch(()=>null);
+    if(sr.ok&&sd&&sd.ok){const lab=(SLOTS.find(x=>x[0]===slc.slot)||[])[1]||'';slotTxt=(slc.day==='today'?'النهارده ':'بكره ')+lab}else slotFail=true;
+   }catch(e){slotFail=true}
+  }
   setCart([]);setDisc(null);geoLat=null;geoLng=null;
   if(svd&&svd.marketing&&!svd.confirmed)sendConfirm(tk);
   try{
    localStorage.setItem('alexshop_phone',ph);
    localStorage.setItem('alexshop_name',n);
+   addrAfterOrder(a);
    localStorage.setItem('alexshop_last_order',String(newId));
    saveOrderRec({id:'AX-'+newId,ts:Date.now(),total:total,items:items.reduce((s,i)=>s+i.qty,0),stores:[...new Set(items.map(i=>i.store))],lines:c.map(i=>({id:i.id,qty:i.qty}))});
   }catch(e){}
-  go('confirm',{id:'AX-'+newId,name:n,total:total,payment:pay,discount:disc});
+  go('confirm',{id:'AX-'+newId,name:n,total:total,payment:pay,discount:disc,slot:slotTxt,slotFail:slotFail});
   enhanceConfirmTrack(newId,ph);
  }catch(e){
   btn.disabled=false;btn.textContent='أكّد الطلب';
