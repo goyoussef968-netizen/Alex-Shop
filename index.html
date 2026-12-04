@@ -367,6 +367,7 @@ html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 .addbtn.oosb{background:none;border:1px solid var(--border2);color:var(--muted);box-shadow:none;cursor:not-allowed}
 .legal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0 4px}
 .legal a{color:var(--muted);font-size:.78rem;font-weight:700;padding:10px 8px;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}
+.pdet{text-align:center}.pdet .pimg.big{width:140px;height:140px;border-radius:18px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:3rem;object-fit:cover;border:1px solid var(--border);background:var(--card2)}.pdet h2{margin:6px 0}
 </style>
 <script src="i18n.js"></script>
 </head>
@@ -421,7 +422,11 @@ let STORES=DEFAULT_STORES;
 let IMGMAP={};
 let STORECAT={};
 function setCat(sid,c){STORECAT[sid]=c;render()}
-let STORESORT={};
+let STORESORT={};let STOREPRICE={};
+const PRICE_BUCKETS=[['','كل الأسعار',0,1e9],['u50','تحت 50 ج',0,50],['50','50 – 100 ج',50,100],['100','100 – 200 ج',100,200],['o200','فوق 200 ج',200,1e9]];
+function setPrice(sid,v){STOREPRICE[sid]=v;render()}
+function priceOk(sid,p){const b=PRICE_BUCKETS.find(x=>x[0]===(STOREPRICE[sid]||''));if(!b||!b[0])return true;return p.price>=b[2]&&(b[3]>=1e9?true:p.price<b[3])}
+function openProd(pid,ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest('button'))return;go('product',pid)}
 function setSort(sid,v){STORESORT[sid]=v;render()}
 function suggestFrom(){const t=SEARCHQ;go('suggest');setTimeout(()=>{const g=document.getElementById('gText');if(g)g.value=t},0)}
 function shareStore(id){const s=getStores().find(x=>x.id===id);if(!s)return;const u=location.origin+'/#s='+encodeURIComponent(id);const t='أليكس شوب: '+s.name+' 🛒 اطلب توصيل لحد باب البيت\n'+u;if(navigator.share){navigator.share({title:'أليكس شوب',text:t}).catch(()=>{})}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
@@ -675,7 +680,7 @@ function prodCard(s,p){
  return `<div class="prod${p.oos?' oos':''}" data-pid="${pid}">
   ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;pimg ph&quot;>🛍</div>'">`:'<div class="pimg ph">🛍</div>'}
   <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" onclick="toggleWish('${pid}',event)">${isWish(pid)?'♥':'♡'}</button>
-  <div class="info"><div class="name">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
+  <div class="info"><div class="name" style="cursor:pointer" onclick="openProd('${pid}',event)">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
   ${q===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:q===0?`<button class="addbtn" onclick="addToCart('${pid}')">ضيف</button>`
    :`<div class="stepper"><button onclick="addToCart('${pid}')">+</button><span class="q">${q}</span><button onclick="decCart('${pid}')">−</button></div>`}
  </div>`}
@@ -819,6 +824,7 @@ function _render(){
   const cur=STORECAT[s.id]||'';
   let plist=cur?s.products.filter(p=>p.cat===cur):s.products.slice();
   const so=STORESORT[s.id]||'';
+  plist=plist.filter(p=>priceOk(s.id,p));
   if(so==='asc')plist.sort((a,b)=>a.price-b.price);else if(so==='desc')plist.sort((a,b)=>b.price-a.price);else if(so==='off')plist.sort((a,b)=>(b.old?pct(b):0)-(a.old?pct(a):0));
   addRecent(s.id);
   app.innerHTML=`
@@ -828,8 +834,23 @@ function _render(){
   <div>${hoursBadge(s)}</div><button class="shbtn" onclick="shareStore('${s.id}')">📤 شارك المحل على واتساب</button></div>
   ${searchBox()}
   <div class="sortbar"><span class="lbl">ترتيب:</span>${[['','الافتراضي'],['asc','الأرخص'],['desc','الأغلى'],['off','العروض أولاً']].map(a=>`<button class="ctab${so===a[0]?' on':''}" onclick="setSort('${s.id}','${a[0]}')">${a[1]}</button>`).join('')}</div>
+  <div class="sortbar"><span class="lbl">السعر:</span>${PRICE_BUCKETS.map(a=>`<button class="ctab${(STOREPRICE[s.id]||'')===a[0]?' on':''}" onclick="setPrice('${s.id}','${a[0]}')">${a[1]}</button>`).join('')}</div>
   ${cats.length?`<div class="cattabs"><button class="ctab${cur?'':' on'}" onclick="setCat('${s.id}','')">الكل</button>${cats.map(c=>`<button class="ctab${cur===c?' on':''}" onclick="setCat('${s.id}','${c}')">${esc(c)}</button>`).join('')}</div>`:''}
-  ${plist.map(p=>prodCard(s,p)).join('')}`;
+  ${plist.length?plist.map(p=>prodCard(s,p)).join(''):'<div class="notecard">مفيش منتجات في النطاق ده. جرّب سعر تاني.</div>'}`;
+ }
+ else if(state.view==='product'){
+  const p=findProd(state.arg);if(!p)return go('home');
+  const st=getStores().find(x=>x.id===p.storeId);const raw=st.products.find(x=>st.id+'/'+x.id===state.arg);
+  const pid=state.arg,q=cartQty(pid);
+  const sim=st.products.filter(x=>st.id+'/'+x.id!==pid&&((raw.cat&&x.cat===raw.cat)||!raw.cat)).sort((a,b)=>(a.oos?1:0)-(b.oos?1:0)).slice(0,6);
+  app.innerHTML=`<button class="back" onclick="go('store','${st.id}')">→ رجوع للمحل</button>
+  <div class="panel pdet">${IMGMAP[pid]?`<img class="pimg big" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" onerror="this.outerHTML='<div class=&quot;pimg big ph&quot;>🛍</div>'">`:'<div class="pimg big ph">🛍</div>'}
+  <h2>${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</h2>
+  <div class="sub">${esc(p.unit)} · من <b>${esc(st.name)}</b>${raw.cat?' · '+esc(raw.cat):''}</div>
+  <div class="price" style="font-size:1.3rem;margin:10px 0">${p.old?`<s class="oldp">${fmtM(p.old)}</s> `:''}${fmtM(p.price)} ج</div>
+  ${q===0&&p.oos?'<button class="addbtn oosb" style="width:100%" disabled>نفد</button>':q===0?`<button class="addbtn" style="width:100%" onclick="addToCart('${pid}')">ضيف للسلة</button>`:`<div class="stepper"><button onclick="addToCart('${pid}')">+</button><span class="q">${q}</span><button onclick="decCart('${pid}')">−</button></div>`}
+  </div>
+  ${sim.length?`<h3 class="sech">منتجات شبه ده</h3>${sim.map(x=>prodCard(st,x)).join('')}`:''}`;
  }
  else if(state.view==='cart'){
   const c=getCart();let sub=0;
