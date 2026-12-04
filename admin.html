@@ -88,6 +88,7 @@ a{color:#8ab4ff}
   <button id="tOffers" onclick="tab('offers')">🔥 العروض</button>
   <button id="tMail" onclick="tab('mail')">✉️ الإيميلات</button>
   <button id="tRatings" onclick="tab('ratings')">⭐ التقييمات</button>
+  <button id="tRefs" onclick="tab('refs')">🎁 الدعوات</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
   <button id="tPause" style="display:none" onclick="togglePause()"></button>
@@ -207,6 +208,7 @@ function tab(t){
  document.getElementById('tRatings').className=t==='ratings'?'on':'';
  document.getElementById('tSupport').className=t==='support'?'on':'';
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
+ document.getElementById('tRefs').className=t==='refs'?'on':'';
  render();
 }
 async function loadOrders(){
@@ -243,7 +245,35 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():renderCodes()}
+function render(){cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():renderCodes()}
+
+// ---- الدعوات (قراءة بس، خطوة 46) ----
+let REFS=null,REFSERR=false,REFSLOADING=false;
+async function loadRefs(){
+ if(REFSLOADING)return;REFSLOADING=true;REFSERR=false;
+ try{
+  const r=await api('/rest/v1/rpc/admin_referral_overview',{method:'POST',headers:hdrs(true),body:'{}',signal:AbortSignal.timeout(15000)});
+  const d=r.ok?await r.json():null;
+  if(d&&d.ok)REFS=d;else{REFS=null;REFSERR=true}
+ }catch(e){REFS=null;REFSERR=true}
+ REFSLOADING=false;
+ if(cur==='refs')render();
+}
+const REF_LBL={pending:'⏳ مستني',rewarded:'✅ اتكافأ',rejected:'⛔ مرفوض'};
+const REF_WHY={same_address:'نفس العنوان',cap:'حد المكافآت',expired:'انتهت المدة'};
+function renderRefs(){
+ if(REFS===null&&!REFSERR&&!REFSLOADING)loadRefs();
+ const t=REFS&&REFS.totals;
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>🎁 الدعوات</h2><button class="btn sm gray" onclick="loadRefs()">🔄 تحديث</button></div>
+ ${REFSERR?'<div class="empty">الدعوات لسه متفعلتش (خطوة 46) أو حصلت مشكلة في التحميل.</div>':!REFS?'<div class="empty">بنحمّل...</div>':`
+ <div class="note">الكل: <b>${t.referrals}</b> · مستني: <b>${t.pending}</b> · اتكافأ: <b>${t.rewarded}</b> · مرفوض: <b>${t.rejected}</b> · مكافآت اتستخدمت: <b>${t.rewards_used}</b></div>
+ ${REFS.recent.length?REFS.recent.map(x=>`<div class="order">
+  <div class="top"><span class="id">${esc(x.referred_name||'—')} <small dir="ltr">${esc(x.referred_phone)}</small></span><b>${REF_LBL[x.status]||esc(x.status)}${x.reason?' · '+esc(REF_WHY[x.reason]||x.reason):''}</b></div>
+  <div class="meta">دعاه: ${esc(x.referrer_name||'—')} <span dir="ltr">${esc(x.referrer_phone)}</span> · 🕐 ${new Date(x.created_at).toLocaleString('ar-EG')}${x.reward_used===true?' · 🎟 الخصم اتستخدم':x.reward_used===false?' · 🎟 الخصم لسه متاح':''}</div>
+ </div>`).join(''):'<div class="empty">لسه مفيش دعوات.</div>'}`}
+ </div>`;
+}
 async function loadSupport(){
  const r=await api('/rest/v1/support_messages?select=*&order=created_at.desc',{headers:hdrs()});
  if(r.ok)MSGS=await r.json();
