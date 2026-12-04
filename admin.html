@@ -230,7 +230,7 @@ async function loadStores(){
  try{
   const r=await api('/rest/v1/stores?select=*&order=name',{headers:hdrs()});
   if(!r.ok)throw 0;
-  STORES=(await r.json()).map(x=>({id:x.id,name:x.name,cat:x.cat,icon:x.icon,time:x.delivery_time,min:x.min_order,products:x.products||[]}));
+  STORES=(await r.json()).map(x=>({id:x.id,name:x.name,cat:x.cat,icon:x.icon,time:x.delivery_time,min:x.min_order,from:x.open_from?String(x.open_from).slice(0,5):'',to:x.open_to?String(x.open_to).slice(0,5):'',dfee:(x.delivery_fee===null||x.delivery_fee===undefined)?'':x.delivery_fee,products:x.products||[]}));
  }catch(e){}
  if(cur==='stores')render();
 }
@@ -744,11 +744,12 @@ function renderStores(){
  app.innerHTML=`
  <div class="panel">
  <h2 style="margin-bottom:10px">🏪 المتاجر (${STORES.length})</h2>
- <table><tr><th>المتجر</th><th>القسم</th><th>وقت التوصيل</th><th>حد أدنى</th><th></th></tr>
+ <table><tr><th>المتجر</th><th>القسم</th><th>وقت التوصيل</th><th>حد أدنى</th><th>مواعيد / توصيل</th><th></th></tr>
  ${STORES.map(s=>`<tr>
   <td><b>${s.icon||'🏪'} ${esc(s.name)}</b><br><small style="color:#888">${s.products.length} منتج</small></td>
   <td>${esc(s.cat)}</td><td>${esc(s.time)}</td><td>${fmtM(s.min)} ج</td>
-  <td><button class="btn sm" onclick="editStore('${s.id}')">منتجات</button>
+  <td><small>${s.from&&s.to?esc(s.from)+' ← '+esc(s.to):'مفتوح دايماً'}<br>توصيل: ${s.dfee===''?'20 ج (افتراضي)':fmtM(s.dfee)+' ج'}</small></td>
+  <td><button class="btn sm" onclick="selSet='${s.id}';render()">إعدادات</button> <button class="btn sm" onclick="editStore('${s.id}')">منتجات</button>
       <button class="btn sm red" onclick="delStore('${s.id}')">حذف</button></td></tr>`).join('')}
  </table>
  <details><summary>➕ ضيف متجر جديد</summary>
@@ -761,7 +762,34 @@ function renderStores(){
   <button class="btn" style="margin-top:10px" onclick="addStore()">ضيف المتجر</button>
  </details>
  </div>
+ ${selSet?renderStoreSet(STORES.find(s=>s.id===selSet)):''}
  ${selStore?renderProducts(STORES.find(s=>s.id===selStore)):''}`;
+}
+let selSet=null;
+function renderStoreSet(s){
+ if(!s)return'';
+ return `<div class="panel"><h2 style="margin-bottom:10px">⚙️ إعدادات: ${esc(s.name)}</h2>
+ <div class="grid2">
+  <div><label>بيفتح الساعة</label><input id="ssFrom" type="time" value="${esc(s.from)}"></div>
+  <div><label>بيقفل الساعة</label><input id="ssTo" type="time" value="${esc(s.to)}"></div>
+  <div><label>الحد الأدنى (جنيه)</label><input id="ssMin" type="number" min="0" value="${esc(String(s.min??0))}"></div>
+  <div><label>رسوم التوصيل (جنيه)</label><input id="ssFee" type="number" min="0" max="500" step="1" placeholder="فاضي = 20" value="${esc(String(s.dfee))}"></div>
+ </div>
+ <p style="color:#888;font-size:.8rem;margin-top:8px">سيب المواعيد فاضية لو المحل مفتوح طول الوقت. لو القفل بعد نص الليل اكتبه عادي (مثلاً 09:00 لـ 01:00). التوقيت بتوقيت القاهرة. الحد الأدنى والتوصيل بيتطبقوا على الطلب من السيرفر. الطلب من أكتر من محل بياخد أعلى رسوم توصيل.</p>
+ <button class="btn" style="margin-top:10px" onclick="saveStoreSet('${s.id}')">حفظ</button>
+ <button class="btn gray" style="margin-top:10px" onclick="selSet=null;render()">اقفل</button></div>`;
+}
+async function saveStoreSet(id){
+ const f=document.getElementById('ssFrom').value,t=document.getElementById('ssTo').value;
+ if((f&&!t)||(!f&&t))return alert('اكتب وقت الفتح ووقت القفل مع بعض، أو سيبهم فاضيين');
+ const fe=document.getElementById('ssFee').value.trim();
+ const fee=fe===''?null:parseFloat(fe);if(fee!==null&&(isNaN(fee)||fee<0||fee>500))return alert('رسوم التوصيل لازم تكون من 0 لـ 500');
+ const mn=parseFloat(document.getElementById('ssMin').value);if(isNaN(mn)||mn<0)return alert('الحد الأدنى غلط');
+ try{
+  const r=await api('/rest/v1/stores?id=eq.'+id,{method:'PATCH',headers:hdrs(true),body:JSON.stringify({open_from:f||null,open_to:t||null,delivery_fee:fee,min_order:mn})});
+  if(!r.ok)throw 0;
+  selSet=null;await loadStores();alert('✓ اتحفظ');
+ }catch(e){alert('حصلت مشكلة في الحفظ')}
 }
 function renderProducts(s){
  if(!s)return'';
