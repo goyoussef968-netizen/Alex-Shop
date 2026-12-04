@@ -133,7 +133,7 @@ function showBuildBar(){
 }
 setTimeout(checkBuild,8000);
 setInterval(checkBuild,180000);
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
 function getTok(){try{return localStorage.getItem(K)||''}catch(e){return ''}}
@@ -324,7 +324,7 @@ function pickSub(line){
  const grp=norm.find(g=>g.store_id===sid)||norm[0];
  const cat=((grp&&grp.products)||[]).filter(x=>x&&(x.name||x.id));
  const sname=(grp&&grp.store_name)||it.store||'المتجر';
- const body=cat.map(p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/'/g,'')}')">
+ const body=cat.map(p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/&#39;/g,'')}')">
    <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':'📦'}</div>
    <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}</div></div></div>
    <div class="pr">${fmtM(p.price)} ج</div></div>`).join('');
