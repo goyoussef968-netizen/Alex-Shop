@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0d0d11">
+<title>تجهيز الطلبات — أليكس شوب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0d11;--s1:#16161c;--s2:#1e1e26;--line:#2b2b35;--tx:#f3f3f6;--mu:#a1a1ad;--gold:#d4af37;--gold2:#f1d77a;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(900px 420px at 80% -120px,rgba(212,175,55,.10),transparent),var(--bg);color:var(--tx);min-height:100vh}
+header{background:rgba(13,13,17,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 14px 10px;position:sticky;top:0;z-index:10;border-bottom:1px solid var(--line)}
+header .wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.logo{font-weight:800;font-size:1.12rem;background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{display:block;font-size:.72rem;font-weight:500;color:var(--mu);-webkit-text-fill-color:var(--mu)}
+.tabs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;background:var(--s2);color:var(--mu);border:1px solid var(--line);border-radius:999px;padding:0 15px;min-height:42px;font-weight:700;cursor:pointer;font-size:.86rem;white-space:nowrap;position:relative}
+.tabs button.on{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1500;border-color:transparent;box-shadow:0 4px 14px rgba(212,175,55,.28)}
+.tabs button .n{background:var(--bad);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 7px;margin-inline-start:6px}
+.tabs button.on .n{background:#1a1500;color:var(--gold2)}
+main{max-width:1000px;margin:0 auto;padding:16px 14px 60px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35);margin-bottom:14px}
+.panel h2{font-size:1.05rem;font-weight:800}
+.order{background:var(--s2);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.order.new{border-color:rgba(212,175,55,.55);box-shadow:0 0 0 3px rgba(212,175,55,.10)}
+.order.late{border-color:rgba(248,113,113,.6);box-shadow:0 0 0 3px rgba(248,113,113,.12)}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.id{font-weight:800;color:var(--gold);font-size:1.05rem;letter-spacing:.5px}
+.meta{font-size:.82rem;color:var(--mu);margin-top:6px;line-height:1.7}
+.badge{font-size:.74rem;font-weight:800;border-radius:999px;padding:4px 10px;border:1px solid var(--line);background:#00000033;color:var(--mu)}
+.badge.g{color:#052e22;background:var(--ok);border-color:transparent}
+.badge.y{color:#3b2a00;background:var(--warn);border-color:transparent}
+.badge.r{color:#fff;background:var(--bad);border-color:transparent}
+.badge.b{color:#0b2447;background:#93c5fd;border-color:transparent}
+.items{margin-top:10px;border-top:1px solid var(--line)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.9rem;flex-wrap:wrap}
+.item:last-child{border-bottom:none}
+.item .nm{font-weight:700}
+.item .sub{font-size:.78rem;color:var(--mu);margin-top:2px}
+.chip{font-size:.72rem;font-weight:800;border-radius:999px;padding:3px 9px}
+.chip.ok{background:rgba(52,211,153,.16);color:var(--ok)}
+.chip.miss{background:rgba(248,113,113,.16);color:var(--bad)}
+.chip.wait{background:rgba(161,161,173,.16);color:var(--mu)}
+.chip.acc{background:rgba(52,211,153,.16);color:var(--ok)}
+.chip.rej{background:rgba(248,113,113,.16);color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{background:linear-gradient(135deg,#34d399,#10b981);color:#052e22;border:none;border-radius:12px;padding:0 16px;min-height:44px;font-weight:800;cursor:pointer;font-size:.88rem}
+.btn.gray{background:var(--s1);color:var(--tx);border:1px solid var(--line)}
+.btn.gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1500}
+.btn.red{background:linear-gradient(135deg,#f87171,#ef4444);color:#fff}
+.btn.sm{min-height:38px;padding:0 13px;font-size:.8rem}
+.btn:disabled{background:#2f2f38;color:#777;cursor:not-allowed;border-color:transparent}
+input,select{width:100%;padding:0 13px;min-height:46px;border:1px solid var(--line);border-radius:12px;font-size:.95rem;background:var(--s2);color:var(--tx)}
+input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,175,55,.18)}
+label{display:block;font-weight:700;font-size:.82rem;margin:12px 0 5px;color:var(--mu)}
+.gate{max-width:390px;margin:10vh auto 0;background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:30px 22px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
+.gate h2{margin-bottom:6px;background:linear-gradient(90deg,var(--gold2),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.gate p{font-size:.85rem;color:var(--mu);margin-bottom:6px}
+.gate .err{color:var(--bad);font-size:.82rem;margin-top:10px;display:none}
+.gate .err.show{display:block}
+.empty{text-align:center;color:var(--mu);padding:30px 0;font-size:.9rem}
+.note{background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.35);color:var(--gold2);border-radius:14px;padding:12px 14px;font-size:.82rem;margin-bottom:14px;line-height:1.7}
+.note.red{background:rgba(248,113,113,.10);border-color:rgba(248,113,113,.45);color:#fca5a5}
+.timer{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.5rem;color:var(--gold2);letter-spacing:1px}
+.timer.late{color:var(--bad)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;z-index:40;overflow:auto;padding:16px}
+.sheet.on{display:block}
+.sheet .box{max-width:640px;margin:24px auto;background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.sheet h2{font-size:1.05rem;margin-bottom:4px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--s2);cursor:pointer}
+.pick:hover{border-color:var(--gold)}
+.pick .pr{font-weight:800;color:var(--gold2);white-space:nowrap}
+.thumb{width:34px;height:34px;border-radius:10px;background:#00000040;display:grid;place-items:center;font-weight:800;color:var(--gold2);flex:0 0 auto;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.toast{position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:92%;background:#052e22;color:#a7f3d0;border:1px solid #10b981;padding:12px 18px;border-radius:14px;font-weight:700;font-size:.86rem;opacity:0;transform:translateY(12px);transition:.25s;z-index:60;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+@media(max-width:560px){.timer{font-size:1.25rem}}
+</style>
+</head>
+<body>
+<div class="gate" id="gate">
+ <h2>🧑‍🍳 تجهيز الطلبات</h2>
+ <p>أليكس شوب — لوحة المتجر</p>
+ <label style="text-align:right">رقم الموبايل</label>
+ <input id="ph" inputmode="tel" placeholder="01xxxxxxxxx" style="text-align:center" dir="ltr">
+ <label style="text-align:right">كلمة السر</label>
+ <input id="pw" type="password" placeholder="كلمة السر" style="text-align:center" dir="ltr">
+ <button class="btn gold" id="loginBtn" style="width:100%;margin-top:14px" onclick="doLogin()">دخول</button>
+ <div class="err" id="loginErr"></div>
+</div>
+<div id="panel" style="display:none">
+<header><div class="wrap">
+ <div class="logo">🧑‍🍳 تجهيز الطلبات<small id="who">—</small></div>
+ <div class="tabs">
+  <button id="s0" class="on" onclick="setTab(0)">طلبات جديدة<span class="n" id="n0" style="display:none">0</span></button>
+  <button id="s1" onclick="setTab(1)">تنتظر موافقة العميل<span class="n" id="n1" style="display:none">0</span></button>
+  <button id="s2" onclick="setTab(2)">جاري التجهيز<span class="n" id="n2" style="display:none">0</span></button>
+  <button id="s3" onclick="setTab(3)">جاهزة</button>
+  <button onclick="doLogout()">خروج</button>
+ </div>
+</div></header>
+<main id="app"></main>
+</div>
+<div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
+const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
+const K='alexshop_staff';
+let TOK='', STAFF=null, ORDERS=[], TAB=0, REVIEW=null, POLL=null, SEEN={}, LAST_COUNT=null, BUSY=false;
+const app=document.getElementById('app');
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function m2(n){return Math.round((Number(n)||0)*100)/100}
+function fmtM(n){return String(m2(n))}
+function getTok(){try{return localStorage.getItem(K)||''}catch(e){return ''}}
+function setTok(t){try{if(t)localStorage.setItem(K,t);else localStorage.removeItem(K)}catch(e){}}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)}
+async function rpc(fn,body){
+ const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ const t=await r.text();
+ let d=null;try{d=t?JSON.parse(t):null}catch(e){d=null}
+ if(!r.ok)throw new Error((d&&(d.message||d.error))||('http '+r.status));
+ return d;
+}
+async function doLogin(){
+ const ph=document.getElementById('ph').value.trim(), pw=document.getElementById('pw').value;
+ const b=document.getElementById('loginBtn'); b.disabled=true; b.textContent='جاري الدخول...';
+ document.getElementById('loginErr').classList.remove('show');
+ try{
+  const d=await rpc('staff_login',{p_phone:ph,p_password:pw});
+  if(!d||!d.ok){showErr(d&&d.error==='too_many_attempts'?'محاولات كتير — استنى 10 دقايق':'الرقم أو كلمة السر غلط');return}
+  TOK=d.token; setTok(TOK); STAFF=d; start();
+ }catch(e){showErr('حصلت مشكلة في الاتصال — جرّب تاني')}
+ finally{b.disabled=false;b.textContent='دخول'}
+}
+function showErr(m){const e=document.getElementById('loginErr');e.textContent=m;e.classList.add('show')}
+function doLogout(){
+ if(TOK){rpc('staff_logout',{p_token:TOK}).catch(()=>{})}
+ TOK='';setTok('');STAFF=null;ORDERS=[];clearInterval(POLL);
+ document.getElementById('panel').style.display='none';
+ document.getElementById('gate').style.display='block';
+}
+function start(){
+ document.getElementById('gate').style.display='none';
+ document.getElementById('panel').style.display='block';
+ document.getElementById('who').textContent=(STAFF&&STAFF.store_name?STAFF.store_name:'')+(STAFF&&STAFF.name?' · '+STAFF.name:'');
+ load(); clearInterval(POLL); POLL=setInterval(load,6000);
+ setInterval(tickTimers,1000);
+}
+async function load(){
+ if(BUSY)return;
+ try{
+  const d=await rpc('staff_orders',{p_token:TOK});
+  if(!d||!d.ok){ if(d&&d.error==='invalid_session'){toast('الجلسة خلصت — سجّل دخول تاني');doLogout();return} return }
+  STAFF=d.staff||STAFF; ORDERS=d.orders||[];
+  const fresh=ORDERS.filter(o=>!o.review_status);
+  let added=0; for(const o of fresh){ if(LAST_COUNT!==null && !SEEN[o.id]) added++; SEEN[o.id]=1 }
+  if(added>0) toast('🔔 '+added+' طلب جديد وصل');
+  LAST_COUNT=ORDERS.length;
+  paint();
+ }catch(e){}
+}
+function bucket(o){
+ const r=o.review_status;
+ if(!r||r==='draft'||r==='rejected'||r==='approved')return 0;
+ if(r==='awaiting')return 1;
+ if(r==='prep')return 2;
+ if(r==='ready')return 3;
+ return 0;
+}
+function setTab(i){TAB=i;paint()}
+function counts(){
+ const c=[0,0,0,0]; for(const o of ORDERS)c[bucket(o)]++;
+ return c;
+}
+function paint(){
+ const c=counts();
+ for(let i=0;i<4;i++){
+  const b=document.getElementById('s'+i); if(b)b.classList.toggle('on',TAB===i);
+  const n=document.getElementById('n'+i);
+  if(n){ if(c[i]>0&&i<3){n.style.display='';n.textContent=c[i]} else n.style.display='none' }
+ }
+ const list=ORDERS.filter(o=>bucket(o)===TAB);
+ const titles=['طلبات جديدة','تنتظر موافقة العميل','جاري التجهيز','جاهزة للاستلام أو التسليم'];
+ app.innerHTML=`<div class="panel"><div class="top"><h2>${titles[TAB]} (${list.length})</h2>
+  <button class="btn sm gray" onclick="load()">🔄 تحديث</button></div>
+  ${list.length?list.map(card).join(''):'<div class="empty">مفيش طلبات هنا دلوقتي</div>'}</div>`;
+ tickTimers();
+}
+function card(o){
+ const st=o.review_status;
+ let badge='<span class="badge">🆕 جديد</span>';
+ if(st==='draft')badge='<span class="badge y">📝 تحت المراجعة</span>';
+ if(st==='rejected')badge='<span class="badge r">❌ العميل رفض</span>';
+ if(st==='approved')badge='<span class="badge g">✅ العميل وافق</span>';
+ if(st==='awaiting')badge='<span class="badge b">⏳ مستني رد العميل</span>';
+ if(st==='prep')badge='<span class="badge y">🔥 جاري التجهيز</span>';
+ if(st==='ready')badge='<span class="badge g">📦 جاهز</span>';
+ const items=(o.items||[]).map(i=>{
+  let chip='<span class="chip wait">لسه</span>';
+  if(i.state==='ok')chip='<span class="chip ok">✓ متوفر</span>';
+  if(i.state==='missing')chip='<span class="chip miss">✗ غير متوفر</span>';
+  const sub=i.sub_name?`<div class="sub">البديل: ${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج ${i.answer==='accepted'?'· العميل وافق ✅':i.answer==='rejected'?'· العميل رفض ❌':''}</div>`:'';
+  return `<div class="item"><div><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span></div>${sub}</div>${chip}</div>`;
+ }).join('');
+ let actions='';
+ if(!st||st==='draft')actions=`<button class="btn gold" onclick="openReview(${o.id})">📝 ${st?'كمّل المراجعة':'ابدأ المراجعة'}</button>`;
+ if(st==='rejected')actions=`<button class="btn red" onclick="openReview(${o.id})">🔁 اختار بديل تاني</button>`;
+ if(st==='approved')actions=`<button class="btn" onclick="startPrep(${o.id},this)">▶ بدء تجهيز الطلب</button>`;
+ if(st==='awaiting')actions=`<span class="meta">العميل بيشوف البدائل دلوقتي… هيتبعتلك الرد هنا أوتوماتيك</span>`;
+ if(st==='prep')actions=`<div class="top" style="margin-top:10px"><div><div class="meta">باقي من الوقت</div><div class="timer" id="t${o.id}">—</div></div>
+   <button class="btn" onclick="markReady(${o.id},this)">✅ جاهز للاستلام أو التسليم</button></div>`;
+ if(st==='ready')actions=`<span class="meta">الطلب جاهز واتحوّل للمندوب.</span>`;
+ const when=new Date(o.created_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ return `<div class="order${(!st?' new':'')}${(st==='prep'&&o.prep_ends_at&&Date.now()>new Date(o.prep_ends_at).getTime())?' late':''}" data-ends="${o.prep_ends_at||''}">
+  <div class="top"><span class="id">AX-${o.id}</span>${badge}</div>
+  <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🕐 ${when} · 💳 ${fmtM(o.total)} ج</div>
+  <div class="items">${items}</div>
+  <div class="row">${actions}</div></div>`;
+}
+function tickTimers(){
+ for(const o of ORDERS){
+  const el=document.getElementById('t'+o.id); if(!el||!o.prep_ends_at)continue;
+  const left=new Date(o.prep_ends_at).getTime()-Date.now();
+  if(left<=0){el.textContent='خلص الوقت ⏰';el.classList.add('late');const box=el.closest('.order');if(box)box.classList.add('late');continue}
+  const s=Math.floor(left/1000), mm=String(Math.floor(s/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
+  el.textContent=mm+':'+ss;
+ }
+}
+async function openReview(id){
+ try{
+  const d=await rpc('staff_review',{p_token:TOK,p_order_id:id});
+  if(!d||!d.ok){toast(errTxt(d));return}
+  REVIEW=d; paintReview();
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+}
+function errTxt(d){
+ const e=d&&d.error;
+ if(e==='locked')return 'الطلب اتقفل — العميل بيشوفه دلوقتي';
+ if(e==='not_your_order')return 'الطلب ده مش لمتجرك';
+ if(e==='incomplete')return 'لسه فيه '+((d&&d.pending)||0)+' صنف محتاج تحدد حالته';
+ if(e==='no_substitute')return 'فيه صنف ناقص من غير بديل';
+ if(e==='invalid_session')return 'الجلسة خلصت — سجّل دخول تاني';
+ return 'حصلت مشكلة — جرّب تاني';
+}
+function paintReview(){
+ const d=REVIEW,o=d.order,items=d.items||[];
+ const rows=items.map((i,ix)=>{
+  const avail=i.state==='ok'?`<button class="btn sm" disabled>✓ متوفر</button>`:`<button class="btn sm gray" onclick="setState(${i.line},'ok')">متوفر</button>`;
+  const miss=i.state==='missing'?`<button class="btn sm red" disabled>✗ غير متوفر</button>`:`<button class="btn sm gray" onclick="setState(${i.line},'missing')">غير متوفر</button>`;
+  const sub=i.state==='missing'?`<div class="sub" style="margin-top:8px">${i.sub_name?`البديل: <b style="color:var(--gold2)">${esc(i.sub_name)}</b> — ${fmtM(i.sub_price)} ج <button class="btn sm gray" style="margin-inline-start:8px" onclick="pickSub(${i.line})">تغيير</button>`:`<button class="btn sm gold" onclick="pickSub(${i.line})">🔁 اختار بديل</button>`}</div>`:'';
+  return `<div class="item" style="align-items:flex-start"><div style="flex:1"><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span></div>
+    <div class="sub">${fmtM(i.price)} ج للوحدة</div>${sub}</div>
+    <div class="row" style="margin:0">${avail}${miss}</div></div>`;
+ }).join('');
+ const pend=items.filter(i=>i.state==='pending').length;
+ const nosub=items.filter(i=>i.state==='missing'&&!i.sub_id).length;
+ const canSend=pend===0&&nosub===0;
+ document.getElementById('sheetBox').innerHTML=`
+  <div class="top"><h2>مراجعة الطلب AX-${o.id}</h2><button class="btn sm gray" onclick="closeSheet()">✕ قفل</button></div>
+  <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🏪 ${esc(o.store_name||'')} · 🕐 ${new Date(o.created_at).toLocaleString('ar-EG')}</div>
+  <div class="note" style="margin-top:12px">حدّد كل صنف: متوفر ولا غير متوفر. لو غير متوفر اختار بديل من منتجات متجرك، والعميل هو اللي هيوافق على البديل.</div>
+  <div class="items">${rows}</div>
+  <div class="row">
+   <button class="btn gold" ${canSend?'':'disabled'} onclick="sendToCustomer(${o.id})">📤 ${nosub>0?'فيه '+nosub+' صنف من غير بديل':pend>0?'باقي '+pend+' صنف':'ابعت للعميل'}</button>
+   <button class="btn gray" onclick="closeSheet()">رجوع</button>
+  </div>`;
+ document.getElementById('sheet').classList.add('on');
+}
+function closeSheet(){document.getElementById('sheet').classList.remove('on');REVIEW=null}
+async function setState(line,st){
+ try{
+  const d=await rpc('staff_set_item',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line,p_state:st});
+  if(!d||!d.ok){toast(errTxt(d));return}
+  await openReview(REVIEW.order.id);
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+}
+function pickSub(line){
+ const cat=(REVIEW.catalog||[]).slice();
+ const body=cat.map(p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/'/g,'')}')">
+   <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':'📦'}</div>
+   <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}</div></div></div>
+   <div class="pr">${fmtM(p.price)} ج</div></div>`).join('');
+ document.getElementById('sheetBox').innerHTML=`
+  <div class="top"><h2>اختار بديل</h2><button class="btn sm gray" onclick="paintReview()">✕ رجوع</button></div>
+  <div class="meta">منتجات متجرك بس — السعر بيتحدد من السيرفر.</div>
+  <input id="pq" placeholder="دوّر على منتج..." style="margin:10px 0" oninput="filterPick(this.value)">
+  <div id="plist">${body||'<div class="empty">مفيش منتجات في المتجر</div>'}</div>`;
+}
+function filterPick(v){
+ const q=String(v||'').trim();
+ document.querySelectorAll('#plist .pick').forEach(el=>{el.style.display=!q||el.textContent.includes(q)?'':'none'});
+}
+async function chooseSub(line,pid){
+ try{
+  const d=await rpc('staff_set_sub',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line,p_sub_id:pid});
+  if(!d||!d.ok){toast(d&&d.error==='product_not_found'?'المنتج ده مش موجود في متجرك':'حصلت مشكلة — جرّب تاني');return}
+  await openReview(REVIEW.order.id);
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+}
+async function sendToCustomer(id){
+ try{
+  const d=await rpc('staff_send',{p_token:TOK,p_order_id:id});
+  if(!d||!d.ok){toast(errTxt(d));return}
+  closeSheet();
+  toast(d.status==='approved'?'✅ كل الأصناف متوفرة — تقدر تبدأ التجهيز':'📤 اتبعت للعميل — مستني ردّه');
+  await load();
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+}
+async function startPrep(id,btn){
+ if(btn){btn.disabled=true;btn.textContent='لحظة...'}
+ try{
+  const d=await rpc('staff_start_prep',{p_token:TOK,p_order_id:id});
+  if(!d||!d.ok){toast(d&&d.error==='not_approved'?'لسه محتاج موافقة العميل':'حصلت مشكلة — جرّب تاني');await load();return}
+  toast('▶ بدأ التجهيز — عندك 10 دقايق');
+  await load();
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+}
+async function markReady(id,btn){
+ if(btn){btn.disabled=true;btn.textContent='لحظة...'}
+ try{
+  const d=await rpc('staff_mark_ready',{p_token:TOK,p_order_id:id});
+  if(!d||!d.ok){toast(errTxt(d));await load();return}
+  toast('📦 الطلب جاهز — اتحوّل للمندوب');
+  await load();
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+}
+document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+(function(){
+ TOK=getTok();
+ if(TOK){
+  rpc('staff_orders',{p_token:TOK}).then(d=>{
+   if(d&&d.ok){STAFF=d.staff;start();}
+   else{setTok('');}
+  }).catch(()=>{});
+ }
+})();
+</script>
+</body>
+</html>
