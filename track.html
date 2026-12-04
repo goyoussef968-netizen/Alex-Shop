@@ -114,7 +114,18 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #f0d6
 .tldot{background:#26272e;color:#8a8a8a}.tlrow.done .tldot{background:#d4af37;color:#2a2208}
 .tlrow.cur .tldot{background:#d4af37;color:#2a2208;box-shadow:0 0 0 5px rgba(212,175,55,.25)}
 .tlrow.todo .tlt{color:#7d7d85}.tlwhen{color:#a8a496}
+
+/* i18n: اتجاه إنجليزي */
+html[dir=ltr] .bigbtn,html[dir=ltr] .tl{text-align:left}
+html[dir=ltr] .tlrow::before{right:auto;left:16px}
+html[dir=ltr] .ratebox{text-align:left}
+html[dir=ltr] [style*="text-align:right"]{text-align:left!important}
+html[dir=ltr] [style*="text-align:left"]{text-align:right!important}
+
+html[dir=ltr] body{font-family:'Cairo',system-ui,sans-serif}
+#langBtn{font-family:inherit;font-weight:800;min-height:40px;min-width:48px}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 <header><div class="wrap">
