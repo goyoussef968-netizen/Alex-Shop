@@ -113,6 +113,7 @@ var PHMAP=Object.create(null);PH.forEach(function(p){PHMAP[p[0]]=p[1]});
 function norm(s){return s.replace(/\s+/g,' ').trim()}
 // جمل فيها اسم محل أو أرقام
 var RX=[
+[/^ناقص (\d+) ج للحد الأدنى$/,'$1 EGP short of the minimum'],
 [/^المنتج (.+?) نفد حالياً\. شيله من السلة وكمّل\.?$/,'$1 is out of stock right now. Remove it from the cart and continue'],
 [/^(.+?) \((.+?)\) نفد حالياً\. شيله من السلة عشان تكمّل\.?$/,'$1 ($2) is out of stock. Remove it from the cart to continue'],
 [/^(.+?) مقفول دلوقتي وبيفتح (.+?)\. شيل منتجاته من السلة عشان تكمّل\.$/,'$1 is closed now and opens at $2. Remove its items from the cart to continue.'],
