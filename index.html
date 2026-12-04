@@ -22,6 +22,7 @@
 <meta name="twitter:image" content="https://alex-shop.alexeg.workers.dev/og-image.jpg">
 <link rel="icon" type="image/jpeg" sizes="512x512" href="IMG-20261130-WA0097.jpg">
 <link rel="apple-touch-icon" href="IMG-20261130-WA0097.jpg">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e0f12">
 <meta name="google-site-verification" content="EoNDu7CdqWKkrWdW3GvPWppTENmaGISaqW6X8NER_zQ">
 <script type="application/ld+json">
@@ -316,6 +317,38 @@ body.light .rc .rp{color:var(--gold)}
 .asave select{width:auto;flex:0 0 auto;padding:8px 10px;font-size:.85rem}
 .asave button{border:1px dashed var(--border2);background:transparent;color:var(--gold2);border-radius:999px;padding:8px 14px;font-weight:700;font-size:.82rem;cursor:pointer;font-family:inherit;min-height:40px}
 .slotrow{display:flex;gap:8px;margin-top:8px}.slotrow select{flex:1}
+
+/* ===== step51/52 ===== */
+.badge.closed{color:#f4506e;border-color:rgba(244,80,110,.5)}
+.badge.open{color:#4ade80;border-color:rgba(74,222,128,.4)}
+.store.isclosed{opacity:.72}
+.sortbar{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px;align-items:center}
+.sortbar .lbl{flex:none;font-size:.74rem;color:var(--muted);font-weight:700}
+.sortbar .ctab{min-height:36px}
+.shbtn{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--border2);color:var(--gold2);border-radius:999px;padding:7px 14px;font-weight:700;font-size:.78rem;cursor:pointer;margin-top:8px;min-height:36px;font-family:inherit}
+.cissue{background:rgba(244,80,110,.1);border:1px solid rgba(244,80,110,.45);color:#ff8fa3;border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700;font-size:.85rem}
+.cinfo{background:rgba(212,175,55,.08);border:1px solid var(--border2);color:var(--gold2);border-radius:12px;padding:9px 12px;margin:8px 0;font-size:.82rem;font-weight:700}
+.cta:disabled{filter:grayscale(.8) brightness(.7);cursor:not-allowed}
+#instBar{position:fixed;left:12px;right:12px;bottom:76px;z-index:40;max-width:696px;margin:0 auto;background:var(--card);border:1px solid var(--border2);border-radius:16px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#instBar.on{display:flex;animation:fadeUp .35s both}
+#instBar .t{flex:1;font-size:.84rem;font-weight:700}
+#instBar button{min-height:40px;border-radius:999px;border:none;font-weight:800;font-family:inherit;cursor:pointer;padding:0 16px}
+#instBar .go{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk)}
+#instBar .x{background:none;color:var(--muted);font-size:1.1rem;padding:0 10px}
+#cfx{position:fixed;inset:0;pointer-events:none;z-index:60}
+.rvrow{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px}
+.rvrow .rv{flex:none;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:.78rem;font-weight:700;cursor:pointer;min-width:120px}
+.rvrow .rv small{display:block;color:var(--gold2);margin-top:2px}
+.sugg{display:flex;gap:7px;flex-wrap:wrap;margin:-4px 0 10px}
+.sugg button{min-height:36px;background:none;border:1px solid var(--border2);color:var(--muted);border-radius:999px;padding:0 12px;font-family:inherit;font-weight:700;font-size:.76rem;cursor:pointer}
+.snone .shbtn{display:flex;margin:10px auto 0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.heart{width:34px;height:34px}.heart::after{content:"";position:absolute;inset:-6px}
+.stepper button{width:36px;height:36px}
+.addbtn,.ctab{min-height:40px}
+.tab{min-height:48px}
+.emptyst svg{width:92px;height:92px;opacity:.9}
+.skl{animation:skl 1.2s linear infinite}
 </style>
 </head>
 <body>
@@ -369,6 +402,22 @@ let STORES=DEFAULT_STORES;
 let IMGMAP={};
 let STORECAT={};
 function setCat(sid,c){STORECAT[sid]=c;render()}
+let STORESORT={};
+function setSort(sid,v){STORESORT[sid]=v;render()}
+function suggestFrom(){const t=SEARCHQ;go('suggest');setTimeout(()=>{const g=document.getElementById('gText');if(g)g.value=t},0)}
+function shareStore(id){const s=getStores().find(x=>x.id===id);if(!s)return;const u=location.origin+'/#s='+encodeURIComponent(id);const t='أليكس شوب: '+s.name+' 🛒 اطلب توصيل لحد باب البيت\n'+u;if(navigator.share){navigator.share({title:'أليكس شوب',text:t}).catch(()=>{})}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
+function shareProd(pid){const p=findProd(pid);if(!p)return;const t='شوف '+p.name+' من '+p.storeName+' على أليكس شوب بـ '+fmtM(p.price)+' ج\n'+location.origin+'/#s='+encodeURIComponent(p.storeId);window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
+function addRecent(sid){try{let r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]');r=[sid].concat(r.filter(x=>x!==sid)).slice(0,5);localStorage.setItem('alexshop_recent',JSON.stringify(r))}catch(e){}}
+function recentHtml(){try{const r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]').map(id=>getStores().find(x=>x.id===id)).filter(Boolean);if(!r.length)return'';return '<h3 class="sech" style="margin:14px 0 8px;font-size:.95rem">👀 شفتهم قريب</h3><div class="rvrow">'+r.map(s=>`<div class="rv" onclick="go('store','${s.id}')">${esc(s.name)}<small>${esc(s.cat)}</small></div>`).join('')+'</div>'}catch(e){return''}}
+function haptic(n){try{navigator.vibrate&&navigator.vibrate(n||10)}catch(e){}}
+function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const cv=document.createElement('canvas');cv.id='cfx';document.body.appendChild(cv);const W=cv.width=innerWidth,H=cv.height=innerHeight,x=cv.getContext('2d');const cols=['#d4af37','#f0d675','#ffffff','#4ade80','#f4506e'];const P=Array.from({length:70},()=>({x:W/2+(Math.random()-.5)*80,y:H*.35,vx:(Math.random()-.5)*9,vy:-Math.random()*9-3,r:Math.random()*5+3,c:cols[Math.random()*5|0],a:Math.random()*6}));let f=0;(function t(){x.clearRect(0,0,W,H);P.forEach(p=>{p.vy+=.28;p.x+=p.vx;p.y+=p.vy;p.a+=.2;x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-f/90);x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()});if(++f<90)requestAnimationFrame(t);else cv.remove()})()}
+// تثبيت التطبيق
+let _ip=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_ip=e;try{if(localStorage.getItem('alexshop_inst'))return}catch(_){}setTimeout(()=>{const b=document.getElementById('instBar');if(b&&_ip)b.classList.add('on')},6000)});
+function instGo(){const b=document.getElementById('instBar');b.classList.remove('on');if(_ip){_ip.prompt();_ip.userChoice.finally(()=>{_ip=null})}try{localStorage.setItem('alexshop_inst','1')}catch(e){}}
+function instX(){document.getElementById('instBar').classList.remove('on');try{localStorage.setItem('alexshop_inst','1')}catch(e){}}
+window.addEventListener('appinstalled',()=>{try{localStorage.setItem('alexshop_inst','1')}catch(e){}});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 // ===== v18: مفضلة / اطلب تاني / مقترحات / حالة الطلب (كله من بيانات حقيقية على جهاز العميل وقاعدة البيانات) =====
 const K_WISH='alexshop_wish';
 function getWish(){try{const a=JSON.parse(localStorage.getItem(K_WISH));return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch(e){return[]}}
@@ -517,7 +566,7 @@ async function loadStrip(){
 // ===== v17: توست، شريط سلة، بحث فوري، كارت منتج =====
 let _tt;
 function toast(m){const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),1800)}
-function bump(){const e=document.getElementById('cartCount');if(!e)return;e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}
+function bump(){haptic(10);const e=document.getElementById('cartCount');if(!e)return;e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}
 // ===== خطوة 47: ردود التجهيز وموافقة العميل على البدائل =====
 let ACTIONS=[],ACT_JSON='';
 function actPending(a){return (a.items||[]).some(i=>i.answer==='pending')}
@@ -624,7 +673,7 @@ function doSearch(v,keep){
   if(words.every(w=>h.includes(w)))hits.push({s,p,starts:normAr(p.name).startsWith(words[0])?0:1});
  }
  hits.sort((a,b)=>a.starts-b.starts);
- if(!hits.length){box.innerHTML='<div class="snone">مفيش نتيجة لـ «'+esc(v)+'» — جرّب كلمة تانية</div>';return}
+ if(!hits.length){box.innerHTML='<div class="snone">مفيش نتيجة لـ «'+esc(v)+'» — جرّب كلمة تانية<button class="shbtn" onclick="suggestFrom()">💡 اقترح علينا نوفّره</button></div>';return}
  box.innerHTML=hits.slice(0,10).map(({s,p})=>{
   const pid=s.id+'/'+p.id,qn=cartQty(pid);
   return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" onerror="this.remove()">`:''}
@@ -649,7 +698,7 @@ async function loadStores(){
   if(!r.ok)throw 0;
   const d=await r.json();
   LOADING=false;
-  if(d.length)STORES=d.map(x=>({id:x.id,name:x.name,cat:x.cat,icon:x.icon,time:x.delivery_time,min:x.min_order,products:x.products||[]}));
+  if(d.length)STORES=d.map(x=>({id:x.id,name:x.name,cat:x.cat,icon:x.icon,time:x.delivery_time,min:x.min_order,from:x.open_from||null,to:x.open_to||null,dfee:(x.delivery_fee===null||x.delivery_fee===undefined)?null:Number(x.delivery_fee),products:x.products||[]}));
   try{const mr=await fetch('images-manifest.json');if(mr.ok)IMGMAP=await mr.json()}catch(e){}
  }catch(e){LOADING=false}
  LOADING=false;
@@ -665,7 +714,18 @@ function findProd(pid){for(const s of getStores())for(const p of s.products)if(s
 function addToCart(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);render();if(state.view==='store'||state.view==='home'){const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();popQ(pid)}}
 function decCart(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);render()}
 function cartQty(pid){const f=getCart().find(i=>i.id===pid);return f?f.qty:0}
-function fee(){return 20}
+function storeFee(s){return(s&&typeof s.dfee==='number')?s.dfee:20}
+function fee(){const bs=cartByStore();const ids=Object.keys(bs);if(!ids.length)return 20;return Math.max(...ids.map(id=>storeFee(getStores().find(x=>x.id===id))))}
+const _pad=n=>String(n).padStart(2,'0');
+function cairoNow(){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());const h=+p.find(x=>x.type==='hour').value%24,m=+p.find(x=>x.type==='minute').value;return h*60+m}catch(e){const d=new Date();return d.getHours()*60+d.getMinutes()}}
+function hm(t){const a=String(t).split(':');return(+a[0])*60+(+a[1]||0)}
+function storeOpenNow(s){if(!s||!s.from||!s.to)return true;const f=hm(s.from),t=hm(s.to),n=cairoNow();if(f===t)return true;return f<t?(n>=f&&n<t):(n>=f||n<t)}
+function lbl12(t){const m=hm(t),h=Math.floor(m/60),mm=m%60,ap=h>=12?'م':'ص',h12=h%12||12;return h12+(mm?':'+_pad(mm):'')+' '+ap}
+function hoursBadge(s){if(!s.from||!s.to||hm(s.from)===hm(s.to))return'';return storeOpenNow(s)?'<span class="badge open">مفتوح لحد '+lbl12(s.to)+'</span>':'<span class="badge closed">مقفول دلوقتي · بيفتح '+lbl12(s.from)+'</span>'}
+function cartByStore(){const o={};for(const i of getCart()){const p=findProd(i.id);if(!p)continue;(o[p.storeId]=o[p.storeId]||{sub:0,name:p.storeName}).sub+=p.price*i.qty}return o}
+function cartIssues(){const out=[];const bs=cartByStore();for(const id of Object.keys(bs)){const s=getStores().find(x=>x.id===id);if(!s)continue;if(!storeOpenNow(s))out.push({t:'closed',msg:'🔒 '+s.name+' مقفول دلوقتي'+(s.from?' وبيفتح '+lbl12(s.from):'')+'. شيل منتجاته من السلة عشان تكمّل.'});const mn=Number(s.min)||0;if(mn>0&&m2(bs[id].sub)<mn)out.push({t:'min',msg:'الحد الأدنى في '+s.name+' '+fmtM(mn)+' ج. فاضل '+fmtM(m2(mn-bs[id].sub))+' ج.'})}return out}
+function cartIssuesHtml(){const is=cartIssues();const bs=Object.keys(cartByStore());let h=is.map(x=>'<div class="cissue">'+esc(x.msg)+'</div>').join('');const f=fee();if(bs.length>1)h+='<div class="cinfo">طلبك من '+bs.length+' محلات. رسوم التوصيل '+fmtM(f)+' ج للطلب كله (أعلى رسوم بين المحلات).</div>';return h}
+
 function getDisc(){try{return JSON.parse(localStorage.getItem(K_DISC))||null}catch(e){return null}}
 function setDisc(d){try{if(d)localStorage.setItem(K_DISC,JSON.stringify(d));else localStorage.removeItem(K_DISC)}catch(e){}}
 function m2(n){return Math.round((Number(n)||0)*100)/100} // تقريب الفلوس لرقمين عشريين
@@ -722,26 +782,32 @@ function _render(){
   ${stores.length?searchBox():''}
   ${offersHtml()}
   <div class="sec"><h2>المحلات</h2></div>
-  ${stores.map(s=>`<div class="store" onclick="go('store','${s.id}')">
+  ${stores.map(s=>`<div class="store${storeOpenNow(s)?'':' isclosed'}" onclick="go('store','${s.id}')">
    <div class="icon">${iconHtml(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
-   <div class="meta"><span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span><span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
+   <div class="meta">${hoursBadge(s)}<span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span>${s.dfee!==null&&s.dfee!==undefined?'<span class="badge">توصيل '+(s.dfee?fmtM(s.dfee)+' ج':'مجاني')+'</span>':''}<span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
   </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
+  ${recentHtml()}
   ${bestHtml()}
   ${newHtml()}
   ${recsHtml()}
   <a class="bigbtn" onclick="go('suggest')"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها وهنحاول نوفرها</div></span></a>`;
  }
  else if(state.view==='store'){
-  const s=getStores().find(x=>x.id===state.arg);if(!s)return go('home');
+  const s=getStores().find(x=>x.id===state.arg);if(!s){if(LOADING){app.innerHTML=skelStores();return}return go('home')}
   const cats=[...new Set(s.products.map(p=>p.cat).filter(Boolean))];
   const cur=STORECAT[s.id]||'';
-  const plist=cur?s.products.filter(p=>p.cat===cur):s.products;
+  let plist=cur?s.products.filter(p=>p.cat===cur):s.products.slice();
+  const so=STORESORT[s.id]||'';
+  if(so==='asc')plist.sort((a,b)=>a.price-b.price);else if(so==='desc')plist.sort((a,b)=>b.price-a.price);else if(so==='off')plist.sort((a,b)=>(b.old?pct(b):0)-(a.old?pct(a):0));
+  addRecent(s.id);
   app.innerHTML=`
   <button class="back" onclick="go('home')">→ رجوع للمحلات</button>
   <div class="panel"><h2>${iconHtml(s,1)} ${esc(s.name)}</h2>
-  <div class="sub">${esc(s.cat)} · ⏱ ${esc(s.time)} · حد أدنى ${fmtM(s.min)} ج</div></div>
+  <div class="sub">${esc(s.cat)} · ⏱ ${esc(s.time)} · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج</div>
+  <div>${hoursBadge(s)}</div><button class="shbtn" onclick="shareStore('${s.id}')">📤 شارك المحل على واتساب</button></div>
   ${searchBox()}
+  <div class="sortbar"><span class="lbl">ترتيب:</span>${[['','الافتراضي'],['asc','الأرخص'],['desc','الأغلى'],['off','العروض أولاً']].map(a=>`<button class="ctab${so===a[0]?' on':''}" onclick="setSort('${s.id}','${a[0]}')">${a[1]}</button>`).join('')}</div>
   ${cats.length?`<div class="cattabs"><button class="ctab${cur?'':' on'}" onclick="setCat('${s.id}','')">الكل</button>${cats.map(c=>`<button class="ctab${cur===c?' on':''}" onclick="setCat('${s.id}','${c}')">${esc(c)}</button>`).join('')}</div>`:''}
   ${plist.map(p=>prodCard(s,p)).join('')}`;
  }
@@ -766,11 +832,12 @@ function _render(){
    <div class="err" id="discMsg"></div>
    <div id="welcomeBox"></div><div id="refRewardBox"></div>
    ${d&&d.min&&sub<d.min?`<div class="err show">كود الخصم ده لطلبات ${fmtM(d.min)} ج أو أكتر (مجموع المنتجات من غير التوصيل). زوّد في السلة عشان يتطبّق.</div>`:''}
+   ${cartIssuesHtml()}
    <div class="totalrow" style="margin-top:10px"><span>المجموع</span><span>${fmtM(sub)} ج</span></div>
    <div class="totalrow"><span>رسوم التوصيل</span><span>${fmtM(fee())} ج</span></div>
    ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a onclick="rmDisc()" style="color:var(--red);cursor:pointer">✕</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
    <div class="totalrow grand"><span>الإجمالي</span><span>${fmtM(tot)} ج</span></div>
-   <button class="cta" onclick="go('checkout')">كمّل الطلب</button>`
+   <button class="cta" ${cartIssues().length?'disabled':''} onclick="go('checkout')">${cartIssues().length?'راجع التنبيهات فوق':'كمّل الطلب'}</button>`
   :'<div class="emptyst"><div class="big">🛒</div><h3>السلة فاضية</h3><p>لسه مضفتش حاجة. اختار محل وابدأ اطلب.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" onclick="go(\'home\')">اتفرج على المحلات</button></div>'}
   </div>`;
   if(c.length){loadWelcome();loadRefReward()}
@@ -815,7 +882,7 @@ function _render(){
   setTimeout(addrPaint,0);
  }
  else if(state.view==='confirm'){
-  const o=state.arg;
+  const o=state.arg;setTimeout(()=>{haptic([15,40,15]);confetti()},250);
   app.innerHTML=`
   <div class="panel confirm">
    <div class="check">✓</div>
@@ -1255,6 +1322,7 @@ async function placeOrder(){
  chk(!emV||EMAIL_RE.test(emV),'eEmail');
  const slc=slotChoice();chk(slc!==false,'eSlot');
  if(!ok)return;
+ {const is=cartIssues();if(is.length){alert(is[0].msg);go('cart');return}}
  const btn=document.getElementById('orderBtn');btn.disabled=true;btn.textContent='جاري إرسال الطلب...';
  const c=getCart();let sub=0;
  const items=c.map(i=>{const p=findProd(i.id);sub+=p.price*i.qty;return{id:p.id,name:p.name,price:p.price,qty:i.qty,store:p.storeName}});
@@ -1269,7 +1337,7 @@ async function placeOrder(){
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
-  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
+  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&/store_closed|min_not_met/.test(String(e.message))){btn.disabled=false;btn.textContent='أكّد الطلب';const dt=String(e.details||'');alert(String(e.message).includes('store_closed')?('المحل '+dt+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+dt.split('|')[0]+' '+(dt.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
   const newId=await r.json();
   let slotTxt='',slotFail=false;
   if(slc){
@@ -1334,6 +1402,8 @@ async function placeOrder(){
  b.style.display='inline-block';
  try{history.replaceState(null,'',location.pathname)}catch(e){}
 })();
+{const b=document.createElement('div');b.id='instBar';b.innerHTML='<span style="font-size:1.4rem">📲</span><span class="t">ثبّت أليكس شوب على موبايلك وافتحه بضغطة</span><button class="go" onclick="instGo()">ثبّت التطبيق</button><button class="x" aria-label="إغلاق" onclick="instX()">✕</button>';document.body.appendChild(b)}
+{const m=/[#&]s=([^&]+)/.exec(location.hash||'');if(m)state={view:'store',arg:decodeURIComponent(m[1])}}
 render();
 loadStores();
 checkSession();
