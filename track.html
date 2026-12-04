@@ -21,6 +21,19 @@ input{width:100%;padding:11px 12px;border:1.5px solid #d1d5db;border-radius:10px
 input:focus{outline:none;border-color:#16a34a}
 .cta{display:block;width:100%;background:#16a34a;color:#fff;border:none;border-radius:12px;padding:14px;font-size:1.05rem;font-weight:800;cursor:pointer;margin-top:14px}
 .cta:disabled{background:#9ca3af;cursor:not-allowed}
+.appr{border:2px solid #d4af37;background:#fffdf5}
+.appr h2{font-size:1.05rem;margin-bottom:4px}
+.appr .subcard{border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.appr .orig{font-size:.78rem;color:#6b7280;font-weight:700}
+.appr .oname{font-weight:800;margin-bottom:8px}
+.appr .alt{font-weight:800;color:#b45309;margin-bottom:6px}
+.appr .btnrow{display:flex;gap:8px;margin-top:10px}
+.appr .btnrow button{flex:1;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:.95rem;cursor:pointer}
+.appr .yes{background:#16a34a;color:#fff}
+.appr .no{background:#e5e7eb;color:#374151}
+.appr .ans{font-weight:800;margin-top:8px}
+.notice{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:700;font-size:.9rem}
+.notice a{color:#92400e}
 .err{color:#dc2626;font-size:.85rem;margin-top:10px;display:none;text-align:center}
 .err.show{display:block}
 .steps{display:flex;justify-content:space-between;margin:18px 0 6px;position:relative}
@@ -133,7 +146,7 @@ async function track(){
 function renderOrder(o){
  const isCancelled=(o.status==='ملغي');
  const idx=STEPS.indexOf(o.status);
- let html='<div class="panel" style="text-align:center">';
+ let html='<div id="approvalBox"></div><div class="panel" style="text-align:center">';
  html+='<p style="color:#666">رقم الطلب:</p><div class="onum">AX-'+o.id+'</div>';
  html+='<div class="meta">🕐 '+new Date(o.created_at).toLocaleString('ar-EG')+'</div>';
  if(isCancelled){
@@ -167,6 +180,7 @@ function renderOrder(o){
  html+='</div>';
  document.getElementById('result').innerHTML=html;
  initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value),phone:(document.getElementById('fPhone')||{}).value||''});
+ loadApproval(o.id);
 }
 // لو جاي من صفحة التأكيد، عبّي رقم الطلب والموبايل لوحدهم
 try{
@@ -217,7 +231,7 @@ function timelineHTML(o){
 }
 function renderTokenOrder(o){
  const isCancelled=(o.status==='ملغي');
- let html='<div class="panel" style="text-align:center">';
+ let html='<div id="approvalBox"></div><div class="panel" style="text-align:center">';
  html+='<p style="color:#666">رقم الطلب:</p><div class="onum">AX-'+o.id+'</div>';
  html+='<div class="meta">🕐 '+new Date(o.created_at).toLocaleString('ar-EG')+'</div>';
  if(isCancelled){
@@ -242,6 +256,7 @@ function renderTokenOrder(o){
  html+='</div>';
  document.getElementById('result').innerHTML=html;
  initRating(o,{token:new URLSearchParams(location.search).get('t')});
+ loadApproval(o.id);
 }
 async function fetchByToken(tok){
  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_order_by_token',{method:'POST',
@@ -393,6 +408,81 @@ async function rateSubmit(){
  }
  RATE_BUSY=false;
 }
+</script>
+<script>
+// ===== اقتراح البديل على صفحة التتبع =====
+function custTok(){try{return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
+let APR=null, APR_ORDER=null, APR_MSG='';
+async function loadApproval(orderId){
+ APR_ORDER=orderId;
+ const box=document.getElementById('approvalBox'); if(!box)return;
+ if(!custTok()){
+  box.innerHTML='<div class="notice">🔔 لو المتجر اقترح بديل لصنف في طلبك، سجّل دخولك من <a href="index.html">الصفحة الرئيسية</a> عشان تشوف الاقتراح وتوافق عليه.</div>';
+  return;
+ }
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/my_order_actions',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:custTok()})});
+  const d=r.ok?await r.json().catch(()=>null):null;
+  if(!d||!d.ok){box.innerHTML='';return}
+  APR=((d.orders||[]).find(a=>Number(a.order_id)===Number(orderId)))||null;
+ }catch(e){APR=null}
+ box.innerHTML=approvalHTML();
+}
+function prepLeft(t){
+ if(!t)return '—';
+ const left=new Date(t).getTime()-Date.now();
+ if(left<=0)return 'المتجر خلّص التجهيز';
+ const s=Math.floor(left/1000);
+ return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+function approvalHTML(){
+ const msg=APR_MSG?'<div class="notice" style="background:#dcfce7;border-color:#86efac;color:#166534">'+APR_MSG+'</div>':'';
+ const a=APR; if(!a)return msg;
+ if(a.review_status==='awaiting'){
+  const items=(a.items||[]).filter(i=>i.sub_name);
+  if(!items.length)return '';
+  return msg+'<div class="panel appr">'
+   +'<div class="notice">🔔 فيه اقتراح استبدال مستني ردك — الطلب مش هيتجهز غير لما ترد</div>'
+   +'<h2>طلب AX-'+a.order_id+'</h2>'
+   +'<div class="meta" style="margin-bottom:10px">المتجر مش لاقي صنف من طلبك واقترح بديل. وافق عليه أو ارفضه.</div>'
+   +items.map(i=>'<div class="subcard">'
+     +'<div class="orig">الأصلي</div><div class="oname">'+esc(i.name)+' × '+i.qty+'</div>'
+     +'<div class="orig">البديل المقترح</div><div class="alt">'+esc(i.sub_name)+' — '+fmtM(i.sub_price)+' ج</div>'
+     +(i.answer==='pending'
+        ?'<div class="btnrow"><button class="yes" onclick="answerSub('+a.order_id+','+i.line+',true,this)">موافق على البديل</button>'
+         +'<button class="no" onclick="answerSub('+a.order_id+','+i.line+',false,this)">مش موافق</button></div>'
+        :'<div class="ans">'+(i.answer==='accepted'?'✅ وافقت على البديل':'❌ رفضت البديل')+'</div>')
+     +'</div>').join('')
+   +'</div>';
+ }
+ if(a.review_status==='prep'){
+  return msg+'<div class="panel"><h2>🔥 جاري تجهيز طلبك — AX-'+a.order_id+'</h2>'
+   +'<div class="meta">المتجر بيجهّز طلبك دلوقتي. باقي تقديري: <b>'+prepLeft(a.prep_ends_at)+'</b></div></div>';
+ }
+ return msg;
+}
+async function answerSub(orderId,line,accept,btn){
+ if(btn){btn.disabled=true;btn.textContent='لحظة...'}
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/customer_answer',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:custTok(),p_order_id:orderId,p_line:line,p_accept:!!accept})});
+  const d=r.ok?await r.json().catch(()=>null):null;
+  if(d&&d.ok){
+   APR_MSG=(d.review_status==='approved')?'✅ تم — المتجر هيكمّل طلبك على الأساس ده':'✅ تم تسجيل ردك';
+   await loadApproval(orderId);
+   setTimeout(function(){APR_MSG='';if(APR_ORDER)loadApproval(APR_ORDER)},8000);
+   if(d.review_status==='approved'){
+    if(window.__tok){await loadByToken(false)} else if(typeof track==='function'){await track()}
+   }
+  }else{
+   if(btn){btn.disabled=false;btn.textContent='موافق على البديل'}
+   alert('حصلت مشكلة — جرّب تاني');
+  }
+ }catch(e){
+  if(btn){btn.disabled=false;btn.textContent='موافق على البديل'}
+  alert('حصلت مشكلة — جرّب تاني');
+ }
+}
+setInterval(function(){if(!document.hidden&&APR_ORDER)loadApproval(APR_ORDER)},15000);
 </script>
 </body>
 </html>
