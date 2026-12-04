@@ -89,6 +89,7 @@ a{color:#8ab4ff}
   <button id="tMail" onclick="tab('mail')">✉️ الإيميلات</button>
   <button id="tRatings" onclick="tab('ratings')">⭐ التقييمات</button>
   <button id="tRefs" onclick="tab('refs')">🎁 الدعوات</button>
+  <button id="tStaff" onclick="tab('staff')">🧑‍🍳 التجهيز</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
   <button id="tPause" style="display:none" onclick="togglePause()"></button>
@@ -112,7 +113,7 @@ function copyTxt(t,okMsg){
  }else prompt('انسخ اللينك ده:',t);
 }
 const app=document.getElementById('app');
-const STATUSES=['جديد','مقبول','اتجهز','خرج للتوصيل','اتسلّم','ملغي'];
+const STATUSES=['جديد','مقبول','جاري تجهيز طلبك','جاهز للاستلام أو التسليم','اتجهز','خرج للتوصيل','اتسلّم','ملغي'];
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
 function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
@@ -194,7 +195,7 @@ async function togglePause(){
 async function showPanel(){
  document.getElementById('gate').style.display='none';
  document.getElementById('panel').style.display='block';
- await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadOffers(),loadEmails()]);
+ await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadOffers(),loadEmails(),loadStaff()]);
  render();
  loadPause();
 }
@@ -209,6 +210,7 @@ function tab(t){
  document.getElementById('tSupport').className=t==='support'?'on':'';
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
  document.getElementById('tRefs').className=t==='refs'?'on':'';
+ document.getElementById('tStaff').className=t==='staff'?'on':'';
  render();
 }
 async function loadOrders(){
@@ -245,8 +247,64 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():renderCodes()}
+function render(){cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():renderCodes()}
 
+// ---- التجهيز: حسابات المتاجر (خطوة 47) ----
+let STAFF=[],STAFFERR=false,STAFFLOADING=false;
+async function loadStaff(){
+ if(STAFFLOADING)return;STAFFLOADING=true;STAFFERR=false;
+ try{
+  const r=await api('/rest/v1/rpc/admin_staff_list',{method:'POST',headers:hdrs(true),body:'{}'});
+  const d=r.ok?await r.json():null;
+  if(d&&d.ok){STAFF=d.staff||[]}else{STAFF=[];STAFFERR=true}
+ }catch(e){STAFF=[];STAFFERR=true}
+ STAFFLOADING=false;
+ if(cur==='staff')render();
+}
+function renderStaff(){
+ if(!STAFF.length&&!STAFFERR&&!STAFFLOADING)loadStaff();
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>🧑‍🍳 تجهيز الطلبات</h2><button class="btn sm gray" onclick="loadStaff()">🔄 تحديث</button></div>
+ <div class="note">كل حساب هنا بيدخل لوحة التجهيز من صفحة <b>prep.html</b> برقمه وكلمة السر، وبيشوف طلبات متجره بس — من غير رقم العميل أو عنوانه.</div>
+ <div class="note" style="background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.35);color:#a7f3d0">لينك لوحة التجهيز: <b dir="ltr">prep.html</b> — ابعت اللينك ده لحساب المتجر.</div>
+ ${STAFFERR?'<div class="empty">مفيش حسابات تجهيز لسه (أو خطوة 47 لسه متفعلتش).</div>':''}
+ ${STAFF.length?`<table><thead><tr><th>الاسم</th><th>المتجر</th><th>الموبايل</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead><tbody>
+  ${STAFF.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.store_name||x.store_id)}</td><td dir="ltr">${esc(x.phone)}</td>
+   <td>${x.last_login?new Date(x.last_login).toLocaleString('ar-EG'):'—'}</td>
+   <td>${x.active?'<b style="color:var(--ok)">شغال</b>':'<b style="color:var(--bad)">موقوف</b>'}</td>
+   <td><button class="btn sm ${x.active?'red':'gray'}" onclick="setStaffActive(${x.id},${x.active?'false':'true'})">${x.active?'إيقاف':'تشغيل'}</button></td></tr>`).join('')}
+  </tbody></table>`:'<div class="empty">لسه مفيش حسابات.</div>'}
+ <details open><summary>➕ إضافة حساب تجهيز</summary>
+  <div class="grid2" style="margin-top:10px">
+   <div><label>الاسم</label><input id="stName" placeholder="اسم المسؤول"></div>
+   <div><label>الموبايل</label><input id="stPhone" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"></div>
+   <div><label>كلمة السر (6 حروف أو أكتر)</label><input id="stPw" type="password" placeholder="كلمة السر"></div>
+   <div><label>المتجر</label><select id="stStore">${STORES.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>
+  </div>
+  <button class="btn" style="margin-top:12px" onclick="addStaff()">إضافة الحساب</button>
+  <div id="stMsg" style="font-size:.82rem;margin-top:8px;color:var(--mu)"></div>
+ </details></div>`;
+}
+async function addStaff(){
+ const n=document.getElementById('stName').value.trim(),ph=document.getElementById('stPhone').value.trim(),
+       pw=document.getElementById('stPw').value,sid=document.getElementById('stStore').value,
+       m=document.getElementById('stMsg');
+ m.textContent='بنضيف...';
+ try{
+  const r=await api('/rest/v1/rpc/admin_staff_add',{method:'POST',headers:hdrs(true),body:JSON.stringify({p_name:n,p_phone:ph,p_password:pw,p_store_id:sid})});
+  const d=r.ok?await r.json():null;
+  if(d&&d.ok){m.textContent='✓ اتضاف';document.getElementById('stName').value='';document.getElementById('stPhone').value='';document.getElementById('stPw').value='';loadStaff()}
+  else{const e=d&&d.error;m.textContent=e==='phone_taken'?'الرقم ده متسجل قبل كده':e==='weak_password'?'كلمة السر قصيرة':e==='invalid_phone'?'رقم الموبايل غلط':e==='no_store'?'اختار متجر':'حصلت مشكلة'}
+ }catch(e){m.textContent='حصلت مشكلة في الاتصال'}
+}
+async function setStaffActive(id,on){
+ try{
+  const r=await api('/rest/v1/rpc/admin_staff_set_active',{method:'POST',headers:hdrs(true),body:JSON.stringify({p_id:id,p_active:on})});
+  const d=r.ok?await r.json():null;
+  if(!d||!d.ok)alert('حصلت مشكلة');
+  loadStaff();
+ }catch(e){alert('حصلت مشكلة')}
+}
 // ---- الدعوات (قراءة بس، خطوة 46) ----
 let REFS=null,REFSERR=false,REFSLOADING=false;
 async function loadRefs(){
