@@ -349,7 +349,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .tab{min-height:48px}
 .emptyst svg{width:92px;height:92px;opacity:.9}
 .skl{animation:skl 1.2s linear infinite}
+
+/* i18n: اتجاه إنجليزي */
+html[dir=ltr] .bigbtn,html[dir=ltr] .tl{text-align:left}
+html[dir=ltr] .tlrow::before{right:auto;left:16px}
+html[dir=ltr] .ratebox{text-align:left}
+html[dir=ltr] [style*="text-align:right"]{text-align:left!important}
+html[dir=ltr] [style*="text-align:left"]{text-align:right!important}
+
+html[dir=ltr] body{font-family:'Cairo',system-ui,sans-serif}
+#trackBtn,#cartBtn,#langBtn{white-space:nowrap}
+html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
+#langBtn{background:transparent;color:var(--gold2);border:1px solid var(--border2);border-radius:999px;padding:6px 10px;font-size:.8rem;cursor:pointer}
+#langBtn{font-family:inherit;font-weight:800;min-height:40px;min-width:48px}
 </style>
+<script src="i18n.js"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -804,7 +818,7 @@ function _render(){
   app.innerHTML=`
   <button class="back" onclick="go('home')">→ رجوع للمحلات</button>
   <div class="panel"><h2>${iconHtml(s,1)} ${esc(s.name)}</h2>
-  <div class="sub">${esc(s.cat)} · ⏱ ${esc(s.time)} · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج</div>
+  <div class="sub"><bdi>${esc(s.cat)}</bdi> · ⏱ <bdi>${esc(s.time)}</bdi> · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج</div>
   <div>${hoursBadge(s)}</div><button class="shbtn" onclick="shareStore('${s.id}')">📤 شارك المحل على واتساب</button></div>
   ${searchBox()}
   <div class="sortbar"><span class="lbl">ترتيب:</span>${[['','الافتراضي'],['asc','الأرخص'],['desc','الأغلى'],['off','العروض أولاً']].map(a=>`<button class="ctab${so===a[0]?' on':''}" onclick="setSort('${s.id}','${a[0]}')">${a[1]}</button>`).join('')}</div>
