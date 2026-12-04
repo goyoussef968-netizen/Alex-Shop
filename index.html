@@ -688,7 +688,7 @@ function go(v,arg){state={view:v,arg};window.scrollTo(0,0);render()}
 let state={view:'home'};
 let geoLat=null,geoLng=null;
 const app=document.getElementById('app');
-function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function markTab(){
  let v=state.view;
  let t=(v==='profile'||v==='support'||v==='settings'||v==='wish')?v:'order';
@@ -859,7 +859,7 @@ function _render(){
   :`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${authMode==='signup'?'🆕 اعمل حساب جديد':'🔐 سجل دخولك'}</h2>
    ${authMode==='signup'?'<label>الاسم</label><input id="aName" placeholder="اسمك">':''}
    <label>رقم الموبايل</label><input id="aPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(phone)}">
-   <label>كلمة السر</label><input id="aPass" type="password" placeholder="6 حروف أو أرقام على الأقل">
+   <label>كلمة السر</label><input id="aPass" type="password" placeholder="${authMode==='signup'?'8 حروف أو أرقام على الأقل':'كلمة السر'}">
    ${authMode==='signup'?`<label>الإيميل (اختياري)</label><input id="aEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
    <div class="emhint">هنستخدمه في العروض بس لو وافقت تحت. تقدر تسيبه فاضي.</div>${consentBox('aMk',false)}
    <label>كود دعوة (اختياري)</label><input id="aRef" dir="ltr" autocapitalize="characters" placeholder="AXXXXXXX" value="${esc(refFromUrl())}" style="text-align:center">`:''}
@@ -905,7 +905,7 @@ function _render(){
    <div class="err" id="eSupp"></div>
    <button class="cta" id="suppBtn" onclick="sendSupport()">ابعت الرسالة</button>
   </div>
-  ${waNum?`<a class="bigbtn" target="_blank" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">💬</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
+  ${waNum?`<a class="bigbtn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">💬</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
   <a class="bigbtn" href="tel:${telLocal}"><span class="ic">📞</span><span><div class="t">اتصال مباشر</div><div class="d" dir="ltr">${telLocal}</div></span></a>`:''}
   <a class="bigbtn" onclick="go('suggest')"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها</div></span></a>
   <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">مشكلة في طلب؟</div><div class="d">تابع حالة طلبك الأول من صفحة المتابعة</div></span></a>
@@ -988,7 +988,7 @@ async function loadWelcome(){
   if(!box||!w||w.state!=='ready')return;
   const cur=getDisc();
   if(cur&&cur.code===String(w.code).toUpperCase())return;
-  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" onclick="useWelcome(\''+esc(w.code)+'\')">استخدم الكود</button></div>';
+  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" onclick="useWelcome(\''+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'\')">استخدم الكود</button></div>';
  }catch(e){}
 }
 function useWelcome(c){const i=document.getElementById('fDisc');if(i){i.value=c;applyDiscount()}}
@@ -1075,7 +1075,7 @@ async function loadRefReward(){
   if(!box||!d||!d.ok)return;
   const w=(d.rewards||[]).find(x=>!x.used);if(!w)return;
   const cur=getDisc();if(cur&&cur.code===String(w.code).toUpperCase())return;
-  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" onclick="useWelcome(\''+esc(w.code)+'\')">استخدمه</button></div>';
+  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" onclick="useWelcome(\''+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'\')">استخدمه</button></div>';
  }catch(e){}
 }
 function doSignup(){authSubmit('signup_customer')}
@@ -1089,7 +1089,7 @@ async function authSubmit(fn){
        btn=document.getElementById('authBtn');
  e.classList.remove('show');
  if(!/^01[0-9]{9}$/.test(ph)){e.textContent='اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01)';e.classList.add('show');return}
- if(pw.length<6){e.textContent='كلمة السر لازم تكون 6 حروف أو أرقام على الأقل';e.classList.add('show');return}
+ if(fn==='signup_customer'&&pw.length<8){e.textContent='كلمة السر لازم تكون 8 حروف أو أرقام على الأقل';e.classList.add('show');return}
  if(fn==='signup_customer'&&nm.length<2){e.textContent='اكتب اسمك';e.classList.add('show');return}
  if(fn==='signup_customer'&&em&&!EMAIL_RE.test(em)){e.textContent='اكتب إيميل صحيح أو سيبه فاضي';e.classList.add('show');return}
  if(fn==='signup_customer'&&mk&&!em){e.textContent='اكتب إيميلك الأول لو عايز توصلك العروض';e.classList.add('show');return}
@@ -1101,7 +1101,7 @@ async function authSubmit(fn){
    body:JSON.stringify(body)});
   const d=await r.json().catch(()=>null);
   if(!r.ok||!d||!d.ok){
-   const m={wrong_credentials:'الرقم أو كلمة السر مش صح',phone_taken:'الرقم ده مسجل قبل كده — جرّب تسجل دخولك',invalid_phone:'اكتب رقم موبايل صحيح',weak_password:'كلمة السر لازم تكون 6 حروف أو أرقام على الأقل'}[d&&d.error];
+   const m={wrong_credentials:'الرقم أو كلمة السر مش صح',phone_taken:'الرقم ده مسجل قبل كده — جرّب تسجل دخولك',invalid_phone:'اكتب رقم موبايل صحيح',weak_password:'كلمة السر ضعيفة — استخدم 8 حروف أو أرقام على الأقل ومش رقم موبايلك أو حاجة سهلة',too_many_attempts:'محاولات كتير — جرّب بعد شوية'}[d&&d.error];
    throw (m||'حصلت مشكلة — جرّب تاني');
   }
   try{const oldPh=localStorage.getItem('alexshop_phone');if(oldPh&&oldPh!==d.phone){localStorage.removeItem('alexshop_orders');localStorage.removeItem('alexshop_last_order')}}catch(_){}
