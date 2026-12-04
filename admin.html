@@ -93,6 +93,7 @@ a{color:#8ab4ff}
   <button id="tRefs" onclick="tab('refs')">🎁 الدعوات</button>
   <button id="tStaff" onclick="tab('staff')">🧑‍🍳 التجهيز</button>
   <button id="tStats" onclick="tab('stats')">📊 الإحصائيات</button>
+  <button id="tAlerts" onclick="tab('alerts')">🚨 التنبيهات</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
   <button id="tSugg" onclick="tab('sugg')">💡 الاقتراحات</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
@@ -217,6 +218,8 @@ function tab(t){
  document.getElementById('tRefs').className=t==='refs'?'on':'';
  document.getElementById('tStaff').className=t==='staff'?'on':'';
  document.getElementById('tStats').className=t==='stats'?'on':'';
+ document.getElementById('tAlerts').className=t==='alerts'?'on':'';
+ if(t==='alerts')loadAlerts();
  render();
 }
 async function loadOrders(){
@@ -253,7 +256,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='stats'?renderStats():cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
+function render(){cur==='alerts'?renderAlerts():cur==='stats'?renderStats():cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
 
 // ---- التجهيز: حسابات المتاجر (خطوة 47) ----
 let STAFF=null,STAFFERR=false,STAFFLOADING=false;
@@ -266,6 +269,16 @@ async function loadStaff(){
  }catch(e){STAFF=null;STAFFERR=true}
  STAFFLOADING=false;
  if(cur==='staff')render();
+}
+let ALERTS=null;
+async function loadAlerts(){
+ try{const r=await api('/rest/v1/rpc/admin_alerts',{method:'POST',headers:hdrs(true),body:'{}'});const d=await r.json();ALERTS=d&&d.ok?d:{ok:false}}catch(e){ALERTS={ok:false}}
+ if(cur==='alerts')renderAlerts();
+}
+function renderAlerts(){
+ const A=ALERTS;const col={high:'#e06666',medium:'#d4a937',low:'#8aa'};
+ app.innerHTML=`<div class="panel"><div class="refreshbar"><h2>🚨 التنبيهات</h2><button class="btn sm gray" onclick="loadAlerts()">🔄 تحديث</button></div>
+ ${!A?'<p class="hint">بيتحمّل...</p>':!A.ok?'<p class="hint">مقدرناش نحمّل التنبيهات. سجّل دخول تاني وجرّب.</p>':(A.alerts.length?A.alerts.map(a=>`<div class="order" style="border-inline-start:4px solid ${col[a.severity]||'#888'}"><div>${esc(a.text)}</div></div>`).join(''):'<div class="order">✅ مفيش مشاكل دلوقتي</div>')+`<p class="hint">طلبات جديدة في آخر 24 ساعة: ${A.new_orders}. بيتفحص: طلبات واقفة، إيميلات فاشلة، محاولات دخول مشبوهة، إيقاف الطلبات، رسائل الدعم.</p>`}</div>`;
 }
 function statRows(days){
  const from=days===0?new Date(new Date().setHours(0,0,0,0)):new Date(Date.now()-days*864e5);
@@ -287,12 +300,18 @@ function renderStats(){
  const hrs=Object.entries(hr).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const cust={};valid.forEach(o=>{cust[o.phone]=(cust[o.phone]||0)+1});
  const rep=Object.values(cust).filter(n=>n>1).length;
+ const cm={};valid.forEach(o=>{const c=cm[o.phone]=cm[o.phone]||{p:o.phone,n:o.customer_name,c:0,t:0};c.c++;c.t+=parseFloat(o.total)||0});
+ const topc=Object.values(cm).sort((a,b)=>b.t-a.t).slice(0,5);
+ const wk={};statRows(7).forEach(o=>(Array.isArray(o.items)?o.items:[]).forEach(i=>{const k=(i.name||'')+'|'+(i.store||'');wk[k]=wk[k]||{n:i.name,s:i.store,q:0};wk[k].q+=parseInt(i.qty)||0}));
+ const fast=Object.values(wk).filter(p=>p.q>=3).sort((a,b)=>b.q-a.q).slice(0,8);
  app.innerHTML=`<div class="panel"><div class="refreshbar"><h2>📊 الإحصائيات</h2><button class="btn sm gray" onclick="loadOrders().then(renderStats)">🔄 تحديث</button></div>
  <div class="statg">${cards}</div>
  <p class="hint">الأرقام من الطلبات غير الملغية بس. إجمالي الطلبات: ${ORDERS.length} · عملاء طلبوا أكتر من مرة: ${rep} من ${Object.keys(cust).length}</p>
  <h3>حالات الطلبات</h3><div class="chips">${Object.entries(sc).map(([k,v])=>`<span class="chip">${esc(k)}: ${v}</span>`).join('')||'—'}</div>
  <h3>أكتر 10 منتجات مطلوبة</h3>${top.length?`<table class="tbl"><tr><th>المنتج</th><th>المحل</th><th>الكمية</th><th>المبيعات</th></tr>${top.map(p=>`<tr><td>${esc(p.n)}</td><td>${esc(p.s)}</td><td>${p.q}</td><td>${fmtM(p.v)} ج</td></tr>`).join('')}</table>`:'<p class="hint">لسه مفيش طلبات.</p>'}
  <h3>المبيعات حسب المحل</h3>${tstores.length?`<table class="tbl"><tr><th>المحل</th><th>القطع</th><th>المبيعات</th></tr>${tstores.map(([n,x])=>`<tr><td>${esc(n)}</td><td>${x.q}</td><td>${fmtM(x.v)} ج</td></tr>`).join('')}</table>`:'—'}
+ <h3>أكتر العملاء شراءً</h3>${topc.length?`<table class="tbl"><tr><th>العميل</th><th>الطلبات</th><th>الإجمالي</th></tr>${topc.map(c=>`<tr><td>${esc(c.n||'—')} <small>${esc(c.p)}</small></td><td>${c.c}</td><td>${fmtM(c.t)} ج</td></tr>`).join('')}</table>`:'—'}
+ <h3>منتجات بتتباع بسرعة (راجع مخزونها)</h3>${fast.length?`<table class="tbl"><tr><th>المنتج</th><th>المحل</th><th>آخر 7 أيام</th><th>في اليوم</th></tr>${fast.map(p=>`<tr><td>${esc(p.n)}</td><td>${esc(p.s)}</td><td>${p.q}</td><td>${(p.q/7).toFixed(1)}</td></tr>`).join('')}</table><p class="hint">مفيش بيانات مخزون في الموقع، فده بيوريلك الأسرع مبيعاً عشان تتأكد إنه متوفر.</p>`:'<p class="hint">لسه مفيش مبيعات كفاية في آخر 7 أيام.</p>'}
  <h3>أكتر ساعات الطلب</h3><div class="chips">${hrs.map(([h,n])=>`<span class="chip">${esc(h)}:00 · ${n} طلب</span>`).join('')||'—'}</div>
  <h3>تصدير</h3><button class="btn sm" onclick="exportOrdersCsv()">⬇️ تحميل الطلبات CSV</button></div>`;
 }
