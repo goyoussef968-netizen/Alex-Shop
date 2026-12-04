@@ -335,6 +335,7 @@ body.light .rc .rp{color:var(--gold)}
 </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="notifBar" onclick="go('profile')" style="display:none;position:fixed;left:10px;right:10px;bottom:74px;z-index:30;background:linear-gradient(135deg,#f1d77a,#d4af37);color:#1a1500;font-weight:800;font-size:.86rem;padding:12px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-align:center;cursor:pointer"></div>
 <div id="miniCart" onclick="go('cart')"></div>
 <div class="tabbar"><div class="wrap">
  <button class="tab" data-v="profile" onclick="go('profile')"><span class="ic">👤</span>الملف</button>
@@ -509,6 +510,79 @@ async function loadStrip(){
 let _tt;
 function toast(m){const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),1800)}
 function bump(){const e=document.getElementById('cartCount');if(!e)return;e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}
+// ===== خطوة 47: ردود التجهيز وموافقة العميل على البدائل =====
+let ACTIONS=[],ACT_JSON='';
+function actPending(a){return (a.items||[]).some(i=>i.answer==='pending')}
+async function loadActions(){
+ const tk=getToken(); if(!tk){ACTIONS=[];ACT_JSON='';paintNotif();return}
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/my_order_actions',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tk})});
+  const d=r.ok?await r.json().catch(()=>null):null;
+  ACTIONS=(d&&d.ok&&Array.isArray(d.orders))?d.orders:[];
+ }catch(e){ACTIONS=[]}
+ paintNotif();
+ const j=JSON.stringify(ACTIONS);
+ if(j!==ACT_JSON){ACT_JSON=j;if(state&&state.view==='profile')render()}
+}
+function paintNotif(){
+ const el=document.getElementById('notifBar'); if(!el)return;
+ const need=ACTIONS.filter(a=>a.review_status==='awaiting'&&actPending(a));
+ if(!need.length){el.style.display='none';el.innerHTML='';return}
+ el.style.display='';
+ el.innerHTML='🔔 عندك '+need.length+' طلب فيه اقتراح استبدال محتاج ردك — دوس هنا';
+}
+async function answerSub(orderId,line,accept,btn){
+ if(btn){btn.disabled=true;btn.textContent='لحظة...'}
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/customer_answer',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:getToken(),p_order_id:orderId,p_line:line,p_accept:!!accept})});
+  const d=r.ok?await r.json().catch(()=>null):null;
+  toast(d&&d.ok?(d.review_status==='approved'?'✓ تمام — هنبدأ نجهز طلبك':'تم الرد'):'حصلت مشكلة — جرّب تاني');
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+ await loadActions();
+ if(state&&state.view==='profile')render();
+}
+function actionsCard(){
+ const list=ACTIONS.filter(a=>a.review_status==='awaiting'||a.review_status==='prep'||a.review_status==='ready');
+ if(!list.length)return '';
+ return list.map(a=>{
+  const items=(a.items||[]).filter(i=>i.sub_name);
+  if(a.review_status==='awaiting'){
+   return `<div class="panel" style="margin-bottom:12px;border-color:rgba(212,175,55,.55)">
+    <h2 style="margin-bottom:6px">🔔 طلب AX-${a.order_id} — اقتراح استبدال</h2>
+    <div class="meta" style="margin-bottom:8px">المتجر مش لاقي صنف من طلبك واقترح بديل. وافق عليه أو ارفضه.</div>
+    ${items.map(i=>`<div class="notecard" style="margin-bottom:8px">
+      <div style="font-size:.8rem;color:var(--muted)">الأصلي</div>
+      <div style="font-weight:800;margin-bottom:6px">${esc(i.name)} × ${i.qty}</div>
+      <div style="font-size:.8rem;color:var(--muted)">البديل المقترح</div>
+      <div style="font-weight:800;color:var(--gold2)">${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج</div>
+      ${i.answer==='pending'?`<div style="display:flex;gap:8px;margin-top:10px">
+        <button class="cta" style="margin:0;flex:1" onclick="answerSub(${a.order_id},${i.line},true,this)">موافق على البديل</button>
+        <button class="cta ghost" style="margin:0;flex:1" onclick="answerSub(${a.order_id},${i.line},false,this)">مش موافق</button></div>`
+        :`<div style="margin-top:8px;font-weight:800">${i.answer==='accepted'?'✅ وافقت على البديل':'❌ رفضت البديل'}</div>`}
+    </div>`).join('')}
+   </div>`;
+  }
+  if(a.review_status==='prep'){
+   return `<div class="panel" style="margin-bottom:12px">
+    <h2 style="margin-bottom:6px">🔥 جاري تجهيز طلبك — AX-${a.order_id}</h2>
+    <div class="meta">المتجر بيجهّز طلبك دلوقتي. باقي تقديري: <b id="pcd${a.order_id}" style="color:var(--gold2)">—</b></div></div>`;
+  }
+  return `<div class="panel" style="margin-bottom:12px">
+   <h2 style="margin-bottom:6px">📦 طلبك AX-${a.order_id} جاهز للاستلام أو التسليم</h2>
+   <div class="meta">المتجر جهّزه وهيوصلك في أقرب وقت.</div></div>`;
+ }).join('');
+}
+function tickPrep(){
+ for(const a of ACTIONS){
+  if(a.review_status!=='prep'||!a.prep_ends_at)continue;
+  const el=document.getElementById('pcd'+a.order_id); if(!el)continue;
+  const left=new Date(a.prep_ends_at).getTime()-Date.now();
+  if(left<=0){el.textContent='المتجر خلّص التجهيز';continue}
+  const s=Math.floor(left/1000);el.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+ }
+}
+setInterval(tickPrep,1000);
+setInterval(loadActions,8000);
 function cartTotals(){let n=0,sub=0;for(const i of getCart()){const p=findProd(i.id);if(!p)continue;n+=i.qty;sub+=p.price*i.qty}return{n,sub:m2(sub)}}
 function refreshMini(){
  const m=document.getElementById('miniCart');if(!m)return;
@@ -752,6 +826,7 @@ function _render(){
    <div><div class="nm">${name?esc(name):'ضيفنا العزيز'}</div><div class="ph" dir="ltr">${phone?esc(phone):'—'}</div>
     <span class="tier">${tierOf(orders.length)}</span></div>
   </div>
+  ${tok?actionsCard():""}
   ${tok?`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">✓ مسجل دخولك</h2>
    <div class="meta" style="margin-bottom:10px">حسابك محفوظ برقمك <b dir="ltr">${esc(phone)}</b> — تقدر تدخل عليه من أي جهاز</div>
    <button class="cta ghost" onclick="doLogout()">تسجيل الخروج</button></div>
@@ -1157,6 +1232,7 @@ async function placeOrder(){
 render();
 loadStores();
 checkSession();
+loadActions();
 </script>
 </body>
 </html>
