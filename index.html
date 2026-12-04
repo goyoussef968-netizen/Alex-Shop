@@ -300,6 +300,14 @@ body.light .rc .rp{color:var(--gold)}
 .emhint{font-size:.76rem;color:var(--muted);margin-top:4px;line-height:1.5}
 .emok{color:#2ea84f;font-size:.8rem;margin-top:6px;display:none}
 .emok.show{display:block}
+
+/* v27: شريط الثقة تحت الهيرو */
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px}
+.trust .tc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;min-height:76px;padding:10px 6px;border-radius:16px;background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--border);color:var(--text);text-decoration:none;font-size:.72rem;font-weight:700;line-height:1.5}
+.trust .tc .ti{font-size:1.25rem;line-height:1}
+.trust .tc small{display:block;font-size:.64rem;font-weight:400;color:var(--muted)}
+.trust a.tc{border-color:var(--border2)}
+.trust a.tc:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -544,6 +552,10 @@ function doSearch(v,keep){
 }
 function qAdd(pid){const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
 function qDec(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);refreshMini();doSearch(SEARCHQ,true)}
+function trustStrip(){
+ const wa=(typeof SUPPORT_WA!=='undefined'&&SUPPORT_WA)?`<a class="tc" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ti">💬</span>دعم واتساب<small>بنرد عليك</small></a>`:'';
+ return `<div class="trust"><div class="tc"><span class="ti">⏱</span>توصيل سريع<small>30 لـ 45 دقيقة</small></div><div class="tc"><span class="ti">💵</span>كاش عند الاستلام<small>أو فودافون كاش</small></div>${wa}</div>`;
+}
 function welcomeBanner(){
  try{if(getOrders().length||getToken())return''}catch(e){return''}
  return '<div class="wbanner">🎁 <b>عميل جديد؟</b> اطلب أول طلب، وبعد ما يوصلك هتلاقي كود خصم <b>100 ج</b> جاهز لطلبك الجاي (لطلبات 350 ج أو أكتر).</div>'}
@@ -621,6 +633,7 @@ function _render(){
    ${stores.length?`<div class="chips"><span>🏪 ${stores.length} محلات</span><span>🛍 ${stores.reduce((a,x)=>a+x.products.length,0)} منتج</span><span>💵 كاش أو فودافون كاش</span></div>`:''}
    <div class="orn">تجربة تسوّق تليق بيك</div>
   </div>
+  ${trustStrip()}
   ${welcomeBanner()}
   ${stores.length?searchBox():''}
   ${offersHtml()}
