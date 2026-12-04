@@ -315,7 +315,7 @@ async function loadByToken(first){
    res.innerHTML='<div class="panel" style="text-align:center"><div class="cancelled">الرابط ده مش شغال أو الطلب مش موجود. جرّب برقم الطلب والموبايل من النموذج.</div></div>';
    return;
   }
-  renderTokenOrder(o);
+  renderTokenOrder(o);window.__st=o.status;
  }catch(e){
   res.innerHTML='<div class="panel" style="text-align:center">حصلت مشكلة في الاتصال. حدّث الصفحة وجرب تاني.</div>';
  }
@@ -523,6 +523,8 @@ async function answerSub(orderId,line,accept,btn){
  }
 }
 setInterval(function(){if(!document.hidden&&APR_ORDER)loadApproval(APR_ORDER)},15000);
+// تحديث تلقائي لحالة الطلب (بالرابط الآمن بس، كل 30 ثانية، ويقف لما الطلب يخلص)
+setInterval(function(){if(!document.hidden&&window.__tok&&window.__st&&window.__st!=='اتسلّم'&&window.__st!=='ملغي'&&!APR_MSG)loadByToken(false)},30000);
 </script>
 </body>
 </html>
