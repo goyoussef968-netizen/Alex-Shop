@@ -795,8 +795,9 @@ function renderProducts(s){
  if(!s)return'';
  return `<div class="panel">
  <h2 style="margin-bottom:10px">📦 منتجات: ${esc(s.name)}</h2>
- <table><tr><th>المنتج</th><th>الوحدة</th><th>السعر</th><th></th></tr>
+ <table><tr><th>المنتج</th><th>الوحدة</th><th>السعر</th><th>المتاح</th><th></th></tr>
  ${s.products.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.unit)}</td><td>${fmtM(p.price)} ج</td>
+  <td><button class="btn sm ${p.oos?'red':''}" onclick="toggleOos('${s.id}','${p.id}')">${p.oos?'نفد ✕':'متوفر ✓'}</button></td>
   <td><button class="btn sm red" onclick="delProd('${s.id}','${p.id}')">حذف</button></td></tr>`).join('')}
  </table>
  <details open><summary>➕ ضيف منتج</summary>
@@ -842,6 +843,11 @@ async function addProd(sid){
  if(!n||!u||isNaN(pr))return alert('كمّل بيانات المنتج');
  st.products.push({id:'p'+Date.now(),name:n,unit:u,price:pr,added_at:new Date().toISOString()});
  try{await saveProducts(st);await loadStores()}catch(e){alert('حصلت مشكلة في إضافة المنتج');await loadStores()}
+}
+async function toggleOos(sid,pid){
+ const st=STORES.find(x=>x.id===sid);if(!st)return;const p=st.products.find(x=>x.id===pid);if(!p)return;
+ if(p.oos)delete p.oos;else p.oos=true;
+ try{await saveProducts(st);await loadStores()}catch(e){alert('حصلت مشكلة في تحديث التوفر');await loadStores()}
 }
 async function delProd(sid,pid){
  const st=STORES.find(x=>x.id===sid);if(!st)return;
