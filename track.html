@@ -234,6 +234,7 @@ function renderTokenOrder(o){
  let html='<div id="approvalBox"></div><div class="panel" style="text-align:center">';
  html+='<p style="color:#666">رقم الطلب:</p><div class="onum">AX-'+o.id+'</div>';
  html+='<div class="meta">🕐 '+new Date(o.created_at).toLocaleString('ar-EG')+'</div>';
+ if(!isCancelled)html+='<div class="meta" style="margin-top:6px;font-weight:800">⏰ موعد التوصيل: '+(o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت')+'</div>';
  if(isCancelled){
   html+='<div class="cancelled">❌ الطلب ده اتلغى. لو عندك استفسار كلمنا.</div>';
  }else{
