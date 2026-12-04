@@ -245,12 +245,13 @@ function card(o){
  if(st==='awaiting')actions=`<span class="meta">العميل بيشوف البدائل دلوقتي… هيتبعتلك الرد هنا أوتوماتيك</span>`;
  if(st==='prep')actions=`<div class="top" style="margin-top:10px"><div><div class="meta">باقي من الوقت</div><div class="timer" id="t${o.id}">—</div></div>
    <button class="btn" onclick="markReady(${o.id},this)">✅ جاهز للاستلام أو التسليم</button></div>`;
- if(st==='ready')actions=`<span class="meta">الطلب جاهز واتحوّل للمندوب.</span>`;
+ if(st==='ready')actions=`<span class="meta">الطلب جاهز واتحوّل للمندوب. العميل بيتبلّغ من الأدمن — مفيش حاجة مطلوبة منك.</span>`;
  const when=new Date(o.created_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  return `<div class="order${(!st?' new':'')}${(st==='prep'&&o.prep_ends_at&&Date.now()>new Date(o.prep_ends_at).getTime())?' late':''}" data-ends="${o.prep_ends_at||''}">
   <div class="top"><span class="id">AX-${o.id}</span>${badge}</div>
   <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🕐 ${when} · 💳 ${fmtM(o.total)} ج</div>
   <div class="meta" style="color:var(--gold2);font-weight:700">🏪 ${esc(orderStores(o).join(' · ')||'—')}</div>
+  <div class="meta">⏰ موعد التوصيل: <b>${o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت'}</b></div>
   <div class="items">${items}</div>
   <div class="row">${actions}</div></div>`;
 }
