@@ -368,6 +368,17 @@ html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 .legal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0 4px}
 .legal a{color:var(--muted);font-size:.78rem;font-weight:700;padding:10px 8px;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}
 .pdet{text-align:center}.pdet .pimg.big{width:140px;height:140px;border-radius:18px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:3rem;object-fit:cover;border:1px solid var(--border);background:var(--card2)}.pdet h2{margin:6px 0}
+.aifab{position:fixed;inset-inline-start:14px;bottom:84px;z-index:40;background:linear-gradient(135deg,#f3d77a,#d4a937);color:#1a1405;border:0;border-radius:26px;padding:11px 16px;font:700 .9rem inherit;font-family:inherit;box-shadow:0 6px 20px #0008;cursor:pointer}
+.aisheet{position:fixed;inset:0;z-index:60;background:#000a;display:none}.aisheet.open{display:block}
+.aibox{position:absolute;bottom:0;left:0;right:0;max-width:720px;margin:0 auto;height:78vh;background:var(--bg);border:1px solid var(--border);border-radius:20px 20px 0 0;display:flex;flex-direction:column}
+.aihead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border);font-weight:800}
+.aihead button{background:none;border:0;color:var(--text);font-size:1.3rem;cursor:pointer;min-width:44px;min-height:44px}
+.aimsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.aib{max-width:88%;padding:9px 12px;border-radius:14px;font-size:.92rem;line-height:1.6}.aib.u{align-self:flex-start;background:var(--card2);border:1px solid var(--border)}.aib.a{align-self:flex-end;background:#d4a93722;border:1px solid #d4a93755}
+.aicard{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-top:6px}
+.aicard .n{font-weight:700;font-size:.88rem;cursor:pointer}.aicard .m{font-size:.74rem;color:var(--muted)}.aicard .p{color:#d4a937;font-weight:800;font-size:.9rem}
+.aichips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}.aichips button{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:18px;padding:6px 11px;font-size:.8rem;font-family:inherit;cursor:pointer}
+.aiin{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border)}.aiin input{flex:1;min-width:0}
 </style>
 <script src="i18n.js"></script>
 </head>
@@ -1465,6 +1476,37 @@ render();
 loadStores();
 checkSession();
 loadActions();
+</script>
+<button class="aifab" id="aiFab" onclick="aiOpen()" aria-label="مساعد التسوق">🤖 اسأل أليكس</button>
+<div class="aisheet" id="aiSheet" onclick="if(event.target===this)aiClose()"><div class="aibox" role="dialog" aria-label="مساعد التسوق">
+ <div class="aihead"><span>🤖 مساعد أليكس</span><button onclick="aiClose()" aria-label="إغلاق">✕</button></div>
+ <div class="aimsgs" id="aiMsgs"><div class="aib a">أهلاً! قولي محتاج إيه وأنا أقترحلك من المنتجات اللي عندنا. مثلاً: «عايز فطار» أو «حاجة للضيوف».</div></div>
+ <div class="aichips"><button onclick="aiAsk('عايز فطار')">🍳 فطار</button><button onclick="aiAsk('حاجة حلوة للضيوف')">🍰 للضيوف</button><button onclick="aiAsk('أرخص حاجة عندكم')">💰 الأرخص</button></div>
+ <div class="aiin"><input id="aiIn" maxlength="300" placeholder="اكتب طلبك..." onkeydown="if(event.key==='Enter')aiSend()"><button class="addbtn" id="aiBtn" onclick="aiSend()">ابعت</button></div>
+</div></div>
+<script>
+let _aiBusy=false;
+function aiOpen(){document.getElementById('aiSheet').classList.add('open');setTimeout(()=>{const i=document.getElementById('aiIn');if(i)i.focus()},150)}
+function aiClose(){document.getElementById('aiSheet').classList.remove('open')}
+function aiAsk(t){document.getElementById('aiIn').value=t;aiSend()}
+function aiBubble(cls,html){const m=document.getElementById('aiMsgs');const d=document.createElement('div');d.className='aib '+cls;d.innerHTML=html;m.appendChild(d);m.scrollTop=m.scrollHeight;return d}
+async function aiSend(){
+ if(_aiBusy)return;const inp=document.getElementById('aiIn');const q=(inp.value||'').trim();if(q.length<2)return;
+ inp.value='';aiBubble('u',esc(q));_aiBusy=true;document.getElementById('aiBtn').disabled=true;
+ const w=aiBubble('a','...');
+ try{
+  const r=await fetch('/api/assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});
+  const d=await r.json().catch(()=>null);
+  if(r.status===429){w.textContent='استنى شوية وجرّب تاني.';}
+  else if(!d||!d.ok){w.textContent='المساعد مش متاح دلوقتي. تقدر تدوّر من البحث.';}
+  else{
+   const real=(d.items||[]).map(i=>({i,p:findProd(i.pid)})).filter(x=>x.p&&!x.p.oos);
+   w.innerHTML=esc(d.reply)+real.map(({i,p})=>`<div class="aicard"><div><div class="n" onclick="aiClose();go('product','${p.storeId}/${String(i.pid).split('/')[1]}')">${esc(p.name)}</div><div class="m">${esc(p.unit||'')} · ${esc(p.storeName)}</div></div><div style="text-align:end"><div class="p">${fmtM(p.price)} ج</div><button class="addbtn" style="padding:4px 12px;min-height:34px" onclick="addToCart('${p.storeId}/${String(i.pid).split('/')[1]}');toast('اتضاف للسلة ✓')">ضيف</button></div></div>`).join('');
+  }
+ }catch(e){w.textContent='المساعد مش متاح دلوقتي. جرّب تاني بعد شوية.'}
+ _aiBusy=false;document.getElementById('aiBtn').disabled=false;
+ const m=document.getElementById('aiMsgs');m.scrollTop=m.scrollHeight;
+}
 </script>
 </body>
 </html>
