@@ -588,7 +588,9 @@ function getDisc(){try{return JSON.parse(localStorage.getItem(K_DISC))||null}cat
 function setDisc(d){try{if(d)localStorage.setItem(K_DISC,JSON.stringify(d));else localStorage.removeItem(K_DISC)}catch(e){}}
 function m2(n){return Math.round((Number(n)||0)*100)/100} // تقريب الفلوس لرقمين عشريين
 function fmtM(n){return String(m2(n))}
-function discAmount(sub){const d=getDisc();if(!d||sub<=0)return 0;if(d.min&&sub<d.min)return 0;return m2(Math.min(d.value,sub+fee()))}
+function discAmount(sub){const d=getDisc();if(!d||sub<=0)return 0;if(d.min&&sub<d.min)return 0;
+ if(d.pct){const pc=Math.floor((Math.round(sub*100)*d.pct+50)/100)/100;return m2(Math.min(pc,d.cap||pc,sub+fee()))}
+ return m2(Math.min(d.value,sub+fee()))}
 // ===== المظهر (داكن/فاتح) — محفوظ على الجهاز =====
 function getTheme(){try{return localStorage.getItem(K_THEME)||'dark'}catch(e){return 'dark'}}
 function applyTheme(){document.body.classList.toggle('light',getTheme()==='light')}
@@ -679,7 +681,7 @@ function _render(){
     <button class="addbtn" id="discBtn" onclick="applyDiscount()">طبّق</button>
    </div>
    <div class="err" id="discMsg"></div>
-   <div id="welcomeBox"></div>
+   <div id="welcomeBox"></div><div id="refRewardBox"></div>
    ${d&&d.min&&sub<d.min?`<div class="err show">كود الخصم ده لطلبات ${fmtM(d.min)} ج أو أكتر (مجموع المنتجات من غير التوصيل). زوّد في السلة عشان يتطبّق.</div>`:''}
    <div class="totalrow" style="margin-top:10px"><span>المجموع</span><span>${fmtM(sub)} ج</span></div>
    <div class="totalrow"><span>رسوم التوصيل</span><span>${fmtM(fee())} ج</span></div>
@@ -688,7 +690,7 @@ function _render(){
    <button class="cta" onclick="go('checkout')">كمّل الطلب</button>`
   :'<div class="emptyst"><div class="big">🛒</div><h3>السلة فاضية</h3><p>لسه مضفتش حاجة. اختار محل وابدأ اطلب.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" onclick="go(\'home\')">اتفرج على المحلات</button></div>'}
   </div>`;
-  if(c.length)loadWelcome();
+  if(c.length){loadWelcome();loadRefReward()}
  }
  else if(state.view==='checkout'&&!getToken()){
   app.innerHTML=`
@@ -765,7 +767,8 @@ function _render(){
    <label>رقم الموبايل</label><input id="aPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(phone)}">
    <label>كلمة السر</label><input id="aPass" type="password" placeholder="6 حروف أو أرقام على الأقل">
    ${authMode==='signup'?`<label>الإيميل (اختياري)</label><input id="aEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
-   <div class="emhint">هنستخدمه في العروض بس لو وافقت تحت. تقدر تسيبه فاضي.</div>${consentBox('aMk',false)}`:''}
+   <div class="emhint">هنستخدمه في العروض بس لو وافقت تحت. تقدر تسيبه فاضي.</div>${consentBox('aMk',false)}
+   <label>كود دعوة (اختياري)</label><input id="aRef" dir="ltr" autocapitalize="characters" placeholder="AXXXXXXX" value="${esc(refFromUrl())}" style="text-align:center">`:''}
    <div class="err" id="eAuth"></div>
    <button class="cta" id="authBtn" onclick="${authMode==='signup'?'doSignup()':'doLogin()'}">${authMode==='signup'?'إنشاء الحساب':'دخول'}</button>
    <button class="cta ghost" onclick="toggleAuth()">${authMode==='signup'?'عندك حساب؟ سجل دخولك':'جديد عندنا؟ اعمل حساب'}</button></div>`}
@@ -832,8 +835,10 @@ function _render(){
     </div>
    </div>
   </div>
+  ${getToken()?'<div class="panel" id="refBox" style="margin-top:12px"><div class="notecard">...</div></div>':''}
   <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
   <div class="notecard">أليكس شوب © 2026 · صُنع بحب في العجمي ✦</div>`;
+  loadReferral();
  }
 }
 async function applyDiscount(){
@@ -852,7 +857,7 @@ async function applyDiscount(){
    setDisc(null);
    errText='الكود ده مش صح أو مش شغال دلوقتي';
   }else{
-   setDisc({code:code.toUpperCase(),value:v.value,min:v.min||0});
+   setDisc({code:code.toUpperCase(),value:v.value,min:v.min||0,pct:v.pct||0,cap:v.cap||0});
   }
  }catch(e){
   errText='حصلت مشكلة في الاتصال. اتأكد من الإنترنت وجرب تاني.';
@@ -911,6 +916,39 @@ function getToken(){try{return localStorage.getItem('alexshop_token')||''}catch(
 function saveSession(t,ph,n){try{localStorage.setItem('alexshop_token',t);localStorage.setItem('alexshop_phone',ph);if(n)localStorage.setItem('alexshop_name',n)}catch(e){}}
 function toggleAuth(){authMode=authMode==='login'?'signup':'login';render()}
 function doLogin(){authSubmit('login_customer')}
+
+// ---- أكواد الدعوة (خطوة 46) ----
+function refFromUrl(){try{const m=/[?&]ref=(AX[A-Za-z0-9]{6})/.exec(location.search);return m?m[1].toUpperCase():''}catch(e){return ''}}
+const REF_ST={pending:'سجّل — مستني أول طلب يتسلّم',rewarded:'✓ طلبه اتسلّم وخدت خصمك',rejected:'مش مؤهل'};
+async function loadReferral(){
+ const tk=getToken();if(!tk)return;
+ const box=document.getElementById('refBox');if(!box)return;
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/my_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tk})});
+  if(!r.ok)return;
+  const d=await r.json();if(!d||!d.ok){return}
+  const link=location.origin+'/?ref='+d.code;
+  const msg='جرّب أليكس شوب، توصيل من محلات العجمي لباب بيتك 🛍\nسجّل بكود دعوتي '+d.code+' وسجّل من هنا: '+link;
+  box.innerHTML=`<h2 style="margin-bottom:6px">🎁 ادعي صحابك واكسب خصم ${d.pct}%</h2>
+   <div class="d" style="font-size:.78rem;color:var(--muted);margin-bottom:10px;line-height:1.8">لما حد يسجّل بكودك وأول طلب ليه يتسلّم، بتاخد خصم ${d.pct}% على طلبك الجاي.</div>
+   <div class="notecard" style="margin:0 0 10px;font-size:1.1rem;font-weight:800;letter-spacing:2px;color:var(--gold2)" dir="ltr">${esc(d.code)}</div>
+   <a class="gbtn" style="display:block;text-align:center;text-decoration:none;padding:11px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">📲 ابعت الدعوة على واتساب</a>
+   ${(d.invitees&&d.invitees.length)?`<div style="margin-top:12px;font-size:.85rem">${d.invitees.map(x=>`<div class="setrow"><span>${esc(x.name)}</span><span style="color:var(--muted);font-size:.75rem">${REF_ST[x.status]||''}</span></div>`).join('')}</div>`:'<div class="notecard">لسه محدش سجّل بكودك.</div>'}`;
+ }catch(e){}
+}
+async function loadRefReward(){
+ const tk=getToken();if(!tk)return;
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/my_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tk})});
+  if(!r.ok)return;
+  const d=await r.json();
+  const box=document.getElementById('refRewardBox');
+  if(!box||!d||!d.ok)return;
+  const w=(d.rewards||[]).find(x=>!x.used);if(!w)return;
+  const cur=getDisc();if(cur&&cur.code===String(w.code).toUpperCase())return;
+  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" onclick="useWelcome(\''+esc(w.code)+'\')">استخدمه</button></div>';
+ }catch(e){}
+}
 function doSignup(){authSubmit('signup_customer')}
 async function authSubmit(fn){
  const ph=document.getElementById('aPhone').value.trim().replace(/\s/g,''),
@@ -940,6 +978,7 @@ async function authSubmit(fn){
   try{const oldPh=localStorage.getItem('alexshop_phone');if(oldPh&&oldPh!==d.phone){localStorage.removeItem('alexshop_orders');localStorage.removeItem('alexshop_last_order')}}catch(_){}
   saveSession(d.token,d.phone,d.name||nm);
   if(fn==='signup_customer'&&em){try{await saveEmail(d.token,em,mk);fetch(SUPABASE_URL+'/functions/v1/welcome-email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:d.token})}).catch(()=>{})}catch(_){}}
+  if(fn==='signup_customer'){const rf=document.getElementById('aRef');const rc=rf?rf.value.trim():'';if(rc){try{await fetch(SUPABASE_URL+'/rest/v1/rpc/apply_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:d.token,p_code:rc})})}catch(_){}}}
   authMode='login';render();
  }catch(x){
   btn.disabled=false;btn.textContent=fn==='signup_customer'?'إنشاء الحساب':'دخول';
