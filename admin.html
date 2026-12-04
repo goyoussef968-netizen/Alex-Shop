@@ -65,6 +65,7 @@ a{color:#8ab4ff}
 [style*="background:#e5e7eb"]{background:var(--line)!important}
 [style*="background:#f9fafb"],[style*="background:#fff"]{background:var(--s2)!important}
 [style*="border:1.5px solid #d1d5db"]{border:1px solid var(--line)!important;background:var(--s2)!important;color:var(--tx)!important}
+.wamsg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.wamsg .btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -91,6 +92,7 @@ a{color:#8ab4ff}
   <button id="tRefs" onclick="tab('refs')">🎁 الدعوات</button>
   <button id="tStaff" onclick="tab('staff')">🧑‍🍳 التجهيز</button>
   <button id="tSupport" onclick="tab('support')">💬 الدعم</button>
+  <button id="tSugg" onclick="tab('sugg')">💡 الاقتراحات</button>
   <button id="tDrivers" onclick="tab('drivers')">المناديب</button>
   <button id="tPause" style="display:none" onclick="togglePause()"></button>
   <button onclick="logout()">خروج</button>
@@ -104,7 +106,7 @@ const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
 const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 // ============================================================
 let TOKEN=null, REFRESH=null;
-let EMAILS=[], mailBusy=false, OFFERS=[], ORDERS=[], STORES=[], CODES=[], DRIVERS=[], MSGS=[], cur='orders', selStore=null;
+let EMAILS=[], mailBusy=false, OFFERS=[], ORDERS=[], STORES=[], CODES=[], DRIVERS=[], MSGS=[], SUGG=[], cur='orders', selStore=null;
 const DRV_URL=location.href.replace(/[^\/]*$/,'driver.html?t=');
 function waNum(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('0'))d='2'+d;return d}
 function copyTxt(t,okMsg){
@@ -195,7 +197,7 @@ async function togglePause(){
 async function showPanel(){
  document.getElementById('gate').style.display='none';
  document.getElementById('panel').style.display='block';
- await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadOffers(),loadEmails(),loadStaff()]);
+ await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadSugg(),loadOffers(),loadEmails(),loadStaff()]);
  render();
  loadPause();
 }
@@ -208,6 +210,7 @@ function tab(t){
  document.getElementById('tMail').className=t==='mail'?'on':'';
  document.getElementById('tRatings').className=t==='ratings'?'on':'';
  document.getElementById('tSupport').className=t==='support'?'on':'';
+ document.getElementById('tSugg').className=t==='sugg'?'on':'';
  document.getElementById('tDrivers').className=t==='drivers'?'on':'';
  document.getElementById('tRefs').className=t==='refs'?'on':'';
  document.getElementById('tStaff').className=t==='staff'?'on':'';
@@ -247,7 +250,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():renderCodes()}
+function render(){cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
 
 // ---- التجهيز: حسابات المتاجر (خطوة 47) ----
 let STAFF=null,STAFFERR=false,STAFFLOADING=false;
@@ -338,6 +341,14 @@ async function loadSupport(){
  if(r.ok)MSGS=await r.json();
  if(cur==='support')render();
 }
+function waMsg(o,k){
+ const n=(o.customer_name||'').trim(),id='AX-'+o.id,hi='أهلاً '+(n?n+' ':'')+'👋 ';
+ const t={ok:hi+'طلبك رقم '+id+' من أليكس شوب اتقبل وبنجهّزه دلوقتي ✅',
+  out:hi+'طلبك رقم '+id+' خرج للتوصيل 🛵 وهيوصلك قريب.',
+  here:hi+'المندوب وصل عندك بطلبك رقم '+id+' 📍 ياريت تستقبله.',
+  late:hi+'بنعتذر، طلبك رقم '+id+' هيتأخر شوية عن الميعاد'+(o.delivery_slot?' ('+o.delivery_slot+')':'')+'. شكراً على صبرك 🙏'}[k];
+ return 'https://wa.me/'+waNum(o.phone)+'?text='+encodeURIComponent(t);
+}
 function renderOrders(){
  app.innerHTML=`<div class="panel">
  <div class="refreshbar"><h2>📦 الطلبات (${ORDERS.length})</h2>
@@ -351,6 +362,12 @@ function renderOrders(){
   <div class="meta">📍 ${esc(o.address)}</div>
   ${o.location_lat!=null&&o.location_lng!=null?`<div class="meta">🗺 <a href="https://maps.google.com/?q=${o.location_lat},${o.location_lng}" target="_blank" style="color:#2563eb;font-weight:700">افتح موقع العميل على الخريطة</a></div>`:''}
   <div class="meta">🕐 ${new Date(o.created_at).toLocaleString('ar-EG')}</div>
+  <div class="meta" style="color:var(--gold2);font-weight:700">⏰ موعد التوصيل: ${o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت'}</div>
+  <div class="wamsg"><span class="meta">💬 رسالة للعميل (واتساب — بتتفتح وانت تبعتها):</span>
+   <a class="btn sm" target="_blank" rel="noopener" href="${waMsg(o,'ok')}">✅ اتقبل</a>
+   <a class="btn sm" target="_blank" rel="noopener" href="${waMsg(o,'out')}">🛵 خارج للتوصيل</a>
+   <a class="btn sm" target="_blank" rel="noopener" href="${waMsg(o,'here')}">📍 وصل</a>
+   <a class="btn sm gray" target="_blank" rel="noopener" href="${waMsg(o,'late')}">⏳ تأخير</a></div>
   ${o.status==='مقبول'?`<button class="btn sm" style="margin-top:8px;background:#0891b2" onclick="setStatus(${o.id},'اتجهز')">✅ الطلب اتجهز — التعيين أوتوماتيك</button>`:''}
   <div class="items">${(o.items||[]).map(x=>`${esc(x.name)} × ${x.qty} (${fmtM(x.price*x.qty)} ج) — ${esc(x.store)}`).join('<br>')}</div>
   ${o.discount>0?`<div class="meta" style="color:#15803d;font-weight:700">🎟 خصم: −${fmtM(o.discount)} ج${o.discount_code?' ('+esc(o.discount_code)+')':''}</div>`:''}
@@ -662,6 +679,40 @@ async function delOffer(id){
   if(!r.ok){const t=await r.text();console.error('offers',r.status,t);return alert('حصلت مشكلة في حذف العرض\n('+r.status+') '+t.slice(0,180))}
   await loadOffers();
  }catch(e){alert('حصلت مشكلة في حذف العرض')}
+}
+async function loadSugg(){
+ try{const r=await api('/rest/v1/product_suggestions?select=*&order=created_at.desc&limit=300',{headers:hdrs()});
+  if(r.ok)SUGG=await r.json();}catch(e){}
+ if(cur==='sugg')render();
+}
+function renderSugg(){
+ const nw=SUGG.filter(m=>!m.handled).length;
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>💡 اقتراحات المنتجات (${SUGG.length})${nw?` — <span style="color:#dc2626">${nw} جديدة</span>`:''}</h2>
+ <button class="btn sm gray" onclick="loadSugg()">🔄 تحديث</button></div>
+ ${SUGG.length?SUGG.map(m=>`
+ <div class="order" style="${m.handled?'opacity:.7':'border-right:4px solid #d4af37'}">
+  <div class="top"><span class="id">${esc(m.suggestion)}</span><span class="meta">🕐 ${new Date(m.created_at).toLocaleString('ar-EG')}</span></div>
+  ${m.store?`<div class="meta">🏪 ${esc(m.store)}</div>`:''}
+  ${m.phone?`<div class="meta">📞 <span dir="ltr">${esc(m.phone)}</span></div>`:'<div class="meta">من غير رقم</div>'}
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+   ${m.phone?`<a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${waNum(m.phone)}?text=${encodeURIComponent('أهلاً 👋 شكراً على اقتراحك في أليكس شوب: '+m.suggestion)}">💬 رد واتساب</a>`:''}
+   ${m.handled?'':'<button class="btn sm gray" onclick="suggDone('+m.id+')">✓ تمام</button>'}
+   <button class="btn sm red" onclick="suggDel(${m.id})">🗑 مسح</button>
+  </div>
+ </div>`).join(''):'<div class="empty">مفيش اقتراحات لسه. أول ما عميل يقترح منتج من الموقع هيظهر هنا.</div>'}
+ </div>`;
+}
+async function suggDone(id){
+ try{const r=await api('/rest/v1/product_suggestions?id=eq.'+id,{method:'PATCH',headers:hdrs(true),body:JSON.stringify({handled:true})});
+  if(!r.ok)throw 0;const m=SUGG.find(x=>x.id===id);if(m)m.handled=true;}catch(e){alert('حصلت مشكلة — جرّب تاني')}
+ render();
+}
+async function suggDel(id){
+ if(!confirm('مسح الاقتراح ده؟'))return;
+ try{const r=await api('/rest/v1/product_suggestions?id=eq.'+id,{method:'DELETE',headers:hdrs()});
+  if(!r.ok)throw 0;SUGG=SUGG.filter(x=>x.id!==id);}catch(e){alert('حصلت مشكلة — جرّب تاني')}
+ render();
 }
 function renderSupport(){
  const unread=MSGS.filter(m=>!m.is_read).length;
