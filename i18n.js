@@ -13,7 +13,8 @@ var D=[
 ['أليكس شوب','Alex Shop'],
 ['توصيل من محلات العجمي لباب بيتك','Agamy delivery to your door'],
 ['توصيل بقالة ومحلات العجمي لباب بيتك','Groceries and Agamy shops delivered to your door'],
-['تابع طلبك','Track order'],['توصيل أكل وبقالة في العجمي','food and groceries delivery in Agamy'],['السلة','Cart'],['الملف','Profile'],['الدعم','Support'],['اطلب','Order'],['المفضلة','Favorites'],['الإعدادات','Settings'],['المحلات','Shops'],
+['تابع طلبك','Track order'],['نفد','Sold out'],['المنتج ده نفد حالياً','This product is out of stock right now'],['سياسة الخصوصية','Privacy policy'],['شروط الاستخدام','Terms of use'],['مركز المساعدة','Help center'],['🗑 اطلب حذف حسابي وبياناتي','🗑 Request deletion of my account and data'],['اطلب حذف حسابي وبياناتي','Request deletion of my account and data'],['هنبعت للدعم طلب حذف حسابك وبياناتك. موافق؟','We will send support a request to delete your account and data. OK?'],
+['توصيل أكل وبقالة في العجمي','food and groceries delivery in Agamy'],['السلة','Cart'],['الملف','Profile'],['الدعم','Support'],['اطلب','Order'],['المفضلة','Favorites'],['الإعدادات','Settings'],['المحلات','Shops'],
 ['أليكس شوب — توصيل بقالة ومحلات العجمي','Alex Shop: groceries and Agamy shops delivered'],
 ['أليكس شوب بيوصّل طلبات البقالة والسوبر ماركت من محلات العجمي في الإسكندرية لحد باب البيت. التوصيل في حدود 30 لـ 45 دقيقة، والدفع كاش عند الاستلام أو فودافون كاش.','Alex Shop delivers grocery and supermarket orders from Agamy shops in Alexandria to your door. Delivery takes about 30 to 45 minutes, and you pay cash on delivery or by Vodafone Cash.'],
 ['الأقسام اللي بتلاقيها على أليكس شوب','Categories you will find on Alex Shop'],
@@ -112,6 +113,8 @@ var PHMAP=Object.create(null);PH.forEach(function(p){PHMAP[p[0]]=p[1]});
 function norm(s){return s.replace(/\s+/g,' ').trim()}
 // جمل فيها اسم محل أو أرقام
 var RX=[
+[/^المنتج (.+?) نفد حالياً\. شيله من السلة وكمّل\.?$/,'$1 is out of stock right now. Remove it from the cart and continue'],
+[/^(.+?) \((.+?)\) نفد حالياً\. شيله من السلة عشان تكمّل\.?$/,'$1 ($2) is out of stock. Remove it from the cart to continue'],
 [/^(.+?) مقفول دلوقتي وبيفتح (.+?)\. شيل منتجاته من السلة عشان تكمّل\.$/,'$1 is closed now and opens at $2. Remove its items from the cart to continue.'],
 [/^الحد الأدنى في (.+?) (\S+) ج\. فاضل (\S+) ج\.$/,'Minimum order at $1 is $2 EGP. Add $3 EGP more.'],
 [/^الحد الأدنى في (.+?) (\S+) ج\. زوّد في السلة\.$/,'Minimum order at $1 is $2 EGP. Add more to your cart.'],
