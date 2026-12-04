@@ -116,7 +116,7 @@ const SUPPORT_WA='201202255463';
 // ============================================================
 const STEPS=['جديد','مقبول','جاري تجهيز طلبك','جاهز للاستلام أو التسليم','اتجهز','خرج للتوصيل','اتسلّم'];
 const ICONS=['📝','✅','🔥','📦','✅','🛵','🎉'];
-function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
 function orderNum(v){v=String(v).trim().toUpperCase().replace(/^AX[-\s]?/,'').replace(/\D/g,'');return v?parseInt(v,10):null}
@@ -167,7 +167,7 @@ function renderOrder(o){
   html+='<div class="driver">🛵 المندوب اللي جايلك: <b>'+esc(o.driver_name||'')+'</b>';
   if(o.driver_phone){
    html+='<div class="dbtns"><a class="dbtn" href="tel:'+esc(o.driver_phone)+'">📞 اتصل بالمندوب</a>'
-        +'<a class="dbtn wa" target="_blank" href="https://wa.me/'+waNum(o.driver_phone)+'">💬 واتساب</a></div>';
+        +'<a class="dbtn wa" target="_blank" rel="noopener" href="https://wa.me/'+waNum(o.driver_phone)+'">💬 واتساب</a></div>';
   }
   html+='</div>';
  }
@@ -244,7 +244,7 @@ function renderTokenOrder(o){
   html+='<div class="driver">🛵 المندوب اللي جايلك: <b>'+esc(o.driver_name||'')+'</b>';
   if(o.driver_phone){
    html+='<div class="dbtns"><a class="dbtn" href="tel:'+esc(o.driver_phone)+'">📞 اتصل بالمندوب</a>'
-        +'<a class="dbtn wa" target="_blank" href="https://wa.me/'+waNum(o.driver_phone)+'">💬 واتساب</a></div>';
+        +'<a class="dbtn wa" target="_blank" rel="noopener" href="https://wa.me/'+waNum(o.driver_phone)+'">💬 واتساب</a></div>';
   }
   html+='</div>';
  }
