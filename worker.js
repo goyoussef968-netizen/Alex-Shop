@@ -115,7 +115,11 @@ async function rpcCall(fn, body) {
     headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
-  if (!r.ok) throw new Error('rpc');
+  if (!r.ok) {
+    let msg = 'rpc';
+    try { const j = await r.json(); if (j && j.message) msg = j.message; } catch (e) {}
+    throw new Error(msg);
+  }
   return r.json();
 }
 // opts: { rpc, strip }  - body: {p_id, p_phone}
@@ -132,7 +136,10 @@ async function handleTrack(req, env, opts) {
     return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
   let out;
   try { out = await rpcCall(opts.rpc, { p_id: id, p_phone: raw }); }
-  catch (e) { return json({ ok: false, error: 'server' }, 502); }
+  catch (e) {
+    if (/slow_down/.test(String(e && e.message))) return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
+    return json({ ok: false, error: 'server' }, 502);
+  }
   if (out) { trackPhone.delete(ph); return json(opts.strip ? stripDriver(out) : out); }
   count(trackIp, ip, now);
   count(trackPhone, ph, now);
@@ -144,7 +151,7 @@ export default {
     const u = new URL(req.url);
     if (u.pathname === '/api/assist') return handleAssist(req, env);
     if (u.pathname === '/api/track') return handleTrack(req, env, { rpc: 'get_order_status', strip: true });
-    if (u.pathname === '/api/track-token') return handleTrack(req, env, { rpc: 'order_tracking_token', strip: false });
+    if (u.pathname === '/api/track-token') return handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
     return env.ASSETS.fetch(req);
   }
 };
