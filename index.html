@@ -1395,7 +1395,10 @@ async function placeOrder(){
  if(!ok)return;
  {const is=cartIssues();if(is.length){alert(is[0].msg);go('cart');return}}
  const btn=document.getElementById('orderBtn');btn.disabled=true;btn.textContent='جاري إرسال الطلب...';
+  try{
  const c=getCart();let sub=0;
+ const dead=c.filter(i=>!findProd(i.id));
+ if(dead.length){btn.disabled=false;btn.textContent='أكّد الطلب';setCart(c.filter(i=>findProd(i.id)));alert('شيلنا من السلة منتجات مش متاحة دلوقتي. راجع السلة وجرّب تاني.');go('cart');return}
  const items=c.map(i=>{const p=findProd(i.id);sub+=p.price*i.qty;return{id:p.id,name:p.name,price:p.price,qty:i.qty,store:p.storeName}});
  const pay=document.querySelector('input[name=pay]:checked').value;
  const d=getDisc();
@@ -1403,12 +1406,26 @@ async function placeOrder(){
  const disc=discAmount(sub);
  const total=m2(Math.max(0,sub+fee()-disc));
  let svd=null;
- try{
   if(emV!==getEmail()||(emV&&mkV!==getMk())){try{svd=await Promise.race([saveEmail(tk,emV,emV&&mkV),new Promise(z=>setTimeout(()=>z(null),4000))])}catch(e){}}
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
-  if(!r.ok){const e=await r.json().catch(()=>null);if(e&&e.message&&/code_invalid|code_min_not_met/.test(String(e.message))){setDisc(null);btn.disabled=false;btn.textContent='أكّد الطلب';alert(String(e.message).includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}if(e&&e.message&&String(e.message).includes('out_of_stock')){btn.disabled=false;btn.textContent='أكّد الطلب';alert('المنتج '+String(e.details||'')+' نفد حالياً. شيله من السلة وكمّل.');go('cart');return}if(e&&e.message&&/store_closed|min_not_met/.test(String(e.message))){btn.disabled=false;btn.textContent='أكّد الطلب';const dt=String(e.details||'');alert(String(e.message).includes('store_closed')?('المحل '+dt+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+dt.split('|')[0]+' '+(dt.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}if(e&&e.message&&String(e.message).includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}throw 0}
+   if(!r.ok){
+    const e=await r.json().catch(()=>null);
+    const em=String((e&&e.message)||''),ed=String((e&&e.details)||'');
+    btn.disabled=false;btn.textContent='أكّد الطلب';
+    if(/code_invalid|code_min_not_met/.test(em)){setDisc(null);alert(em.includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}
+    if(em.includes('out_of_stock')){alert('المنتج '+ed+' نفد حالياً. شيله من السلة وكمّل.');go('cart');return}
+    if(/store_closed|min_not_met/.test(em)){alert(em.includes('store_closed')?('المحل '+ed+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+ed.split('|')[0]+' '+(ed.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}
+    if(em.includes('unknown_item')){alert('في منتج في السلة مش متاح دلوقتي. شيله من السلة وجرّب تاني.');go('cart');return}
+    if(em.includes('empty_cart')){alert('السلة فاضية. اختار منتجات الأول.');go('cart');return}
+    if(em.includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}
+    if(em.includes('orders_paused')){alert('استلام الطلبات الجديدة متوقف مؤقتاً. جرّب تاني بعد شوية.');return}
+    if(em.includes('too_many_pending')){alert('عندك 3 طلبات أو أكتر لسه ما اتسلمتش. استنى لما يوصلوا أو يتلغوا، وبعدها تقدر تطلب تاني.');return}
+    if(em.includes('busy_try_later')){alert('الموقع زحمة دلوقتي والطلبات كتير. جرّب تاني بعد دقايق.');return}
+    if(em.includes('too_many_orders')){alert('عملت طلبات كتير في آخر ساعة. جرّب تاني بعد شوية.');return}
+    throw 0
+   }
   const newId=await r.json();
   let slotTxt='',slotFail=false;
   if(slc){
