@@ -476,6 +476,7 @@ function renderDrivers(){
   <td>${d.on_duty?'🟢 متاح':'🔴 مش متاح'}</td>
   <td style="white-space:nowrap">
    <button class="btn sm" onclick="copyTxt(DRV_URL+'${d.token}','اللينك اتنسخ ✅ ابعته للمندوب')">نسخ اللينك</button>
+   <button class="btn sm gray" onclick="rotateDriver('${d.id}','${esc(d.name)}')">🔁 لينك جديد</button>
    ${d.phone?`<a class="btn sm" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener" href="https://wa.me/${waNum(d.phone)}?text=${encodeURIComponent('لينك صفحة طلباتك في أليكس شوب (ليك انت بس، متبعتوش لحد):\n'+DRV_URL+d.token)}">ابعت واتساب</a>`:''}
    <button class="btn sm gray" onclick="toggleDriver('${d.id}',${!d.active})">${d.active?'أوقف':'شغّل'}</button>
   </td></tr>`).join('')}
@@ -504,6 +505,16 @@ async function addDriver(){
    alert('اتضاف ✅ انسخ اللينك من الجدول');
   }
  }catch(e){alert('حصلت مشكلة في إضافة المندوب')}
+}
+async function rotateDriver(id,name){
+ if(!confirm('تجديد لينك '+name+'؟\nاللينك القديم هيقف على طول ومش هيشتغل تاني.'))return;
+ try{
+  const r=await api('/rest/v1/rpc/driver_rotate_token',{method:'POST',headers:hdrs(true),body:JSON.stringify({p_driver_id:String(id)})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok||!d.token){alert('حصلت مشكلة في تجديد اللينك — جرب تاني');return}
+  await loadDrivers();
+  copyTxt(DRV_URL+d.token,'اتجدد ✅ اللينك الجديد اتنسخ. ابعته للمندوب، والقديم بقى مش شغال.');
+ }catch(e){alert('حصلت مشكلة في تجديد اللينك')}
 }
 async function toggleDriver(id,on){
  if(!on&&!confirm('إيقاف المندوب؟ لينكه هيقف على طول ومش هيقدر يفتح صفحته.'))return;

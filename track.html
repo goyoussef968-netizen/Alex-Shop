@@ -168,9 +168,14 @@ async function track(){
  if(!id||ph.replace(/\D/g,'').length<10){err.classList.add('show');return}
  const btn=document.getElementById('trackBtn');btn.disabled=true;btn.textContent='بنبحث...';
  try{
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_order_status',{method:'POST',
-   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+  const r=await fetch('/api/track',{method:'POST',
+   headers:{'Content-Type':'application/json'},
    body:JSON.stringify({p_id:id,p_phone:ph})});
+  if(r.status===429){
+   let e=null;try{e=await r.json()}catch(_){}
+   err.textContent=(e&&e.message)||'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
+   err.classList.add('show');btn.disabled=false;btn.textContent='شوف الحالة';return;
+  }
   if(!r.ok)throw 0;
   const o=await r.json();
   if(!o){err.classList.add('show');return}
@@ -338,8 +343,8 @@ track=async function(){
   const id=orderNum(document.getElementById('fOrder').value);
   const ph=document.getElementById('fPhone').value.trim();
   if(!id||!ph)return;
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/order_tracking_token',{method:'POST',
-   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+  const r=await fetch('/api/track-token',{method:'POST',
+   headers:{'Content-Type':'application/json'},
    body:JSON.stringify({p_id:id,p_phone:ph})});
   if(!r.ok)return;
   const tok=await r.json();

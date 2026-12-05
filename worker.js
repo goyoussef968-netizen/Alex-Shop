@@ -1,4 +1,4 @@
-// Alex Shop assistant Worker: serves /api/assist only; everything else is static assets.
+// Alex Shop Worker: /api/assist (AI helper), /api/track and /api/track-token (rate-limited order tracking); everything else is static assets.
 const SB = 'https://uwovnuhwayekvcwkulgx.supabase.co';
 const KEY = 'sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'];
@@ -83,10 +83,68 @@ export async function handleAssist(req, env) {
   return json({ ok: true, mode, reply, items: picked.map(pub) });
 }
 
+// ---- order tracking: rate-limited proxy in front of the tracking RPCs ----
+const TRACK_WINDOW = 10 * 60 * 1000;   // 10 minutes
+const TRACK_IP_MAX = 20;               // failed lookups per client IP per window
+const TRACK_PHONE_MAX = 10;            // failed lookups per phone per window
+const trackIp = new Map(), trackPhone = new Map();
+const phoneKey = s => String(s || '').replace(/\D/g, '');
+const SLOW_MSG = 'محاولات كتير في وقت قصير. استنى ١٠ دقايق وجرب تاني، أو افتح لينك الطلب اللي وصلك.';
+
+function recent(map, key, now) {
+  const arr = (map.get(key) || []).filter(t => now - t < TRACK_WINDOW);
+  if (arr.length) map.set(key, arr); else map.delete(key);
+  return arr;
+}
+function count(map, key, now) {
+  const arr = recent(map, key, now);
+  arr.push(now);
+  map.set(key, arr);
+  if (map.size > 5000) map.clear();
+}
+function stripDriver(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
+  const out = Object.assign({}, o);
+  delete out.driver_name;
+  delete out.driver_phone;
+  return out;
+}
+async function rpcCall(fn, body) {
+  const r = await fetch(SB + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error('rpc');
+  return r.json();
+}
+// opts: { rpc, strip }  - body: {p_id, p_phone}
+async function handleTrack(req, env, opts) {
+  if (req.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  let body; try { body = await req.json(); } catch (e) { return json({ ok: false, error: 'bad_request' }, 400); }
+  const id = Number(body && body.p_id) || 0;
+  const raw = String((body && body.p_phone) || '').trim().slice(0, 24);
+  const ph = phoneKey(raw);
+  if (!id || ph.length < 8) return json(null);
+  const now = Date.now();
+  if (recent(trackIp, ip, now).length >= TRACK_IP_MAX || recent(trackPhone, ph, now).length >= TRACK_PHONE_MAX)
+    return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
+  let out;
+  try { out = await rpcCall(opts.rpc, { p_id: id, p_phone: raw }); }
+  catch (e) { return json({ ok: false, error: 'server' }, 502); }
+  if (out) { trackPhone.delete(ph); return json(opts.strip ? stripDriver(out) : out); }
+  count(trackIp, ip, now);
+  count(trackPhone, ph, now);
+  return json(null);
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (u.pathname === '/api/assist') return handleAssist(req, env);
+    if (u.pathname === '/api/track') return handleTrack(req, env, { rpc: 'get_order_status', strip: true });
+    if (u.pathname === '/api/track-token') return handleTrack(req, env, { rpc: 'order_tracking_token', strip: false });
     return env.ASSETS.fetch(req);
   }
 };
