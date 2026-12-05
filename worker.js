@@ -4,23 +4,27 @@ const KEY = 'sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'];
 const hits = new Map();
 let day = '', dayCount = 0;
-const DAILY_AI_CAP = 80; // best effort per isolate, keeps the free quota from running out
+const DAILY_AI_CAP = 80; // memory guard only; the durable caps live in public.ai_take()
 
 const norm = s => String(s || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-async function catalog() {
-  const r = await fetch(SB + '/rest/v1/stores?select=id,name,products&order=name', {
+async function shop() {
+  const r = await fetch(SB + '/rest/v1/stores?select=id,name,products,min_order,delivery_fee,open_from,open_to&order=name', {
     headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cf: { cacheTtl: 60, cacheEverything: true }
   });
   if (!r.ok) throw new Error('catalog');
   const stores = await r.json();
   const items = [];
-  for (const s of stores) for (const p of (s.products || [])) {
-    if (!p || p.oos || !p.name || !(Number(p.price) > 0)) continue;
-    items.push({ pid: s.id + '/' + p.id, name: String(p.name), unit: String(p.unit || ''), price: Number(p.price), old: p.old ? Number(p.old) : null, store: s.name, cat: String(p.cat || ''), n: norm(p.name + ' ' + (p.cat || '')) });
+  const meta = [];
+  for (const s of stores) {
+    meta.push({ name: String(s.name || ''), min: Number(s.min_order) || 0, fee: Number(s.delivery_fee) || 0, from: s.open_from || null, to: s.open_to || null });
+    for (const p of (s.products || [])) {
+      if (!p || p.oos || !p.name || !(Number(p.price) > 0)) continue;
+      items.push({ pid: s.id + '/' + p.id, name: String(p.name), unit: String(p.unit || ''), price: Number(p.price), old: p.old ? Number(p.old) : null, store: s.name, cat: String(p.cat || ''), n: norm(p.name + ' ' + (p.cat || '')) });
+    }
   }
-  return items;
+  return { items, meta };
 }
 
 function searchFallback(items, q) {
@@ -31,16 +35,72 @@ function searchFallback(items, q) {
 
 function pub(it) { return { pid: it.pid, name: it.name, unit: it.unit, price: it.price, old: it.old, store: it.store }; }
 
-async function askAI(env, items, q) {
+// last few turns from the page, so the helper can hold a short conversation
+function historyTurns(h) {
+  if (!Array.isArray(h)) return [];
+  return h.filter(x => x && (x.r === 'u' || x.r === 'b') && x.t).slice(-6)
+    .map(x => ({ role: x.r === 'u' ? 'user' : 'assistant', content: String(x.t).slice(0, 240) }));
+}
+
+// the customer's own last order, only when the page sends a live session token
+async function orderContext(token) {
+  if (!token || typeof token !== 'string' || token.length > 80) return null;
+  try {
+    const s = await rpcCall('get_session', { p_token: token });
+    const phone = s && s.ok && s.phone ? String(s.phone) : '';
+    if (!phone) return null;
+    const list = await rpcCall('get_my_orders', { p_phone: phone });
+    const o = Array.isArray(list) && list.length ? list[0] : null;
+    return { name: String((s && s.name) || ''), last: o ? { id: o.id, status: o.status, total: o.total, at: o.created_at } : null };
+  } catch (e) { return null; }
+}
+
+function shopContext(meta, orders) {
+  const st = meta.map(s => `${s.name} (حد أدنى ${s.min} ج، توصيل ${s.fee} ج${s.from && s.to ? `، من ${s.from} لـ ${s.to}` : ''})`).join(' | ');
+  const parts = [
+    'المحلات: ' + st,
+    'التوصيل جوه العجمي، الإسكندرية بس. رسوم التوصيل بتتحسب مرة واحدة للطلب كله بأعلى رسوم محل فيه.',
+    'الدفع: كاش عند الاستلام أو فودافون كاش. مفيش دفع بالكارت أونلاين.',
+    'تتبع الطلب: من صفحة "تابع طلبك" برقم الطلب ورقم الموبايل، أو من لينك التتبع اللي بيوصل بعد الطلب. التوصيل بيتحدد حسب الميعاد اللي العميل بيختاره وقت الطلب.'
+  ];
+  if (orders && orders.last) parts.push(`آخر طلب للعميل: رقم ${orders.last.id}، حالته ${orders.last.status}، إجماليه ${orders.last.total} ج، بتاريخ ${String(orders.last.at || '').slice(0, 10)}.`);
+  return parts.join('\n');
+}
+
+// no invented numbers: every digit in the reply must be a catalog price, a known shop fact, or something the customer said
+function digitsOk(reply, items, q, orders) {
+  const AR = /[0-9\u0660-\u0669]+/g;
+  const toLatin = s => String(s).replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660));
+  const allowed = new Set(['0', '1', '2', '3', '6', '10', '20', '24', '30', '50']);
+  for (const it of items) allowed.add(String(it.price));
+  if (orders && orders.last) { allowed.add(String(orders.last.id)); allowed.add(String(Number(orders.last.total))); }
+  for (const d of (String(q || '').match(AR) || [])) allowed.add(toLatin(d));
+  for (const d of (String(reply || '').match(AR) || [])) if (!allowed.has(toLatin(d))) return false;
+  return true;
+}
+
+async function askAI(env, items, q, ctx, history) {
   const lines = items.map(i => i.pid + '|' + i.name + '|' + i.price).join('\n');
-  const sys = 'You are the shopping helper of Alex Shop, a grocery delivery shop in Agamy, Alexandria. Reply in short Egyptian Arabic. ' +
-    'You may ONLY pick products from the CATALOG below, by their exact id (first column). Never invent a product, brand or price, and do not write prices or numbers in your reply. ' +
-    'In the reply write one short friendly sentence about what you picked (no product prices). Pick at most 6 products that fit the customer request (for a meal or occasion, pick the ingredients or items that fit). ' +
-    'If nothing fits, return an empty ids list and say so politely. Output ONLY JSON like {"reply":"...","ids":["s5/k1"]}.\nCATALOG (id|name|price):\n' + lines;
+  const sys = [
+    'انت مساعد أليكس شوب، محل بقالة وتوصيل أكل في العجمي، الإسكندرية. بتكلم العميل بالمصري، زي واحد شغال في المحل وبيساعده بذوق.',
+    'قواعد:',
+    '- ردك قصير: سطرين تلاتة بالكتير، من غير نقاط ولا قوايم طويلة، عشان يتقرأ على الموبايل.',
+    '- لو الطلب مش واضح (زي "عايز حاجة للعشاء" من غير تفاصيل) اسأل سؤال واحد بس للتوضيح، وابعت ids فاضية.',
+    '- لو الطلب واضح اختار من الكتالوج بالـ id بالظبط، 6 منتجات بالكتير، والرد يبقى جملة قصيرة عن اللي اخترته من غير أسعار.',
+    '- ممنوع تخترع منتج أو ماركة أو سعر. لو الحاجة مش في الكتالوج قول مش عندنا دلوقتي واقترح بديل موجود.',
+    '- تقدر تجاوب عن التوصيل والدفع وتتبع الطلب من المعلومات اللي تحت بس، ومتقولش أي رقم مش موجود فيها أو في أسعار المنتجات.',
+    '- متوعدش بحاجة المحل مش بيعملها: مفيش توصيل بره العجمي، ومفيش دفع بالكارت أونلاين.',
+    'المعلومات:',
+    ctx,
+    'الكتالوج (id|الاسم|السعر):',
+    lines,
+    'المخرجات: JSON بس بالشكل ده {"reply":"...","ids":["s5/k1"]}'
+  ].join('\n');
+  const messages = [{ role: 'system', content: sys }].concat(history || [], [{ role: 'user', content: q }]);
   let lastErr;
   for (const m of MODELS) {
     try {
-      const out = await env.AI.run(m, { messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], max_tokens: 300, temperature: 0.2 });
+      const out = await env.AI.run(m, { messages, max_tokens: 320, temperature: 0.3 });
       const txt = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
       const mm = String(typeof txt === 'object' ? JSON.stringify(txt) : txt).match(/\{[\s\S]*\}/);
       if (!mm) throw new Error('no json');
@@ -62,20 +122,27 @@ export async function handleAssist(req, env) {
   let body; try { body = await req.json(); } catch (e) { return json({ ok: false, error: 'bad_request' }, 400); }
   const q = String((body && body.q) || '').trim().slice(0, 300);
   if (q.length < 2) return json({ ok: false, error: 'empty' }, 400);
-  let items;
-  try { items = await catalog(); } catch (e) { return json({ ok: false, error: 'catalog' }, 502); }
+  const history = historyTurns(body && body.history);
+  let cat;
+  try { cat = await shop(); } catch (e) { return json({ ok: false, error: 'catalog' }, 502); }
+  const items = cat.items;
   const byId = new Map(items.map(i => [i.pid, i]));
   const today = new Date().toISOString().slice(0, 10);
   if (day !== today) { day = today; dayCount = 0; }
+  // durable limits: per visitor and the shared daily quota, held in the database so every isolate sees them
+  let gate = null;
+  try { gate = await rpcCall('ai_take', { p_ip: ip }); } catch (e) { gate = null; }
+  const blocked = !!(gate && gate.ok === false);
   let mode = 'ai', reply = '', picked = [];
   try {
-    if (!env.AI || dayCount >= DAILY_AI_CAP) throw new Error('limit');
+    if (!env.AI || dayCount >= DAILY_AI_CAP || blocked) throw new Error('limit');
     dayCount++;
-    const r = await askAI(env, items, q);
+    const orders = await orderContext(body && body.token);
+    const r = await askAI(env, items, q, shopContext(cat.meta, orders), history);
     picked = [...new Set(r.ids)].filter(id => byId.has(id)).slice(0, 6).map(id => byId.get(id));
     reply = r.reply;
-    if (/[0-9\u0660-\u0669]/.test(reply)) reply = '';
-    if (!picked.length) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
+    if (!digitsOk(reply, picked.length ? picked : items, q, orders)) reply = '';
+    if (!picked.length && !/[؟?]/.test(reply)) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
   } catch (e) {
     mode = 'search'; picked = searchFallback(items, q);
   }

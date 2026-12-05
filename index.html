@@ -1505,7 +1505,7 @@ loadActions();
  <div class="aiin"><input id="aiIn" maxlength="300" placeholder="اكتب طلبك..." onkeydown="if(event.key==='Enter')aiSend()"><button class="addbtn" id="aiBtn" onclick="aiSend()">ابعت</button></div>
 </div></div>
 <script>
-let _aiBusy=false;
+let _aiBusy=false;let _aiHist=[];
 function aiOpen(){document.getElementById('aiSheet').classList.add('open');setTimeout(()=>{const i=document.getElementById('aiIn');if(i)i.focus()},150)}
 function aiClose(){document.getElementById('aiSheet').classList.remove('open')}
 function aiAsk(t){document.getElementById('aiIn').value=t;aiSend()}
@@ -1515,8 +1515,9 @@ async function aiSend(){
  inp.value='';aiBubble('u',esc(q));_aiBusy=true;document.getElementById('aiBtn').disabled=true;
  const w=aiBubble('a','...');
  try{
-  const r=await fetch('/api/assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});
+  const r=await fetch('/api/assist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,history:_aiHist.slice(-6),token:getToken()||null})});
   const d=await r.json().catch(()=>null);
+  _aiHist.push({r:'u',t:q});if(d&&d.ok&&d.reply)_aiHist.push({r:'b',t:String(d.reply).slice(0,240)});if(_aiHist.length>12)_aiHist=_aiHist.slice(-12);
   if(r.status===429){w.textContent='استنى شوية وجرّب تاني.';}
   else if(!d||!d.ok){w.textContent='المساعد مش متاح دلوقتي. تقدر تدوّر من البحث.';}
   else{
