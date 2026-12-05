@@ -71,7 +71,8 @@ function shopContext(meta, orders) {
 function digitsOk(reply, items, q, orders) {
   const AR = /[0-9\u0660-\u0669]+/g;
   const toLatin = s => String(s).replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660));
-  const allowed = new Set(['0', '1', '2', '3', '6', '10', '20', '24', '30', '50']);
+  const allowed = new Set(['30', '50', '60', '90', '100']);
+  for (let i = 0; i <= 24; i++) allowed.add(String(i));
   for (const it of items) allowed.add(String(it.price));
   if (orders && orders.last) { allowed.add(String(orders.last.id)); allowed.add(String(Number(orders.last.total))); }
   for (const d of (String(q || '').match(AR) || [])) allowed.add(toLatin(d));
@@ -85,8 +86,9 @@ async function askAI(env, items, q, ctx, history) {
     'انت مساعد أليكس شوب، محل بقالة وتوصيل أكل في العجمي، الإسكندرية. بتكلم العميل بالمصري، زي واحد شغال في المحل وبيساعده بذوق.',
     'قواعد:',
     '- ردك قصير: سطرين تلاتة بالكتير، من غير نقاط ولا قوايم طويلة، عشان يتقرأ على الموبايل.',
-    '- لو الطلب مش واضح (زي "عايز حاجة للعشاء" من غير تفاصيل) اسأل سؤال واحد بس للتوضيح، وابعت ids فاضية.',
-    '- لو الطلب واضح اختار من الكتالوج بالـ id بالظبط، 6 منتجات بالكتير، والرد يبقى جملة قصيرة عن اللي اخترته من غير أسعار.',
+    '- لو الطلب مش واضح (زي "عايز حاجة للعشاء" من غير تفاصيل) اسأل سؤال واحد بس للتوضيح، وابعت ids فاضية. مثال: "تحب فطار خفيف ولا عشا دسم؟".',
+    '- لو السؤال عن التوصيل أو المواعيد أو الدفع أو تتبع الطلب، جاوب بمعلومة قصيرة من المعلومات اللي تحت، ومتبعتش منتجات خالص.',
+    '- لو الطلب واضح اختار من الكتالوج بالـ id بالظبط، 6 منتجات بالكتير، والرد يبقى جملة كاملة قصيرة عن اللي اخترته، مش اسم منتج لوحده، ومن غير أسعار.',
     '- ممنوع تخترع منتج أو ماركة أو سعر. لو الحاجة مش في الكتالوج قول مش عندنا دلوقتي واقترح بديل موجود.',
     '- تقدر تجاوب عن التوصيل والدفع وتتبع الطلب من المعلومات اللي تحت بس، ومتقولش أي رقم مش موجود فيها أو في أسعار المنتجات.',
     '- متوعدش بحاجة المحل مش بيعملها: مفيش توصيل بره العجمي، ومفيش دفع بالكارت أونلاين.',
@@ -141,12 +143,12 @@ export async function handleAssist(req, env) {
     const r = await askAI(env, items, q, shopContext(cat.meta, orders), history);
     picked = [...new Set(r.ids)].filter(id => byId.has(id)).slice(0, 6).map(id => byId.get(id));
     reply = r.reply;
-    if (!digitsOk(reply, picked.length ? picked : items, q, orders)) reply = '';
-    if (!picked.length && !/[؟?]/.test(reply)) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
+    if (reply && !digitsOk(reply, picked.length ? picked : items, q, orders)) reply = '';
+    if (!picked.length && !reply) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
   } catch (e) {
     mode = 'search'; picked = searchFallback(items, q);
   }
-  if (!reply || mode === 'search') reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'ملقيتش حاجة مناسبة دلوقتي. جرّب تكتب اسم المنتج بشكل تاني.';
+  if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'ملقيتش حاجة مناسبة دلوقتي. جرّب تكتب اسم المنتج بشكل تاني.';
   return json({ ok: true, mode, reply, items: picked.map(pub) });
 }
 
