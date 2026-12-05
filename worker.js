@@ -80,7 +80,6 @@ function digitsOk(reply, items, q, orders) {
   return true;
 }
 
-let lastRaw = '', lastIds = [], lastCtx = '', lastText = '', lastErr = '';
 async function askAI(env, items, q, ctx, history) {
   const lines = items.map(i => i.pid + '|' + i.name + '|' + i.price).join('\n');
   const sys = [
@@ -107,7 +106,6 @@ async function askAI(env, items, q, ctx, history) {
       const out = await env.AI.run(m, { messages, max_tokens: 320, temperature: 0.3 });
       const txt = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
       const raw = String(typeof txt === 'object' ? JSON.stringify(txt) : txt);
-      lastText = raw.slice(0, 400);
       const mm = raw.match(/\{[\s\S]*\}/);
       if (!mm) {
         const prose = raw.replace(/^```[a-z]*\n?|```$/g, '').trim().slice(0, 400);
@@ -117,7 +115,6 @@ async function askAI(env, items, q, ctx, history) {
       const j = JSON.parse(mm[0]);
       const rep = String(j.reply || '').trim();
       const ids = Array.isArray(j.ids) ? j.ids.map(String) : [];
-      lastRaw = rep; lastIds = ids; lastText = String(txt).slice(0, 400);
       if (!rep && !ids.length) throw new Error('empty reply');
       return { reply: rep, ids };
     } catch (e) { lastErr = e; if (/4006|4002|limit|quota|exceed/i.test(String(e && e.message))) break; }
@@ -137,7 +134,6 @@ export async function handleAssist(req, env) {
   const q = String((body && body.q) || '').trim().slice(0, 300);
   if (q.length < 2) return json({ ok: false, error: 'empty' }, 400);
   const history = historyTurns(body && body.history);
-  const dbg = req.headers.get('x-dbg') === '1';
   let cat;
   try { cat = await shop(); } catch (e) { return json({ ok: false, error: 'catalog' }, 502); }
   const items = cat.items;
@@ -159,11 +155,10 @@ export async function handleAssist(req, env) {
     if (reply && !digitsOk(reply, picked.length ? picked : items, q, orders)) reply = '';
     if (!picked.length && !reply) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
   } catch (e) {
-    lastErr = String((e && e.message) || e).slice(0, 200);
     mode = 'search'; picked = searchFallback(items, q);
   }
   if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'ملقيتش حاجة مناسبة دلوقتي. جرّب تكتب اسم المنتج بشكل تاني.';
-  return json(dbg ? { ok: true, mode, reply, items: picked.map(pub), raw: lastRaw, ids: lastIds, ctx: lastCtx, text: lastText, err: lastErr } : { ok: true, mode, reply, items: picked.map(pub) });
+  return json({ ok: true, mode, reply, items: picked.map(pub) });
 }
 
 // ---- order tracking: rate-limited proxy in front of the tracking RPCs ----
