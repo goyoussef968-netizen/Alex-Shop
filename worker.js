@@ -224,6 +224,8 @@ async function handleTrack(req, env, opts) {
   return json(null);
 }
 
+const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
@@ -231,7 +233,15 @@ export default {
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
-      return await env.ASSETS.fetch(req);
+      const res = await env.ASSETS.fetch(req);
+      if (OPS_PATHS.has(u.pathname)) {
+        const h = new Headers(res.headers);
+        h.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        h.set('Cache-Control', 'no-store, private');
+        h.set('Pragma', 'no-cache');
+        return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+      }
+      return res;
     } catch (e) {
       // never hand a raw database or runtime error back to the browser
       if (u.pathname.startsWith('/api/')) return json({ ok: false, error: 'server' }, 502);
