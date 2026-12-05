@@ -1,0 +1,5 @@
+Contact: https://alex-shop.alexeg.workers.dev/help.html
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: ar, en
+Canonical: https://alex-shop.alexeg.workers.dev/.well-known/security.txt
+Policy: https://alex-shop.alexeg.workers.dev/privacy.html

@@ -227,9 +227,15 @@ async function handleTrack(req, env, opts) {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    if (u.pathname === '/api/assist') return handleAssist(req, env);
-    if (u.pathname === '/api/track') return handleTrack(req, env, { rpc: 'get_order_status', strip: true });
-    if (u.pathname === '/api/track-token') return handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
-    return env.ASSETS.fetch(req);
+    try {
+      if (u.pathname === '/api/assist') return await handleAssist(req, env);
+      if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
+      if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
+      return await env.ASSETS.fetch(req);
+    } catch (e) {
+      // never hand a raw database or runtime error back to the browser
+      if (u.pathname.startsWith('/api/')) return json({ ok: false, error: 'server' }, 502);
+      return new Response('Something went wrong.', { status: 500, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
   }
 };
