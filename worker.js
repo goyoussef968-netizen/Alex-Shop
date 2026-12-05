@@ -18,7 +18,8 @@ async function shop() {
   const items = [];
   const meta = [];
   for (const s of stores) {
-    meta.push({ name: String(s.name || ''), min: Number(s.min_order) || 0, fee: Number(s.delivery_fee) || 0, from: s.open_from || null, to: s.open_to || null });
+    const dfee = (s.delivery_fee === null || s.delivery_fee === undefined || s.delivery_fee === '') ? 20 : Number(s.delivery_fee);
+    meta.push({ name: String(s.name || ''), min: Number(s.min_order) || 0, fee: Number.isFinite(dfee) ? dfee : 20, from: s.open_from || null, to: s.open_to || null });
     for (const p of (s.products || [])) {
       if (!p || p.oos || !p.name || !(Number(p.price) > 0)) continue;
       items.push({ pid: s.id + '/' + p.id, name: String(p.name), unit: String(p.unit || ''), price: Number(p.price), old: p.old ? Number(p.old) : null, store: s.name, cat: String(p.cat || ''), n: norm(p.name + ' ' + (p.cat || '')) });
@@ -86,7 +87,7 @@ async function askAI(env, items, q, ctx, history) {
     'انت مساعد أليكس شوب، محل بقالة وتوصيل أكل في العجمي، الإسكندرية. بتكلم العميل بالمصري، زي واحد شغال في المحل وبيساعده بذوق.',
     'قواعد:',
     '- ردك قصير: سطرين تلاتة بالكتير، من غير نقاط ولا قوايم طويلة، عشان يتقرأ على الموبايل.',
-    '- لو الطلب مش واضح (زي "عايز حاجة للعشاء" من غير تفاصيل) اسأل سؤال واحد بس للتوضيح، وابعت ids فاضية. مثال: "تحب فطار خفيف ولا عشا دسم؟".',
+    '- اسأل سؤال توضيح واحد بس لما الطلب يبقى عام من غير أي اتجاه (زي "عايز حاجة" أو "محتاج أطلب"). لو الطلب فيه اتجاه واضح - فطار، غدا، عشاء، حلو، مشروبات، ضيوف، مناسبة - اختار منتجات على طول ومتسألش.',
     '- لو السؤال عن التوصيل أو المواعيد أو الدفع أو تتبع الطلب، جاوب بمعلومة قصيرة من المعلومات اللي تحت، ومتبعتش منتجات خالص.',
     '- لو الطلب واضح اختار من الكتالوج بالـ id بالظبط، 6 منتجات بالكتير، والرد يبقى جملة كاملة قصيرة عن اللي اخترته، مش اسم منتج لوحده، ومن غير أسعار.',
     '- ممنوع تخترع منتج أو ماركة أو سعر. لو الحاجة مش في الكتالوج قول مش عندنا دلوقتي واقترح بديل موجود.',
