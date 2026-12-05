@@ -80,7 +80,7 @@ function digitsOk(reply, items, q, orders) {
   return true;
 }
 
-let lastRaw = '', lastIds = [], lastCtx = '', lastText = '';
+let lastRaw = '', lastIds = [], lastCtx = '', lastText = '', lastErr = '';
 async function askAI(env, items, q, ctx, history) {
   const lines = items.map(i => i.pid + '|' + i.name + '|' + i.price).join('\n');
   const sys = [
@@ -159,10 +159,11 @@ export async function handleAssist(req, env) {
     if (reply && !digitsOk(reply, picked.length ? picked : items, q, orders)) reply = '';
     if (!picked.length && !reply) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
   } catch (e) {
+    lastErr = String((e && e.message) || e).slice(0, 200);
     mode = 'search'; picked = searchFallback(items, q);
   }
   if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'ملقيتش حاجة مناسبة دلوقتي. جرّب تكتب اسم المنتج بشكل تاني.';
-  return json(dbg ? { ok: true, mode, reply, items: picked.map(pub), raw: lastRaw, ids: lastIds, ctx: lastCtx, text: lastText } : { ok: true, mode, reply, items: picked.map(pub) });
+  return json(dbg ? { ok: true, mode, reply, items: picked.map(pub), raw: lastRaw, ids: lastIds, ctx: lastCtx, text: lastText, err: lastErr } : { ok: true, mode, reply, items: picked.map(pub) });
 }
 
 // ---- order tracking: rate-limited proxy in front of the tracking RPCs ----
