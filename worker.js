@@ -80,6 +80,7 @@ function digitsOk(reply, items, q, orders) {
   return true;
 }
 
+let lastRaw = '', lastIds = [], lastCtx = '';
 async function askAI(env, items, q, ctx, history) {
   const lines = items.map(i => i.pid + '|' + i.name + '|' + i.price).join('\n');
   const sys = [
@@ -107,7 +108,8 @@ async function askAI(env, items, q, ctx, history) {
       const mm = String(typeof txt === 'object' ? JSON.stringify(txt) : txt).match(/\{[\s\S]*\}/);
       if (!mm) throw new Error('no json');
       const j = JSON.parse(mm[0]);
-      return { reply: String(j.reply || ''), ids: Array.isArray(j.ids) ? j.ids.map(String) : [] };
+      lastRaw = String(j.reply || ''); lastIds = Array.isArray(j.ids) ? j.ids.map(String) : [];
+      return { reply: lastRaw, ids: lastIds };
     } catch (e) { lastErr = e; if (/4006|4002|limit|quota|exceed/i.test(String(e && e.message))) break; }
   }
   throw lastErr || new Error('ai');
@@ -125,6 +127,7 @@ export async function handleAssist(req, env) {
   const q = String((body && body.q) || '').trim().slice(0, 300);
   if (q.length < 2) return json({ ok: false, error: 'empty' }, 400);
   const history = historyTurns(body && body.history);
+  const dbg = req.headers.get('x-dbg') === '1';
   let cat;
   try { cat = await shop(); } catch (e) { return json({ ok: false, error: 'catalog' }, 502); }
   const items = cat.items;
@@ -149,7 +152,7 @@ export async function handleAssist(req, env) {
     mode = 'search'; picked = searchFallback(items, q);
   }
   if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'ملقيتش حاجة مناسبة دلوقتي. جرّب تكتب اسم المنتج بشكل تاني.';
-  return json({ ok: true, mode, reply, items: picked.map(pub) });
+  return json(dbg ? { ok: true, mode, reply, items: picked.map(pub), raw: lastRaw, ids: lastIds, ctx: lastCtx } : { ok: true, mode, reply, items: picked.map(pub) });
 }
 
 // ---- order tracking: rate-limited proxy in front of the tracking RPCs ----
