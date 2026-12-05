@@ -73,6 +73,7 @@ main{max-width:720px;margin:0 auto;padding:16px 16px 110px}
 .hero::after{content:"✦";position:absolute;bottom:14px;right:20px;color:var(--gold);opacity:.5;font-size:.9rem}
 .hero .kicker{font-size:.72rem;letter-spacing:3px;color:var(--gold);font-weight:700;margin-bottom:10px}
 .hero h1{font-family:'El Messiri',serif;font-size:1.75rem;font-weight:700;line-height:1.55;background:linear-gradient(135deg,var(--text),var(--gold2) 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h2{font-family:'El Messiri',serif;font-size:1.75rem;font-weight:700;line-height:1.55;background:linear-gradient(135deg,var(--text),var(--gold2) 60%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{color:var(--muted);font-size:.88rem;margin-top:10px;line-height:1.9}
 .hero .orn{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:var(--gold);font-size:.7rem}
 .hero .orn::before,.hero .orn::after{content:"";height:1px;width:52px;background:linear-gradient(90deg,transparent,var(--border2),transparent)}
@@ -195,7 +196,7 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
 .pgin .prod:nth-child(n+6),.pgin .store:nth-child(n+6){animation-delay:.2s}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .hero{background-size:200% 200%}
-.hero h1{animation:shine 6s ease-in-out infinite;background-size:200% 100%}
+.hero h1,.hero h2{animation:shine 6s ease-in-out infinite;background-size:200% 100%}
 @keyframes shine{0%,100%{background-position:0 0}50%{background-position:100% 0}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
 .chips span{font-size:.74rem;font-weight:700;color:var(--gold2);border:1px solid var(--border2);background:rgba(212,175,55,.07);border-radius:999px;padding:5px 12px}
