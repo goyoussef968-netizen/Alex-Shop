@@ -158,7 +158,7 @@ export async function handleAssist(req, env) {
   } catch (e) {
     mode = 'search'; picked = searchFallback(items, q);
   }
-  if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'ملقيتش حاجة مناسبة دلوقتي. جرّب تكتب اسم المنتج بشكل تاني.';
+  if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'محتاج أعرف أكتر: عايز حاجة للفطار ولا للعشاء ولا حاجة معينة من المحل؟';
   return json({ ok: true, mode, reply, items: picked.map(pub) });
 }
 
