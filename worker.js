@@ -106,8 +106,14 @@ async function askAI(env, items, q, ctx, history) {
     try {
       const out = await env.AI.run(m, { messages, max_tokens: 320, temperature: 0.3 });
       const txt = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
-      const mm = String(typeof txt === 'object' ? JSON.stringify(txt) : txt).match(/\{[\s\S]*\}/);
-      if (!mm) throw new Error('no json');
+      const raw = String(typeof txt === 'object' ? JSON.stringify(txt) : txt);
+      lastText = raw.slice(0, 400);
+      const mm = raw.match(/\{[\s\S]*\}/);
+      if (!mm) {
+        const prose = raw.replace(/^```[a-z]*\n?|```$/g, '').trim().slice(0, 400);
+        if (prose.length > 3) return { reply: prose, ids: [] };
+        throw new Error('no json');
+      }
       const j = JSON.parse(mm[0]);
       const rep = String(j.reply || '').trim();
       const ids = Array.isArray(j.ids) ? j.ids.map(String) : [];
