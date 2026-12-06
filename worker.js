@@ -149,7 +149,7 @@ export async function handleAssist(req, env) {
   try {
     if (!env.AI || dayCount >= DAILY_AI_CAP || blocked) throw new Error('limit');
     dayCount++;
-    const orders = await orderContext(body && body.token);
+    const orders = await orderContext((body && body.token) || cookieValue(req, COOKIE_NAME));
     const r = await askAI(env, items, q, shopContext(cat.meta, orders), history);
     picked = [...new Set(r.ids)].filter(id => byId.has(id)).slice(0, 6).map(id => byId.get(id));
     reply = r.reply;
@@ -160,6 +160,92 @@ export async function handleAssist(req, env) {
   }
   if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'محتاج أعرف أكتر: عايز حاجة للفطار ولا للعشاء ولا حاجة معينة من المحل؟';
   return json({ ok: true, mode, reply, items: picked.map(pub) });
+}
+
+// ---- customer session cookie (VULN-05) ----
+// COOKIE_SESSION=false is the one-commit fallback to the old localStorage token.
+const COOKIE_SESSION = true;
+const COOKIE_NAME = 'as_sess';
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+// only these may be called through the cookie proxy; anything else is refused
+const SESSION_RPCS = new Set([
+  'get_session', 'my_order_actions', 'customer_answer', 'my_referral', 'my_welcome_code',
+  'update_my_name', 'change_my_password', 'logout_other_devices', 'place_order',
+  'set_order_slot', 'set_my_email', 'apply_referral', 'submit_support_message',
+  'submit_product_suggestion', 'request_data_deletion', 'get_my_orders'
+]);
+const sessHits = new Map();
+function cookieValue(req, name) {
+  const raw = req.headers.get('Cookie') || '';
+  const parts = raw.split(';');
+  for (let i = 0; i < parts.length; i++) {
+    const j = parts[i].indexOf('=');
+    if (j > 0 && parts[i].slice(0, j).trim() === name) return parts[i].slice(j + 1).trim();
+  }
+  return '';
+}
+function sessionCookie(token, maxAge) {
+  return COOKIE_NAME + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
+}
+function outJson(obj, status, extra) {
+  const h = Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extra || {});
+  return new Response(JSON.stringify(obj), { status: status || 200, headers: h });
+}
+async function handleSession(req, env) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const now = Date.now();
+  const arr = (sessHits.get(ip) || []).filter(t => now - t < 60000);
+  if (arr.length >= 20) return outJson({ ok: false, error: 'slow_down' }, 429);
+  arr.push(now); sessHits.set(ip, arr);
+  if (sessHits.size > 5000) sessHits.clear();
+  let body;
+  try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
+  const action = String((body && body.action) || '');
+  if (action === 'logout') {
+    return outJson({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+  }
+  if (action === 'welcome') {
+    const ck = cookieValue(req, COOKIE_NAME);
+    if (!ck) return outJson({ ok: false, error: 'no_session' }, 401);
+    const mode = String((body && body.mode) || '');
+    try {
+      const mail = mode ? { token: ck, mode } : { token: ck };
+      await fetch(SB + '/functions/v1/welcome-email', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(mail) });
+    } catch (e) {}
+    return outJson({ ok: true });
+  }
+  if (action !== 'login' && action !== 'signup') return outJson({ ok: false, error: 'bad_request' }, 400);
+  const phone = String((body && body.phone) || '').trim().slice(0, 24);
+  const password = String((body && body.password) || '').slice(0, 200);
+  const name = String((body && body.name) || '').slice(0, 100);
+  if (!phone || !password) return outJson({ ok: false, error: 'bad_request' }, 400);
+  const fn = action === 'signup' ? 'signup_customer' : 'login_customer';
+  const payload = action === 'signup' ? { p_phone: phone, p_password: password, p_name: name } : { p_phone: phone, p_password: password };
+  let d;
+  try { d = await rpcCall(fn, payload); }
+  catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  if (!d || !d.ok) return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' }, 200);
+  if (!COOKIE_SESSION || !d.token) return outJson(d);
+  // the token goes into the cookie only; the page gets the non-secret fields
+  const clean = Object.assign({}, d);
+  delete clean.token;
+  clean.cookie = true;
+  return outJson(clean, 200, { 'Set-Cookie': sessionCookie(String(d.token), SESSION_MAX_AGE) });
+}
+async function handleRpc(req, env, fn) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  if (!SESSION_RPCS.has(fn)) return outJson({ ok: false, error: 'not_found' }, 404);
+  const token = cookieValue(req, COOKIE_NAME);
+  if (!token) return outJson({ ok: false, error: 'no_session' }, 401);
+  let body;
+  try { body = await req.json(); } catch (e) { body = {}; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
+  body.p_token = token;
+  let out;
+  try { out = await rpcCall(fn, body); }
+  catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  return outJson(out);
 }
 
 // ---- order tracking: rate-limited proxy in front of the tracking RPCs ----
@@ -276,6 +362,8 @@ export default {
     const u = new URL(req.url);
     try {
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
+      if (u.pathname === '/api/session') return await handleSession(req, env);
+      if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
       if (ADMIN_PATHS.has(u.pathname)) {

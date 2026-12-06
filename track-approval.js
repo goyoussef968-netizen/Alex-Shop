@@ -1,5 +1,5 @@
 // ===== اقتراح البديل على صفحة التتبع =====
-function custTok(){try{return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
+function custTok(){try{if(window.cookieMode&&window.cookieMode())return 'cookie';return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
 let APR=null, APR_ORDER=null, APR_MSG='';
 async function loadApproval(orderId){
  APR_ORDER=orderId;

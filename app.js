@@ -758,7 +758,7 @@ async function sendSupport(){
 }
 // ===== حساب العميل (دخول برقم الموبايل وكلمة سر) =====
 let authMode='login';
-function getToken(){try{return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
+function getToken(){try{if(window.cookieMode&&window.cookieMode())return 'cookie';return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
 function saveSession(t,ph,n){try{localStorage.setItem('alexshop_token',t);localStorage.setItem('alexshop_phone',ph);if(n)localStorage.setItem('alexshop_name',n)}catch(e){}}
 function toggleAuth(){authMode=authMode==='login'?'signup':'login';render()}
 function doLogin(){authSubmit('login_customer')}
@@ -813,18 +813,28 @@ async function authSubmit(fn){
  btn.disabled=true;btn.textContent='لحظة...';
  try{
   const body=fn==='signup_customer'?{p_phone:ph,p_password:pw,p_name:nm}:{p_phone:ph,p_password:pw};
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',
-   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify(body)});
-  const d=await r.json().catch(()=>null);
+  // cookie session first (VULN-05); if that endpoint is missing we fall back to the old RPC
+  let r=null,d=null,usedCookie=false;
+  try{
+   r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:fn==='signup_customer'?'signup':'login',phone:ph,password:pw,name:fn==='signup_customer'?nm:''})});
+   d=await r.json().catch(()=>null);
+   if(d&&d.cookie===true)usedCookie=true;
+  }catch(_){d=null}
+  if(!usedCookie&&(!d||typeof d.ok==='undefined')){
+   r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',
+    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify(body)});
+   d=await r.json().catch(()=>null);
+  }
   if(!r.ok||!d||!d.ok){
    const m={wrong_credentials:'الرقم أو كلمة السر مش صح',phone_taken:'الرقم ده مسجل قبل كده — جرّب تسجل دخولك',invalid_phone:'اكتب رقم موبايل صحيح',weak_password:'كلمة السر ضعيفة — استخدم 8 حروف أو أرقام على الأقل ومش رقم موبايلك أو حاجة سهلة',too_many_attempts:'محاولات كتير — جرّب بعد شوية'}[d&&d.error];
    throw (m||'حصلت مشكلة — جرّب تاني');
   }
   try{const oldPh=localStorage.getItem('alexshop_phone');if(oldPh&&oldPh!==d.phone){localStorage.removeItem('alexshop_orders');localStorage.removeItem('alexshop_last_order')}}catch(_){}
-  saveSession(d.token,d.phone,d.name||nm);
-  if(fn==='signup_customer'&&em){try{await saveEmail(d.token,em,mk);fetch(SUPABASE_URL+'/functions/v1/welcome-email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:d.token})}).catch(()=>{})}catch(_){}}
-  if(fn==='signup_customer'){const rf=document.getElementById('aRef');const rc=rf?rf.value.trim():'';if(rc){try{await fetch(SUPABASE_URL+'/rest/v1/rpc/apply_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:d.token,p_code:rc})})}catch(_){}}}
+  if(usedCookie){if(window.cookieSessionSave)window.cookieSessionSave(d.phone,d.name||nm)}else{saveSession(d.token,d.phone,d.name||nm)}
+  const tok=usedCookie?'cookie':d.token;
+  if(fn==='signup_customer'&&em){try{await saveEmail(tok,em,mk);sendMail(tok,'')}catch(_){}}
+  if(fn==='signup_customer'){const rf=document.getElementById('aRef');const rc=rf?rf.value.trim():'';if(rc){try{await fetch(SUPABASE_URL+'/rest/v1/rpc/apply_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tok,p_code:rc})})}catch(_){}}}
   authMode='login';render();
  }catch(x){
   btn.disabled=false;btn.textContent=fn==='signup_customer'?'إنشاء الحساب':'دخول';
@@ -832,7 +842,8 @@ async function authSubmit(fn){
  }
 }
 function doLogout(){
- try{['alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk','alexshop_conf'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+ try{if(window.cookieMode&&window.cookieMode()&&window.cookieLogout)window.cookieLogout()}catch(e){}
+ try{['alexshop_sess','alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk','alexshop_conf'].forEach(k=>localStorage.removeItem(k))}catch(e){}
  authMode='login';render();
 }
 async function checkSession(){
@@ -842,7 +853,7 @@ async function checkSession(){
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({p_token:t})});
   const d=await r.json().catch(()=>null);
-  if(!d||!d.ok){try{['alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk','alexshop_conf'].forEach(k=>localStorage.removeItem(k))}catch(e){}render();return}
+  if(!d||!d.ok){try{['alexshop_sess','alexshop_token','alexshop_name','alexshop_phone','alexshop_last_order','alexshop_orders','alexshop_email','alexshop_mk','alexshop_conf'].forEach(k=>localStorage.removeItem(k))}catch(e){}render();return}
   try{localStorage.setItem('alexshop_phone',d.phone||'');if(d.name)localStorage.setItem('alexshop_name',d.name);localStorage.setItem('alexshop_email',d.email||'');localStorage.setItem('alexshop_mk',d.marketing?'1':'0');localStorage.setItem('alexshop_conf',d.confirmed?'1':'0')}catch(e){}
  }catch(e){}
 }
@@ -851,7 +862,8 @@ async function checkSession(){
 const EMAIL_RE=/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 function getEmail(){try{return localStorage.getItem('alexshop_email')||''}catch(e){return ''}}
 function getConf(){try{return localStorage.getItem('alexshop_conf')==='1'}catch(e){return false}}
-function sendConfirm(t){try{fetch(SUPABASE_URL+'/functions/v1/welcome-email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({token:t,mode:'confirm'})}).catch(()=>{})}catch(e){}}
+function sendMail(t,mode){try{if(window.cookieMode&&window.cookieMode()){fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'welcome',mode:mode||''})}).catch(()=>{})}else{fetch(SUPABASE_URL+'/functions/v1/welcome-email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(mode?{token:t,mode:mode}:{token:t})}).catch(()=>{})}}catch(e){}}
+function sendConfirm(t){sendMail(t,'confirm')}
 function getMk(){try{return localStorage.getItem('alexshop_mk')==='1'}catch(e){return false}}
 function consentBox(id,on){return `<label class="consent"><input type="checkbox" id="${id}"${on?' checked':''}><span>أوافق أستلم عروض وأخبار أليكس شوب على إيميلي. هنبعتلك إيميل فيه زرار تأكيد الأول، ومفيش عروض من غيره (اختياري، وتقدر تلغي في أي وقت).</span></label>`}
 async function saveEmail(token,email,mk){
