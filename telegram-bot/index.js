@@ -162,16 +162,8 @@ function digitsOk(reply, items, q) {
   return true;
 }
 
-async function aiAnswer(env, text) {
+async function aiAnswer(env, text, cat, items) {
   const started = Date.now();
-  let cat = null;
-  let catErr = null;
-  try {
-    cat = await catalog();
-  } catch (e) {
-    catErr = String((e && e.message) || e);
-  }
-  const items = cat ? matching(cat.items, text) : [];
   const lines = items.map((i) => `${i.name} (${i.store}) - ${i.price} ج`).join('\n');
   const stores = cat && cat.stores.length
     ? '\nالمحلات: ' + cat.stores.map((s) => `${s.name} (أقل أوردر ${s.min} ج${s.cats && s.cats.length ? '، أقسامها: ' + s.cats.join('، ') : ''})`).join(' | ')
@@ -188,25 +180,48 @@ async function aiAnswer(env, text) {
       const raw = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
       const reply = String(typeof raw === 'object' ? JSON.stringify(raw) : raw).trim().replace(/^```[a-z]*\n?|```$/g, '');
       if (reply.length < 2) throw new Error('empty');
-      return { ok: true, reply, items, model, ms: Date.now() - started, cat_items: cat ? cat.items.length : 0, cat_error: catErr };
+      return { ok: true, reply, items, model, ms: Date.now() - started, cat_items: cat ? cat.items.length : 0 };
     } catch (e) {
       lastErr = e;
     }
   }
-  return { ok: false, ms: Date.now() - started, error: String((lastErr && lastErr.message) || lastErr || 'ai'), cat_items: cat ? cat.items.length : 0, cat_error: catErr };
+  return { ok: false, ms: Date.now() - started, error: String((lastErr && lastErr.message) || lastErr || 'ai'), cat_items: cat ? cat.items.length : 0 };
 }
 
-// answer within the deadline, or a short Arabic line instead of silence
+// answer within the deadline; a slow model still gets a real answer (the matching
+// products) instead of silence, and a dead model gets a short Arabic line
 async function answerFor(env, text) {
   const started = Date.now();
-  const pending = aiAnswer(env, text);
-  const res = await Promise.race([pending, sleep(ANSWER_DEADLINE_MS).then(() => ({ ok: false, ms: ANSWER_DEADLINE_MS, error: 'deadline' }))]);
-  if (!res.ok) return { source: 'fallback', ms: Date.now() - started, error: res.error || null, cat_items: res.cat_items, cat_error: res.cat_error };
-  if (!digitsOk(res.reply, res.items || [], text)) {
-    // the model wrote a number that is not a real price: do not send it
-    return { source: 'guard', ms: Date.now() - started };
+  let cat = null;
+  let items = [];
+  let catErr = null;
+  try {
+    cat = await catalog();
+    items = matching(cat.items, text);
+  } catch (e) {
+    catErr = String((e && e.message) || e);
   }
-  return { source: 'ai', ms: Date.now() - started, reply: res.reply, model: res.model, matched: (res.items || []).map((i) => i.name + ' ' + i.price), cat_items: res.cat_items, cat_error: res.cat_error };
+  const budget = Math.max(800, ANSWER_DEADLINE_MS - (Date.now() - started));
+  const pending = aiAnswer(env, text, cat, items);
+  const res = await Promise.race([
+    pending,
+    sleep(budget).then(() => ({ ok: false, error: 'deadline' })),
+  ]);
+  const ms = Date.now() - started;
+  if (res.ok && res.reply && digitsOk(res.reply, items, text)) {
+    return { source: 'ai', ms, reply: res.reply, model: res.model, matched: items.map((i) => i.name + ' ' + i.price), cat_items: cat ? cat.items.length : 0 };
+  }
+  if (items.length) {
+    const list = items.slice(0, 5).map((i) => `• ${i.name} (${i.store}) - ${i.price} ج`).join('\n');
+    return {
+      source: res.ok ? 'guard' : 'items',
+      ms,
+      reply: 'دي حاجات موجودة عندنا:\n' + list + '\nعايز تعرف أكتر عن حاجة منهم؟',
+      matched: items.map((i) => i.name + ' ' + i.price),
+      cat_items: cat ? cat.items.length : 0,
+    };
+  }
+  return { source: 'fallback', ms, error: res.error || null, cat_items: cat ? cat.items.length : 0 };
 }
 
 export default {
