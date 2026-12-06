@@ -28,10 +28,60 @@ async function shop() {
   return { items, meta };
 }
 
-function searchFallback(items, q) {
+// كلمة في أول اسم المنتج أهم من كلمة موجودة في نصه، والاسم الأقصر (الأقرب للكلمة نفسها) قبل الأطول
+export function searchFallback(items, q) {
   const toks = norm(q).split(' ').filter(t => t.length > 1);
   if (!toks.length) return [];
-  return items.map(it => ({ it, sc: toks.reduce((a, t) => a + (it.n.includes(t) ? 1 : 0), 0) })).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc || a.it.price - b.it.price).slice(0, 6).map(x => x.it);
+  return items.map(it => {
+    const name = norm(it.name);
+    const words = name.split(' ').filter(Boolean).length;
+    let sc = 0;
+    for (const t of toks) {
+      if (name.indexOf(t) === 0) sc += 3;
+      else if (name.includes(t)) sc += 1;
+      else if (it.n.includes(t)) sc += 0.5;
+    }
+    return { it, sc, words };
+  }).filter(x => x.sc > 0)
+    .sort((a, b) => b.sc - a.sc || a.words - b.words || a.it.price - b.it.price)
+    .slice(0, 6).map(x => x.it);
+}
+
+// الاختيارين اللي public.place_order بيقبلهم فعلًا لطريقة الدفع. لو اتغيروا في الداتابيز لازم يتغيروا هنا معاهم.
+const PAY_METHODS = ['كاش عند الاستلام', 'فودافون كاش'];
+
+// أسئلة الدعم: ردود ثابتة من نفس المصدر اللي الطلب بيتحقق منه (stores.min_order / delivery_fee / open_from / open_to)
+export function supportIntents(q, cat) {
+  const t = norm(q);
+  const meta = (cat && cat.meta) || [];
+  const has = (...ws) => ws.some(w => t.includes(norm(w)));
+  if (has('فين طلبي','طلبي فين','فين الطلب','الطلب فين','تتبع','تابع طلبي','فين الاوردر','الاوردر فين','وصل فين','وصلت فين','طلبي','اوردرى')) {
+    return { kind: 'tracking', reply: 'تتبع الطلب: من صفحة "تابع طلبك" برقم الطلب ورقم الموبايل، أو من لينك التتبع اللي بيوصل بعد الطلب. التوصيل بيتحدد حسب الميعاد اللي العميل بيختاره وقت الطلب.' };
+  }
+  if (has('التوصيل','بكام','رسوم','بتوصلوا','امتي توصل','امتى توصل','الشحن','دليفري','توصلوا')) {
+    const fees = meta.map(m => m.fee).filter(n => Number.isFinite(n));
+    const fee = fees.length ? Math.max.apply(null, fees) : 20;
+    return { kind: 'delivery', reply: `التوصيل جوه العجمي، الإسكندرية بس، ورسوم التوصيل ${fee} جنيه، وبتتحسب مرة واحدة للطلب كله، وبتوصل في الميعاد اللي بتختاره وقت الطلب.` };
+  }
+  if (has('الحد الادني','اقل طلب','حد ادني','اقل اوردر','الحد الادنى')) {
+    const mins = meta.filter(m => m.min > 0);
+    const vals = [...new Set(mins.map(m => m.min))];
+    let line;
+    if (!mins.length) line = 'مفيش حد أدنى للطلب.';
+    else if (vals.length === 1) line = `الحد الأدنى للطلب ${vals[0]} جنيه من كل محل.`;
+    else line = 'الحد الأدنى للطلب: ' + mins.map(m => `${m.name} ${m.min} ج`).join('، ') + '.';
+    return { kind: 'minimum', reply: line + ' الحد الأدنى بيتحسب على مجموع المنتجات من نفس المحل.' };
+  }
+  if (has('دفع','كاش','فيزا','فودافون كاش','كارت','بطاقه','بطاقة','ماستر','انستاباي','انستا باي')) {
+    return { kind: 'payment', reply: `الدفع المتاح: ${PAY_METHODS.join(' أو ')}. مفيش دفع بالكارت أونلاين.` };
+  }
+  if (has('مواعيد','بتفتحوا','بتقفلوا','فاتحين','مقفولين','بتشتغلوا','ساعات العمل','امتي بتفتحوا','امتى بتفتحوا')) {
+    const open = meta.filter(m => m.from && m.to && String(m.from) !== String(m.to))
+      .map(m => `${m.name} من ${String(m.from).slice(0,5)} لـ ${String(m.to).slice(0,5)}`);
+    const line = open.length ? `مواعيد الشغل: ${open.join('، ')} بتوقيت القاهرة.` : 'المحلات شغالة طول اليوم.';
+    return { kind: 'hours', reply: line };
+  }
+  return null;
 }
 
 function pub(it) { return { pid: it.pid, name: it.name, unit: it.unit, price: it.price, old: it.old, store: it.store }; }
@@ -154,9 +204,16 @@ export async function handleAssist(req, env) {
     picked = [...new Set(r.ids)].filter(id => byId.has(id)).slice(0, 6).map(id => byId.get(id));
     reply = r.reply;
     if (reply && !digitsOk(reply, picked.length ? picked : items, q, orders)) reply = '';
-    if (!picked.length && !reply) { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
+    if (!picked.length && !reply) {
+      const sup = supportIntents(q, cat);
+      if (sup) { reply = sup.reply; picked = []; mode = 'search'; }
+      else { const f = searchFallback(items, q); if (f.length) { picked = f; mode = 'search'; } }
+    }
   } catch (e) {
-    mode = 'search'; picked = searchFallback(items, q);
+    mode = 'search';
+    const sup = supportIntents(q, cat);
+    if (sup) { reply = sup.reply; picked = []; }
+    else picked = searchFallback(items, q);
   }
   if (!reply) reply = picked.length ? (mode === 'ai' ? 'دي اقتراحاتي ليك:' : 'ده اللي لقيته عندنا:') : 'محتاج أعرف أكتر: عايز حاجة للفطار ولا للعشاء ولا حاجة معينة من المحل؟';
   return json({ ok: true, mode, reply, items: picked.map(pub) });
