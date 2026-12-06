@@ -2,14 +2,54 @@
 // Deployed as its OWN Worker (separate from the Alex Shop site worker).
 // Every POST must carry Telegram's X-Telegram-Bot-Api-Secret-Token header.
 //
-// To change what the bot says: edit REPLY below (or set a REPLY_TEXT secret,
-// which wins over REPLY without a redeploy).
-
-const REPLY =
-  'أهلاً بيك في أليكس شوب 👋\nاستلمنا رسالتك وهنرد عليك في أقرب وقت.';
+// Replies are written by Workers AI (Egyptian Arabic persona + the shop's facts
+// + the products that match what the customer asked, from the shop's public
+// catalog). The whole answer is capped at ANSWER_DEADLINE_MS so the bot always
+// answers in about 2-3 seconds; if the model is slow or down the bot sends a
+// short Arabic line instead of going silent.
+//
+// Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
+// Optional: FALLBACK_TEXT (overrides the fallback line below)
 
 const API = 'https://api.telegram.org';
 const MAX_LOG = 20;
+
+// The shop's public catalog (same anon key the website ships in worker.js).
+const SB = 'https://uwovnuhwayekvcwkulgx.supabase.co';
+const SB_KEY = 'sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
+
+const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
+const ANSWER_DEADLINE_MS = 2500; // hard cap on the whole answer, keeps the round trip ~3s
+const CATALOG_TTL_MS = 5 * 60 * 1000;
+
+const PHONE = '01202255463';
+const SITE = 'alex-shop.alexeg.workers.dev';
+
+const FALLBACK =
+  'أهلاً بيك في أليكس شوب 👋\nابعتلي سؤالك تاني بعد لحظة، أو شوف الكتالوج كله على ' + SITE + ' أو كلمنا على ' + PHONE + '.';
+
+const NON_TEXT = 'ابعتلي رسالتك كتابة وأنا أرد عليك على طول 🙂';
+
+const FACTS = [
+  'انت اللي بترد على رسايل أليكس شوب على تليجرام. أليكس شوب بقالة وتوصيل أكل في العجمي، الإسكندرية.',
+  'بتكلم العميل بالمصري، بود وذوق، وردك قصير: سطرين تلاتة بالكتير، من غير قوايم طويلة.',
+  'لو حد سلم عليك، رد بترحيب قصير واسأله عايز يساعدك في ايه.',
+  'معلومات ثابتة:',
+  '- التوصيل 20 جنيه، جوه العجمي بس.',
+  '- أقل أوردر 50 جنيه.',
+  '- الدفع كاش عند الاستلام أو فودافون كاش، مفيش دفع بالكارت أونلاين.',
+  '- تتبع الطلب من صفحة "تابع طلبك" في الموقع برقم الطلب ورقم الموبايل.',
+  '- الموقع ' + SITE + ' فيه الكتالوج كله والأسعار.',
+  '- للاستفسار أو الشكوى: ' + PHONE + '.',
+  'قواعد:',
+  '- متخترعش منتج ولا سعر ولا موعد. لو هتتكلم عن منتجات، استخدم بس اللي في القايمة تحت وبنفس سعرها بالظبط.',
+  '- لو القايمة فيها أكتر من منتج مطابق، اذكر اتنين تلاتة بالاسم والسعر وسيبه يختار.',
+  '- لو الحاجة مش عندنا، قول مش عندنا دلوقتي واقترح بديل من القايمة.',
+  '- لو مفيش منتجات مطابقة في القايمة، اذكر المحلات اللي عندنا وأشهر حاجة فيها في سطر واحد، واسأله عايز ايه بالظبط.',
+  '- لو مش عارف، قول هنسأل المحل ونرد عليك، أو وجّهه للموقع.',
+  '- ممنوع تكتب أي رقم مش في المعلومات اللي فوق أو في القايمة.',
+  '- متقولش انك ذكاء اصطناعي ولا تشرح ازاي بتشتغل.',
+].join('\n');
 
 // Best-effort in-memory log of recent updates (per isolate), readable at GET /log?k=<secret>.
 const LOG = [];
@@ -17,11 +57,10 @@ const LOG = [];
 const json = (o, status = 200) =>
   new Response(JSON.stringify(o), {
     status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function tg(token, method, body) {
   const started = Date.now();
@@ -38,21 +77,156 @@ async function tg(token, method, body) {
   }
 }
 
+// ---- catalog (cached in the isolate and at the edge) ----
+let CAT = { at: 0, items: [], stores: [] };
+
+const norm = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+async function catalog() {
+  if (CAT.items.length && Date.now() - CAT.at < CATALOG_TTL_MS) return CAT;
+  const r = await fetch(SB + '/rest/v1/stores?select=id,name,products,min_order&order=name', {
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
+    cf: { cacheTtl: 300, cacheEverything: true },
+  });
+  if (!r.ok) throw new Error('catalog');
+  const stores = await r.json();
+  const items = [];
+  const meta = [];
+  for (const s of stores) {
+    const prods = s.products || [];
+    meta.push({
+      name: String(s.name || ''),
+      min: Number(s.min_order) || 0,
+      cats: [...new Set(prods.map((p) => String((p && p.cat) || '')).filter(Boolean))].slice(0, 8),
+    });
+    for (const p of prods) {
+      if (!p || p.oos || !p.name || !(Number(p.price) > 0)) continue;
+      items.push({
+        name: String(p.name),
+        price: Number(p.price),
+        unit: String(p.unit || ''),
+        store: String(s.name || ''),
+        cat: String(p.cat || ''),
+        n: norm(p.name + ' ' + (p.cat || '') + ' ' + (s.name || '')),
+      });
+    }
+  }
+  CAT = { at: Date.now(), items, stores: meta };
+  return CAT;
+}
+
+// products whose name/category matches what the customer said (best first, max 10)
+const PREFIXES = ['لل', 'ال', 'و', 'ب', 'ل', 'ك', 'ف', 'م'];
+function variants(t) {
+  const out = [t];
+  for (const p of PREFIXES) {
+    if (t.startsWith(p) && t.length > p.length + 2) out.push(t.slice(p.length));
+  }
+  return out;
+}
+
+function matching(items, q) {
+  const toks = norm(q).split(' ').filter((t) => t.length > 1);
+  if (!toks.length) return [];
+  return items
+    .map((it) => {
+      let sc = 0;
+      for (const t of toks) if (variants(t).some((v) => it.n.includes(v))) sc++;
+      return { it, sc };
+    })
+    .filter((x) => x.sc > 0)
+    .sort((a, b) => b.sc - a.sc || a.it.price - b.it.price)
+    .slice(0, 10)
+    .map((x) => x.it);
+}
+
+// no invented numbers: every digit in the reply must come from the facts, the
+// matched products, or something the customer wrote
+function digitsOk(reply, items, q) {
+  const NUM = /[0-9\u0660-\u0669]+(?:[.\u066B,][0-9\u0660-\u0669]+)?/g;
+  const latin = (v) => String(v).replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660));
+  const canon = (v) => latin(v).replace(/[\u066B,]/g, '.').replace(/(\.0+)$/, '');
+  const allowed = new Set(['20', '50']);
+  for (const it of items) allowed.add(canon(it.price));
+  for (const d of canon(String(q || '')).match(NUM) || []) allowed.add(canon(d));
+  const clean = canon(String(reply).split(PHONE).join(' ').split('+20' + PHONE.slice(1)).join(' '));
+  for (const d of clean.match(NUM) || []) if (!allowed.has(canon(d))) return false;
+  return true;
+}
+
+async function aiAnswer(env, text) {
+  const started = Date.now();
+  let cat = null;
+  let catErr = null;
+  try {
+    cat = await catalog();
+  } catch (e) {
+    catErr = String((e && e.message) || e);
+  }
+  const items = cat ? matching(cat.items, text) : [];
+  const lines = items.map((i) => `${i.name} (${i.store}) - ${i.price} ج`).join('\n');
+  const stores = cat && cat.stores.length
+    ? '\nالمحلات: ' + cat.stores.map((s) => `${s.name} (أقل أوردر ${s.min} ج${s.cats && s.cats.length ? '، أقسامها: ' + s.cats.join('، ') : ''})`).join(' | ')
+    : '';
+  const sys = FACTS + stores + '\nالقايمة (منتجات مطابقة لسؤاله):\n' + (lines || '(مفيش منتجات مطابقة)');
+  const messages = [
+    { role: 'system', content: sys },
+    { role: 'user', content: text.slice(0, 300) },
+  ];
+  let lastErr = null;
+  for (const model of MODELS) {
+    try {
+      const out = await env.AI.run(model, { messages, max_tokens: 220, temperature: 0.3 });
+      const raw = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
+      const reply = String(typeof raw === 'object' ? JSON.stringify(raw) : raw).trim().replace(/^```[a-z]*\n?|```$/g, '');
+      if (reply.length < 2) throw new Error('empty');
+      return { ok: true, reply, items, model, ms: Date.now() - started, cat_items: cat ? cat.items.length : 0, cat_error: catErr };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  return { ok: false, ms: Date.now() - started, error: String((lastErr && lastErr.message) || lastErr || 'ai'), cat_items: cat ? cat.items.length : 0, cat_error: catErr };
+}
+
+// answer within the deadline, or a short Arabic line instead of silence
+async function answerFor(env, text) {
+  const started = Date.now();
+  const pending = aiAnswer(env, text);
+  const res = await Promise.race([pending, sleep(ANSWER_DEADLINE_MS).then(() => ({ ok: false, ms: ANSWER_DEADLINE_MS, error: 'deadline' }))]);
+  if (!res.ok) return { source: 'fallback', ms: Date.now() - started, error: res.error || null, cat_items: res.cat_items, cat_error: res.cat_error };
+  if (!digitsOk(res.reply, res.items || [], text)) {
+    // the model wrote a number that is not a real price: do not send it
+    return { source: 'guard', ms: Date.now() - started };
+  }
+  return { source: 'ai', ms: Date.now() - started, reply: res.reply, model: res.model, matched: (res.items || []).map((i) => i.name + ' ' + i.price), cat_items: res.cat_items, cat_error: res.cat_error };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    const secret =
-      req.headers.get('x-telegram-bot-api-secret-token') ||
-      url.searchParams.get('k') ||
-      '';
+    const secret = req.headers.get('x-telegram-bot-api-secret-token') || url.searchParams.get('k') || '';
     const expected = env.TELEGRAM_WEBHOOK_SECRET || '';
 
-    // health check (no secret needed, reveals nothing)
     if (req.method === 'GET' && url.pathname === '/') {
       return json({ ok: true, service: 'alexshop-telegram' });
     }
 
-    // read back the last few updates, for whoever runs the bot
+    // run a question through the answerer and see the timings (same secret as the webhook)
+    if (req.method === 'GET' && url.pathname === '/probe') {
+      if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
+      const q = String(url.searchParams.get('q') || '').slice(0, 300);
+      const a = await answerFor(env, q);
+      return json({ ok: true, q, ...a });
+    }
+
     if (req.method === 'GET' && url.pathname === '/log') {
       if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
       let stored = [];
@@ -70,7 +244,6 @@ export default {
 
     if (req.method !== 'POST') return json({ ok: false, error: 'method not allowed' }, 405);
 
-    // Telegram is the only caller allowed to post updates
     if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
 
     let update;
@@ -86,11 +259,25 @@ export default {
     }
 
     const receivedAt = Date.now();
-    const text = typeof msg.text === 'string' ? msg.text.slice(0, 1000) : '';
+    const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+
+    // show "typing" immediately; it runs while the answer is being written
+    const typing = tg(env.TELEGRAM_BOT_TOKEN, 'sendChatAction', { chat_id: msg.chat.id, action: 'typing' });
+
+    let a = { source: 'non_text', ms: 0 };
+    let answer;
+    if (text.length >= 2) {
+      const [res] = await Promise.all([answerFor(env, text), typing]);
+      a = res;
+      answer = a.reply || env.FALLBACK_TEXT || FALLBACK;
+    } else {
+      await typing;
+      answer = NON_TEXT;
+    }
 
     const sent = await tg(env.TELEGRAM_BOT_TOKEN, 'sendMessage', {
       chat_id: msg.chat.id,
-      text: env.REPLY_TEXT || REPLY,
+      text: answer,
       reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
     });
 
@@ -100,9 +287,16 @@ export default {
       chat_id: msg.chat.id,
       from: (msg.from && (msg.from.first_name || msg.from.username)) || null,
       text,
+      source: a.source,
+      model: a.model || null,
+      matched: a.matched === undefined ? null : a.matched,
+      answer_ms: a.ms,
+      answer_error: a.error || null,
+      reply: answer.slice(0, 400),
       replied: sent.ok,
       tg_status: sent.status,
       tg_ms: sent.ms,
+      total_ms: Date.now() - receivedAt,
       error: sent.ok ? null : (sent.data && sent.data.description) || sent.error || null,
     });
     LOG.push(entry);
@@ -116,6 +310,6 @@ export default {
       }
     }
 
-    return json({ ok: true, replied: sent.ok });
+    return json({ ok: true, replied: sent.ok, source: entry.source, answer_ms: entry.answer_ms, total_ms: entry.total_ms });
   },
 };
