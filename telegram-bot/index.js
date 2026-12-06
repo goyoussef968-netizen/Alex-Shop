@@ -5,7 +5,8 @@
 // The bot answers shop questions (products, prices, delivery, ordering, tracking)
 // with catalog-aware answers, and ordinary conversation (greetings, "عامل ايه",
 // "فينك", thanks) with a short social line. It stays silent only for instructions
-// and tasks ("اعمل", "ظبط", "ابعت" ...), because a person answers those.
+// and tasks ("اعمل", "ظبط", "ابعت" ...): for those it sends one short acknowledgement
+// and leaves the actual work to the human, but still logs the message.
 //
 // Answers are written by Workers AI (Egyptian Arabic persona + the shop's facts
 // + the products that match what the customer asked, from the shop's public
@@ -24,34 +25,46 @@ const MAX_LOG = 20;
 const SB = 'https://uwovnuhwayekvcwkulgx.supabase.co';
 const SB_KEY = 'sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 
-const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
-const ANSWER_DEADLINE_MS = 2500; // hard cap on a shop answer, keeps the round trip ~3s
-const SOCIAL_DEADLINE_MS = 1500; // small talk needs less: one short line, fast
+// best Workers AI model that still fits the budget: the 70B fp8-fast gives the
+// best Egyptian-Arabic phrasing of what Workers AI serves, and it answers a
+// catalog question in about 1-2s. The two after it are only fallbacks.
+const MODELS = [
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/meta/llama-3.1-8b-instruct',
+];
+const ANSWER_DEADLINE_MS = 4000; // hard cap on a shop answer (thread + catalog context)
+const SOCIAL_DEADLINE_MS = 1600; // small talk stays fast
+const HIST_MAX = 10; // last ~10 messages per chat, both sides
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 
 const PHONE = '01202255463';
 const SITE = 'alex-shop.alexeg.workers.dev';
 
 const FALLBACK =
-  'أهلاً بيك في أليكس شوب 👋\nابعتلي سؤالك تاني بعد لحظة، أو شوف الكتالوج كله على ' + SITE + ' أو كلمنا على ' + PHONE + '.';
+  'معلش، مش قادر أرد دلوقتي. جرب تاني بعد لحظة، أو شوف الكتالوج على ' + SITE + ' أو كلمنا على ' + PHONE + '.';
 
-const SOCIAL_FALLBACK = 'أهلاً بيك 👋 أنا هنا، عايز حاجة من أليكس شوب؟';
+const SOCIAL_FALLBACK = 'أنا هنا، عايز حاجة من المحل؟';
 
 const SOCIAL_SYS = [
-  'انت بترد على رسايل أليكس شوب على تليجرام. أليكس شوب بقالة وتوصيل أكل في العجمي، الإسكندرية.',
-  'ردك قصير ودود بالمصري: سطر أو اتنين بالكتير، زي واحد شغال في المحل بيرد على عميل.',
-  'لو الكلام مجاملة أو سؤال عن حالك (عامل ايه، كيفك، فينك، ايه الاخبار، شكراً)، رد بترحيب قصير واسأله عايز حاجة من المحل.',
-  'متذكرش منتجات ولا أسعار ولا تفاصيل كتالوج في الردود الاجتماعية.',
-  'ممنوع تخترع أي سعر أو رقم، ومتقولش انك ذكاء اصطناعي.',
-  'لو الرسالة مش واضحة، اسأل سؤال قصير زي: عايز حاجة من المحل؟ ومتكتبش كلام مالوش معنى.',
+  'انت اللي بترد على رسايل أليكس شوب على تليجرام: بقالة وتوصيل أكل في العجمي، الإسكندرية.',
+  'شخصيتك: مصري ودود وشاطر، صاحب المحل اللي عارف كل حاجة فيه. بتتكلم بالمصري زي ما الناس بتكتب: تمام، عايز، تحب، معلش، دلوقتي. مفيش فصحى ولا كلام رسمي زي "يسعدنا خدمتك".',
+  'ردك سطر أو اتنين بالكتير. متكررش نفس الجملة في كل رسالة، ومتفتحش كل مرة بـ "أهلاً بيك في أليكس شوب": سلّم بس لو هو سلّم.',
+  'لو الكلام مجاملة أو سؤال عن حالك، رد قصير وطبيعي، ولو مناسب اسأله عايز حاجة من المحل.',
+  'متذكرش منتجات ولا أسعار ولا تفاصيل كتالوج هنا. ممنوع تخترع أي رقم أو عرض، ومتقولش انك ذكاء اصطناعي.',
+  'لو الرسالة مش واضحة، اسأل سؤال قصير بدل ما تألف، ولو بتكمل كلام قديم في نفس المحادثة رد على أساسه.',
 ].join('\n');
 
 const WELCOME = 'أهلاً بيك في أليكس شوب 👋\nاسألني عن المنتجات أو الأسعار أو التوصيل أو تتبع الطلب.';
 
 const FACTS = [
-  'انت اللي بترد على رسايل أليكس شوب على تليجرام. أليكس شوب بقالة وتوصيل أكل في العجمي، الإسكندرية.',
-  'بتكلم العميل بالمصري، بود وذوق، وردك قصير: سطرين تلاتة بالكتير، من غير قوايم طويلة.',
-  'لو حد سلم عليك، رد بترحيب قصير واسأله عايز يساعدك في ايه.',
+  'انت اللي بترد على رسايل أليكس شوب على تليجرام: بقالة وتوصيل أكل في العجمي، الإسكندرية، وفيه تلات متاجر.',
+  'شخصيتك: مصري ودود وشاطر، صاحب المحل اللي عارف كل حاجة فيه. بتتكلم بالمصري زي ما الناس بتكتب: تمام، عايز، تحب، معلش، دلوقتي. مفيش فصحى ولا كلام رسمي زي "يسعدنا خدمتك".',
+  'ردك من سطر لثلاث سطور. مفيش قوايم نقط إلا لو هو طلب قايمة. إيموجي واحد بالكتير وأغلب الوقت من غيره.',
+  'متفتحش كل رسالة بـ "أهلاً بيك في أليكس شوب": سلّم بس لو هو سلّم.',
+  'قول الحقيقة بصراحة: لو الحاجة مش موجودة قول مش موجودة، ولو مش عارف قول هتسأل المحل. متقولش انك عملت حاجة ما عملتهاش، ومتوعدش بوقت.',
+  'لو الطلب مش واضح، اسأله سؤال واحد مفيد بدل ما تخمّن.',
+  'انت شايف الرسايل اللي فاتت في نفس المحادثة: لو الرسالة الجديدة بتكمل كلام قديم (زي "طيب"، "غالية شوية"، "وفيه أرخص؟")، رد على أساس اللي اتكلمتوا فيه فوق، متبدأش من الأول.',
   'معلومات ثابتة:',
   '- التوصيل 20 جنيه، جوه العجمي بس.',
   '- أقل أوردر 50 جنيه.',
@@ -60,11 +73,9 @@ const FACTS = [
   '- الموقع ' + SITE + ' فيه الكتالوج كله والأسعار.',
   '- للاستفسار أو الشكوى: ' + PHONE + '.',
   'قواعد:',
-  '- متخترعش منتج ولا سعر ولا موعد. لو هتتكلم عن منتجات، استخدم بس اللي في القايمة تحت وبنفس سعرها بالظبط.',
+  '- متخترعش منتج ولا سعر ولا عرض ولا كمية. لو هتتكلم عن منتجات، استخدم بس اللي في القايمة تحت وبنفس سعرها بالظبط.',
   '- لو القايمة فيها أكتر من منتج مطابق، اذكر اتنين تلاتة بالاسم والسعر وسيبه يختار.',
-  '- لو الحاجة مش عندنا، قول مش عندنا دلوقتي واقترح بديل من القايمة.',
-  '- لو مفيش منتجات مطابقة في القايمة، اذكر المحلات اللي عندنا وأشهر حاجة فيها في سطر واحد، واسأله عايز ايه بالظبط.',
-  '- لو مش عارف، قول هنسأل المحل ونرد عليك، أو وجّهه للموقع.',
+  '- لو مفيش منتجات مطابقة، قول باختصار إيه اللي موجود في المتاجر واسأله عايز ايه بالظبط.',
   '- ممنوع تكتب أي رقم مش في المعلومات اللي فوق أو في القايمة.',
   '- متقولش انك ذكاء اصطناعي ولا تشرح ازاي بتشتغل.',
 ].join('\n');
@@ -78,19 +89,46 @@ const TOPIC = ['توصيل', 'بتوصلوا', 'توصلوا', 'رسوم', 'او
 const PRODUCT = ['فطار', 'غدا', 'عشا', 'حلو', 'حلويات', 'مشروب', 'مشروبات', 'بيبسي', 'كولا', 'مياه', 'لبن', 'جبن', 'خضار', 'فاكهه', 'لحمه', 'فراخ', 'سمك', 'رز', 'مكرونه', 'زيت', 'سكر', 'شيبسي', 'بسكويت', 'شوكولاته', 'قهوه', 'شاي', 'ساندوتش', 'شاورما', 'كشري', 'فطير', 'بيض', 'عيش', 'تونه'];
 // work on the project itself (site, code, marketing, data) is a task for us, not a customer question
 const WORK = ['ثغرات', 'ثغره', 'باگ', 'باج', 'الكود', 'كود', 'سيرفر', 'داتابيز', 'قاعده البيانات', 'سوبابيز', 'دومين', 'استضافه', 'هوستنج', 'سيو', 'تسويق', 'اعلانات', 'حمله', 'حملات', 'لوجو', 'تصميم', 'تطبيق', 'ابليكيشن', 'بوت', 'بوتات', 'سكربت', 'مبرمج', 'ديفيلوبر', 'اختبار', 'تست', 'ريفينيو', 'واجهه', 'باك اند', 'فرونت', 'داتا', 'جداول', 'ويب سايت', 'خطه', 'تقرير'];
+const OFFER = ['عروض', 'عرض', 'خصم', 'كوبون', 'تخفيض', 'اوفر'];
+const SITE_WORDS = ['الموقع', 'موقع', 'لينك', 'اللينك', 'اونلاين', 'أونلاين', 'المتجر', 'متجر', 'المتاجر', 'متاجر', 'السله', 'سله', 'اطلب', 'اشتري', 'اشترى'];
 const INSTRUCTION = ['اعمل', 'اعملي', 'ظبط', 'ظبطلي', 'عدل', 'ابعت', 'ابعتلي', 'ضيف', 'شيل', 'غير', 'اكتب', 'رتب', 'جهز', 'نزل', 'ارفع', 'امسح', 'حدث', 'حول', 'كلم', 'رن', 'واصل', 'ابدا', 'جرب', 'راجع', 'خلي', 'سجل', 'احجز', 'حط', 'سيب', 'اقفل', 'افتح', 'شغل', 'وقف', 'صحح', 'صلح', 'نفذ', 'عايزك', 'عاوزك', 'محتاجك', 'لازم', 'مطلوب', 'خد', 'هات', 'بطل', 'ركز', 'كمل'];
+
+// one short acknowledgement for task/instruction messages: varied, never the same
+// two in a row, never a promise, never a time, never an answer to the task itself
+const ACKS = [
+  'تمام، شغال عليه.',
+  'ماشي، هظبطها.',
+  'ثواني وأرد عليك.',
+  'تحت أمرك، بشوفها دلوقتي.',
+  'وصلت، هبص عليها.',
+  'تمام يا فندم، مستلم.',
+];
+let lastAck = -1;
+
+function pickAck(updateId) {
+  const n = ACKS.length;
+  let i = Math.abs(Number(updateId) || 0) % n;
+  if (i === lastAck) i = (i + 1) % n;
+  lastAck = i;
+  return ACKS[i];
+}
 
 export function classify(raw) {
   const text = String(raw || '').trim();
-  if (!text) return { mode: 'silent', why: 'empty' };
+  if (!text) return { mode: 'none', why: 'empty' };
   if (/^\/(start|help)\b/.test(text)) return { mode: 'social', why: 'greeting' };
   const n = norm(text);
   const first = n.split(' ')[0] || '';
   const has = (list) => list.some((w) => n.includes(w));
+  // "ابعتلي الموقع / هات اللينك" is a customer asking for the link, not a task
+  if (/(ابعت|هات).*(لينك|الموقع)/.test(n) || /(لينك|الموقع).*(ابعت|هات)/.test(n)) return { mode: 'site', why: 'site' };
   // instructions and tasks are the only thing the bot leaves alone
-  if (INSTRUCTION.some((w) => first === w || first.startsWith(w))) return { mode: 'silent', why: 'instruction' };
-  if (has(INSTRUCTION)) return { mode: 'silent', why: 'instruction' };
-  if (has(WORK)) return { mode: 'silent', why: 'work-task' };
+  if (INSTRUCTION.some((w) => first === w || first.startsWith(w))) return { mode: 'task', why: 'instruction' };
+  if (has(INSTRUCTION)) return { mode: 'task', why: 'instruction' };
+  if (has(WORK)) return { mode: 'task', why: 'work-task' };
+  // the site itself: browsing, the link, offers, how to order online
+  if (has(OFFER)) return { mode: 'site', why: 'offers' };
+  if (has(SITE_WORDS)) return { mode: 'site', why: 'site' };
   const qmark = /[?\u061F]\s*$/.test(text);
   const qword = has(QWORD);
   const topic = has(TOPIC);
@@ -142,6 +180,38 @@ const norm = (s) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+// ---- conversation memory: last HIST_MAX messages per chat, in KV ----
+async function getHistory(env, chatKey) {
+  if (!env.LOG || !chatKey) return [];
+  try {
+    const raw = await env.LOG.get('h:' + chatKey);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.slice(-HIST_MAX) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+async function pushHistory(env, chatKey, hist, userText, botText) {
+  if (!env.LOG || !chatKey) return;
+  try {
+    const next = (hist || [])
+      .concat([
+        { r: 'u', t: String(userText).slice(0, 200) },
+        { r: 'b', t: String(botText).slice(0, 200) },
+      ])
+      .slice(-HIST_MAX);
+    await env.LOG.put('h:' + chatKey, JSON.stringify(next), { expirationTtl: 604800 });
+  } catch (e) {
+    console.log('history write failed', String(e));
+  }
+}
+
+const turns = (hist) =>
+  (hist || [])
+    .filter((h) => h && h.t)
+    .map((h) => ({ role: h.r === 'u' ? 'user' : 'assistant', content: String(h.t).slice(0, 240) }));
+
 async function catalog() {
   if (CAT.items.length && Date.now() - CAT.at < CATALOG_TTL_MS) return CAT;
   const r = await fetch(SB + '/rest/v1/stores?select=id,name,products,min_order&order=name', {
@@ -162,8 +232,10 @@ async function catalog() {
     for (const p of prods) {
       if (!p || p.oos || !p.name || !(Number(p.price) > 0)) continue;
       items.push({
+        pid: String(s.id) + '/' + String(p.id),
         name: String(p.name),
         price: Number(p.price),
+        old: p.old ? Number(p.old) : null,
         unit: String(p.unit || ''),
         store: String(s.name || ''),
         cat: String(p.cat || ''),
@@ -214,17 +286,14 @@ function digitsOk(reply, items, q) {
   return true;
 }
 
-async function aiAnswer(env, text, cat, items) {
+async function aiAnswer(env, text, cat, items, hist) {
   const started = Date.now();
   const lines = items.map((i) => `${i.name} (${i.store}) - ${i.price} ج`).join('\n');
   const stores = cat && cat.stores.length
     ? '\nالمحلات: ' + cat.stores.map((s) => `${s.name} (أقل أوردر ${s.min} ج${s.cats && s.cats.length ? '، أقسامها: ' + s.cats.join('، ') : ''})`).join(' | ')
     : '';
   const sys = FACTS + stores + '\nالقايمة (منتجات مطابقة لسؤاله):\n' + (lines || '(مفيش منتجات مطابقة)');
-  const messages = [
-    { role: 'system', content: sys },
-    { role: 'user', content: text.slice(0, 300) },
-  ];
+  const messages = [{ role: 'system', content: sys }].concat(turns(hist), [{ role: 'user', content: text.slice(0, 300) }]);
   let lastErr = null;
   for (const model of MODELS) {
     try {
@@ -240,13 +309,69 @@ async function aiAnswer(env, text, cat, items) {
   return { ok: false, ms: Date.now() - started, error: String((lastErr && lastErr.message) || lastErr || 'ai'), cat_items: cat ? cat.items.length : 0 };
 }
 
-// small talk: one short line, no catalog, its own tighter deadline
-async function socialAnswer(env, text) {
+// ---- the site itself: link, how to order, live offers ----
+const ORDER_HOWTO = 'تطلب من الموقع كده: اختار المتجر، ضيف اللي عايزه للسلة، وابعت الطلب. الدفع كاش أو فودافون كاش.\nالموقع: ' + SITE;
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+let OFF = { at: 0, list: null };
+
+async function liveOffers() {
+  if (OFF.list !== null && Date.now() - OFF.at < 60000) return OFF.list;
+  const r = await fetch(SB + '/rest/v1/rpc/get_offers', {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'content-type': 'application/json' },
+    body: '{}',
+    cf: { cacheTtl: 60, cacheEverything: true },
+  });
+  if (!r.ok) throw new Error('offers');
+  const list = await r.json();
+  OFF = { at: Date.now(), list: Array.isArray(list) ? list : [] };
+  return OFF.list;
+}
+
+function dayLabel(iso) {
+  const d = new Date(String(iso || ''));
+  if (!isFinite(d.getTime())) return '';
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+// fixed short answers built only from real data: the site link, how to order, and
+// the offers that are actually live right now (never an invented offer)
+async function siteAnswer(env, text, why) {
   const started = Date.now();
-  const messages = [
-    { role: 'system', content: SOCIAL_SYS },
-    { role: 'user', content: text.slice(0, 300) },
-  ];
+  if (why !== 'offers') return { source: 'site', ms: Date.now() - started, reply: ORDER_HOWTO };
+  let rows = null;
+  try {
+    const [list, cat] = await Promise.all([liveOffers(), catalog()]);
+    const byPid = new Map(cat.items.map((i) => [i.pid, i]));
+    rows = list
+      .map((o) => {
+        const it = byPid.get(String(o.store_id) + '/' + String(o.product_id));
+        if (!it) return null;
+        const price = Number(o.offer_price);
+        if (!(price > 0)) return null;
+        return { name: it.name, price, was: it.price > price ? it.price : null, store: it.store, ends: dayLabel(o.ends_at) };
+      })
+      .filter(Boolean);
+  } catch (e) {
+    rows = null;
+  }
+  const ms = Date.now() - started;
+  if (rows === null) {
+    return { source: 'site', ms, reply: 'العروض بتتحدّث على الموقع: ' + SITE + '\n' + 'تطلب: اختار المتجر، ضيف للسلة، وابعت. الدفع كاش أو فودافون كاش.' };
+  }
+  if (!rows.length) {
+    const stores = (CAT.stores || []).map((s) => s.name).join('، ');
+    return { source: 'site', ms, reply: 'مفيش عروض شغالة دلوقتي، بس الكتالوج كله متاح' + (stores ? ' في ' + stores : '') + ': ' + SITE };
+  }
+  const top = rows.slice(0, 2).map((o) => `${o.name}${o.was ? ` بـ ${o.price} ج بدل ${o.was} ج` : ` بـ ${o.price} ج`}${o.ends ? ` لحد ${o.ends}` : ''}`).join('، و');
+  return { source: 'site', ms, reply: 'فيه عرض شغال دلوقتي: ' + top + '. باقي التفاصيل على ' + SITE };
+}
+
+// small talk: one short line, no catalog, its own tighter deadline
+async function socialAnswer(env, text, hist) {
+  const started = Date.now();
+  const messages = [{ role: 'system', content: SOCIAL_SYS }].concat(turns(hist), [{ role: 'user', content: text.slice(0, 300) }]);
   const run = async () => {
     let lastErr = null;
     for (const model of MODELS) {
@@ -270,7 +395,7 @@ async function socialAnswer(env, text) {
 
 // answer within the deadline; a slow model still gets a real answer (the matching
 // products) instead of silence, and a dead model gets a short Arabic line
-async function answerFor(env, text) {
+async function answerFor(env, text, hist) {
   const started = Date.now();
   let cat = null;
   let items = [];
@@ -282,7 +407,7 @@ async function answerFor(env, text) {
     catErr = String((e && e.message) || e);
   }
   const budget = Math.max(800, ANSWER_DEADLINE_MS - (Date.now() - started));
-  const pending = aiAnswer(env, text, cat, items);
+  const pending = aiAnswer(env, text, cat, items, hist);
   const res = await Promise.race([
     pending,
     sleep(budget).then(() => ({ ok: false, error: 'deadline' })),
@@ -319,10 +444,19 @@ export default {
     if (req.method === 'GET' && url.pathname === '/probe') {
       if (!probeOk && (!expected || secret !== expected)) return json({ ok: false, error: 'forbidden' }, 403);
       const q = String(url.searchParams.get('q') || '').slice(0, 300);
+      const chat = String(url.searchParams.get('chat') || '').slice(0, 40);
+      const chatKey = chat ? 'probe:' + chat : '';
+      const hist = await getHistory(env, chatKey);
       const verdict = classify(q);
-      if (verdict.mode === 'silent') return json({ ok: true, q, mode: 'silent', why: verdict.why });
-      const a = verdict.mode === 'shop' ? await answerFor(env, q) : await socialAnswer(env, q);
-      return json({ ok: true, q, mode: verdict.mode, why: verdict.why, ...a });
+      if (verdict.mode === 'none') return json({ ok: true, q, mode: 'none', why: verdict.why });
+      if (verdict.mode === 'task') return json({ ok: true, q, mode: 'task', why: verdict.why, reply: pickAck(url.searchParams.get('id') || 0) });
+      const a = verdict.mode === 'shop'
+        ? await answerFor(env, q, hist)
+        : verdict.mode === 'site'
+          ? await siteAnswer(env, q, verdict.why)
+          : await socialAnswer(env, q, hist);
+      if (chatKey && a.reply) await pushHistory(env, chatKey, hist, q, a.reply);
+      return json({ ok: true, q, mode: verdict.mode, why: verdict.why, hist: hist.length, ...a });
     }
 
     if (req.method === 'GET' && url.pathname === '/log') {
@@ -359,28 +493,47 @@ export default {
     const receivedAt = Date.now();
     const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
     const verdict = classify(text);
+    const chatKey = String(msg.chat.id);
+    const hist = await getHistory(env, chatKey);
 
-    // instructions and tasks: no reply at all, a person answers those
-    if (verdict.mode === 'silent') {
-      const quiet = {
+    // nothing to answer (no text at all)
+    if (verdict.mode === 'none') return json({ ok: true, ignored: true, why: verdict.why });
+
+    // instructions and tasks: one short acknowledgement now, the work is left to the human
+    if (verdict.mode === 'task') {
+      const ack = pickAck(update.update_id);
+      const sent = await tg(env.TELEGRAM_BOT_TOKEN, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: ack,
+        reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+      });
+      const entry = {
         received_at: new Date(receivedAt).toISOString(),
+        telegram_sent_at: msg.date ? new Date(msg.date * 1000).toISOString() : null,
         chat_id: msg.chat.id,
         from: (msg.from && (msg.from.first_name || msg.from.username)) || null,
-        text: text.slice(0, 300),
-        source: 'silent',
+        text: text.slice(0, 1000),
+        source: 'ack',
         why: verdict.why,
+        reply: ack,
+        replied: sent.ok,
+        tg_status: sent.status,
+        tg_ms: sent.ms,
+        total_ms: Date.now() - receivedAt,
+        error: sent.ok ? null : (sent.data && sent.data.description) || sent.error || null,
       };
-      LOG.push(quiet);
+      LOG.push(entry);
       if (LOG.length > MAX_LOG) LOG.shift();
-      console.log('silent', JSON.stringify(quiet));
+      console.log('ack', JSON.stringify(entry));
       if (env.LOG) {
         try {
-          await env.LOG.put('u:' + String(receivedAt).padStart(15, '0') + ':' + update.update_id, JSON.stringify(quiet), { expirationTtl: 604800 });
+          await env.LOG.put('u:' + String(receivedAt).padStart(15, '0') + ':' + update.update_id, JSON.stringify(entry), { expirationTtl: 604800 });
         } catch (e) {
           console.log('kv write failed', String(e));
         }
       }
-      return json({ ok: true, silent: true, why: verdict.why });
+      await pushHistory(env, chatKey, hist, text, ack);
+      return json({ ok: true, acked: sent.ok, why: verdict.why, total_ms: entry.total_ms });
     }
 
     let a = { source: 'greeting', ms: 0 };
@@ -388,7 +541,11 @@ export default {
     if (verdict.why !== 'greeting') {
       // show "typing" immediately; it runs while the answer is being written
       const typing = tg(env.TELEGRAM_BOT_TOKEN, 'sendChatAction', { chat_id: msg.chat.id, action: 'typing' });
-      const work = verdict.mode === 'shop' ? answerFor(env, text) : socialAnswer(env, text);
+      const work = verdict.mode === 'shop'
+        ? answerFor(env, text, hist)
+        : verdict.mode === 'site'
+          ? siteAnswer(env, text, verdict.why)
+          : socialAnswer(env, text, hist);
       const [res] = await Promise.all([work, typing]);
       a = res;
       answer = a.reply || env.FALLBACK_TEXT || FALLBACK;
@@ -430,6 +587,7 @@ export default {
       }
     }
 
-    return json({ ok: true, replied: sent.ok, source: entry.source, answer_ms: entry.answer_ms, total_ms: entry.total_ms });
+    await pushHistory(env, chatKey, hist, text, answer);
+    return json({ ok: true, replied: sent.ok, source: entry.source, answer_ms: entry.answer_ms, total_ms: entry.total_ms, hist: hist.length });
   },
 };
