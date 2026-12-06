@@ -233,6 +233,49 @@ async function handleSession(req, env) {
   clean.cookie = true;
   return outJson(clean, 200, { 'Set-Cookie': sessionCookie(String(d.token), SESSION_MAX_AGE) });
 }
+// ---- signup verified by an emailed 6-digit code ----
+const sigHits = new Map();
+async function handleSignupStart(req, env) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  const now = Date.now();
+  const arr = (sigHits.get(ip) || []).filter(t => now - t < 60000);
+  if (arr.length >= 10) return outJson({ ok: false, error: 'slow_down' }, 429);
+  arr.push(now); sigHits.set(ip, arr);
+  if (sigHits.size > 5000) sigHits.clear();
+  let body;
+  try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
+  const phone = String((body && body.phone) || '').trim().slice(0, 24);
+  const email = String((body && body.email) || '').trim().slice(0, 120);
+  const name = String((body && body.name) || '').trim().slice(0, 100);
+  const password = String((body && body.password) || '');
+  if (!phone || !email || !name) return outJson({ ok: false, error: 'bad_request' }, 400);
+  if (password.length < 8) return outJson({ ok: false, error: 'weak_password' });
+  let d;
+  try { d = await rpcCall('signup_start', { p_phone: phone, p_email: email, p_name: name, p_ip: ip }); }
+  catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' });
+}
+async function handleSignupVerify(req, env) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  let body;
+  try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
+  const phone = String((body && body.phone) || '').trim().slice(0, 24);
+  const code = String((body && body.code) || '').trim().slice(0, 6);
+  const password = String((body && body.password) || '');
+  const name = String((body && body.name) || '').trim().slice(0, 100);
+  if (!phone || !code) return outJson({ ok: false, error: 'bad_request' }, 400);
+  if (password.length < 8) return outJson({ ok: false, error: 'weak_password' });
+  let d;
+  try { d = await rpcCall('signup_verify', { p_phone: phone, p_code: code, p_password: password, p_name: name }); }
+  catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  if (!d || !d.ok) return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' });
+  if (!COOKIE_SESSION || !d.token) return outJson(d);
+  const clean = Object.assign({}, d);
+  delete clean.token;
+  clean.cookie = true;
+  return outJson(clean, 200, { 'Set-Cookie': sessionCookie(String(d.token), SESSION_MAX_AGE) });
+}
 async function handleRpc(req, env, fn) {
   if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
   if (!SESSION_RPCS.has(fn)) return outJson({ ok: false, error: 'not_found' }, 404);
@@ -363,6 +406,8 @@ export default {
     try {
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
       if (u.pathname === '/api/session') return await handleSession(req, env);
+      if (u.pathname === '/api/signup/start') return await handleSignupStart(req, env);
+      if (u.pathname === '/api/signup/verify') return await handleSignupVerify(req, env);
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });

@@ -561,12 +561,19 @@ function _render(){
    ${authMode==='signup'?'<label>الاسم</label><input id="aName" placeholder="اسمك">':''}
    <label>رقم الموبايل</label><input id="aPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(phone)}">
    <label>كلمة السر</label><input id="aPass" type="password" placeholder="${authMode==='signup'?'8 حروف أو أرقام على الأقل':'كلمة السر'}">
-   ${authMode==='signup'?`<label>الإيميل (اختياري)</label><input id="aEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
-   <div class="emhint">هنستخدمه في العروض بس لو وافقت تحت. تقدر تسيبه فاضي.</div>${consentBox('aMk',false)}
+   ${authMode==='signup'?`<label>الإيميل</label><input id="aEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
+   <div class="emhint">هنبعتلك كود 6 أرقام على الإيميل ده عشان نأكد حسابك.</div>${consentBox('aMk',false)}
    <label>كود دعوة (اختياري)</label><input id="aRef" dir="ltr" autocapitalize="characters" placeholder="AXXXXXXX" value="${esc(refFromUrl())}" style="text-align:center">`:''}
    <div class="err" id="eAuth"></div>
    <button class="cta" id="authBtn" data-c="${authMode==='signup'?'doSignup':'doLogin'}">${authMode==='signup'?'إنشاء الحساب':'دخول'}</button>
-   <button class="cta ghost" data-c="toggleAuth">${authMode==='signup'?'عندك حساب؟ سجل دخولك':'جديد عندنا؟ اعمل حساب'}</button></div>`}
+   <button class="cta ghost" data-c="toggleAuth">${authMode==='signup'?'عندك حساب؟ سجل دخولك':'جديد عندنا؟ اعمل حساب'}</button>
+   ${authMode==='signup'?`<div id="aCodeBox" style="display:none;margin-top:14px;border-top:1px solid #e5e7eb;padding-top:12px">
+    <label>كود التأكيد</label>
+    <input id="aCode" inputmode="numeric" maxlength="6" dir="ltr" autocomplete="one-time-code" placeholder="000000" style="text-align:center;letter-spacing:8px;font-size:20px">
+    <div class="emhint" id="aCodeMsg">بعتنالك كود 6 أرقام على إيميلك. اكتبه هنا عشان نكمّل.</div>
+    <button class="cta" data-c="doVerifySignup">تأكيد الكود</button>
+    <button class="cta ghost" id="aResendBtn" data-c="doResendCode">إعادة إرسال الكود</button>
+   </div>`:''}</div>`}
   ${tok?`<div class="stats">
    <div class="stat"><div class="v">${orders.length}</div><div class="k">طلبات</div></div>
    <div class="stat"><div class="v">${fmtM(total)} ج</div><div class="k">إجمالي مشترياتك</div></div>
@@ -795,6 +802,59 @@ async function loadRefReward(){
   box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدمه</button></div>';
  }catch(e){}
 }
+let pendingSignup=null,resendTimer=null;
+function showCodeStep(){
+ const b=document.getElementById('aCodeBox');if(b)b.style.display='block';
+ const c=document.getElementById('aCode');if(c){c.value='';try{c.focus()}catch(e){}}
+ const m=document.getElementById('aCodeMsg');if(m)m.textContent='بعتنالك كود 6 أرقام على '+(pendingSignup?pendingSignup.email:'إيميلك')+'. اكتبه هنا عشان نكمّل.';
+ startResendCooldown(60);
+}
+function startResendCooldown(sec){
+ const btn=document.getElementById('aResendBtn');if(!btn)return;
+ if(resendTimer){clearInterval(resendTimer);resendTimer=null}
+ let left=Math.max(0,Math.round(sec||60));
+ if(!left){btn.disabled=false;btn.textContent='إعادة إرسال الكود';return}
+ btn.disabled=true;btn.textContent='إعادة الإرسال بعد '+left+' ث';
+ resendTimer=setInterval(()=>{left--;if(left<=0){clearInterval(resendTimer);resendTimer=null;btn.disabled=false;btn.textContent='إعادة إرسال الكود'}else{btn.textContent='إعادة الإرسال بعد '+left+' ث'}},1000);
+}
+async function doResendCode(){
+ const p=pendingSignup;if(!p)return;
+ const e=document.getElementById('eAuth');e.classList.remove('show');
+ try{
+  const r=await fetch('/api/signup/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:p.name,phone:p.phone,email:p.email,password:p.password})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok){
+   if(d&&d.error==='slow_down'){startResendCooldown(d.retry_after||60);e.textContent='استنى شوية قبل ما تبعت كود تاني';e.classList.add('show');return}
+   const m={too_many:'محاولات كتير — جرّب بعد شوية',busy_try_later:'الإرسال مشغول دلوقتي — جرّب بعد شوية',mail_failed:'مقدرناش نبعت الإيميل — جرّب تاني',phone_taken:'الرقم ده مسجل قبل كده — جرّب تسجل دخولك'}[d&&d.error];
+   throw (m||'حصلت مشكلة — جرّب تاني');
+  }
+  startResendCooldown(60);
+  const msg=document.getElementById('aCodeMsg');if(msg)msg.textContent='بعتنالك كود جديد على '+p.email;
+ }catch(x){e.textContent=(typeof x==='string'&&x)?x:'حصلت مشكلة — جرّب تاني';e.classList.add('show')}
+}
+async function doVerifySignup(){
+ const p=pendingSignup;
+ const e=document.getElementById('eAuth');e.classList.remove('show');
+ if(!p){e.textContent='ابدأ التسجيل من الأول';e.classList.add('show');return}
+ const el=document.getElementById('aCode');
+ const code=(el?el.value:'').replace(/\D/g,'');
+ if(code.length!==6){e.textContent='اكتب الكود اللي وصلك في الإيميل (6 أرقام)';e.classList.add('show');return}
+ try{
+  const r=await fetch('/api/signup/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p.phone,code:code,password:p.password,name:p.name})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok){
+   const m={wrong_code:'الكود مش صح — جرّب تاني',code_expired:'الكود انتهت صلاحيته — اطلب كود جديد',too_many_attempts:'محاولات كتير — اطلب كود جديد',no_code:'ابدأ التسجيل من الأول',phone_taken:'الرقم ده مسجل قبل كده — جرّب تسجل دخولك',weak_password:'كلمة السر لازم 8 حروف أو أرقام على الأقل'}[d&&d.error];
+   throw (m||'حصلت مشكلة — جرّب تاني');
+  }
+  if(d.cookie&&window.cookieSessionSave){window.cookieSessionSave(d.phone,d.name||p.name)}else{saveSession(d.token,d.phone,d.name||p.name)}
+  const tok=d.cookie?'cookie':d.token;
+  try{const oldPh=localStorage.getItem('alexshop_phone');if(oldPh&&oldPh!==d.phone){localStorage.removeItem('alexshop_orders');localStorage.removeItem('alexshop_last_order')}}catch(_){}
+  pendingSignup=null;
+  if(p.email){try{await saveEmail(tok,p.email,!!p.mk);sendMail(tok,'')}catch(_){}}
+  if(p.ref){try{await fetch(SUPABASE_URL+'/rest/v1/rpc/apply_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tok,p_code:p.ref})})}catch(_){}}
+  authMode='login';render();toast('تم تأكيد حسابك ✓');
+ }catch(x){e.textContent=(typeof x==='string'&&x)?x:'حصلت مشكلة — جرّب تاني';e.classList.add('show')}
+}
 function doSignup(){authSubmit('signup_customer')}
 async function authSubmit(fn){
  const ph=document.getElementById('aPhone').value.trim().replace(/\s/g,''),
@@ -808,11 +868,26 @@ async function authSubmit(fn){
  if(!/^01[0-9]{9}$/.test(ph)){e.textContent='اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01)';e.classList.add('show');return}
  if(fn==='signup_customer'&&pw.length<8){e.textContent='كلمة السر لازم تكون 8 حروف أو أرقام على الأقل';e.classList.add('show');return}
  if(fn==='signup_customer'&&nm.length<2){e.textContent='اكتب اسمك';e.classList.add('show');return}
- if(fn==='signup_customer'&&em&&!EMAIL_RE.test(em)){e.textContent='اكتب إيميل صحيح أو سيبه فاضي';e.classList.add('show');return}
+ if(fn==='signup_customer'&&!em){e.textContent='اكتب إيميلك — هنبعتلك كود تأكيد عليه';e.classList.add('show');return}
+ if(fn==='signup_customer'&&!EMAIL_RE.test(em)){e.textContent='اكتب إيميل صحيح';e.classList.add('show');return}
  if(fn==='signup_customer'&&mk&&!em){e.textContent='اكتب إيميلك الأول لو عايز توصلك العروض';e.classList.add('show');return}
  btn.disabled=true;btn.textContent='لحظة...';
  try{
-  const body=fn==='signup_customer'?{p_phone:ph,p_password:pw,p_name:nm}:{p_phone:ph,p_password:pw};
+  if(fn==='signup_customer'){
+   // signup no longer creates the account here: we send a 6-digit code to the email first
+   const r0=await fetch('/api/signup/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:nm,phone:ph,email:em,password:pw})});
+   const d0=await r0.json().catch(()=>null);
+   if(!r0.ok||!d0||!d0.ok){
+    const m0={phone_taken:'الرقم ده مسجل قبل كده — جرّب تسجل دخولك',invalid_phone:'اكتب رقم موبايل صحيح',invalid_email:'اكتب إيميل صحيح',invalid_name:'اكتب اسمك',weak_password:'كلمة السر لازم 8 حروف أو أرقام على الأقل',slow_down:'استنى شوية قبل ما تبعت كود تاني',too_many:'محاولات كتير — جرّب بعد شوية',busy_try_later:'الإرسال مشغول دلوقتي — جرّب بعد شوية',mail_failed:'مقدرناش نبعت الإيميل — جرّب تاني'}[d0&&d0.error];
+    btn.disabled=false;btn.textContent='إنشاء الحساب';
+    e.textContent=(m0||'حصلت مشكلة — جرّب تاني');e.classList.add('show');return;
+   }
+   const rf0=document.getElementById('aRef');
+   pendingSignup={name:nm,phone:ph,email:em,password:pw,mk:!!(mkEl&&mkEl.checked),ref:rf0?rf0.value.trim():''};
+   btn.disabled=false;btn.textContent='إنشاء الحساب';
+   showCodeStep();return;
+  }
+  const body={p_phone:ph,p_password:pw};
   // cookie session first (VULN-05); if that endpoint is missing we fall back to the old RPC
   let r=null,d=null,usedCookie=false;
   try{
