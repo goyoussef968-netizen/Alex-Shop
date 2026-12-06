@@ -226,6 +226,9 @@ async function handleTrack(req, env, opts) {
 }
 
 const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
+// Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
+const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
+const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
 export default {
   async fetch(req, env) {
@@ -240,6 +243,7 @@ export default {
         h.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
         h.set('Cache-Control', 'no-store, private');
         h.set('Pragma', 'no-cache');
+        if (INLINE_PAGES.has(u.pathname)) h.set('Content-Security-Policy', INLINE_CSP);
         return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
       }
       return res;

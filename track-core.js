@@ -1,0 +1,99 @@
+// ================== إعدادات قاعدة البيانات ==================
+const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
+const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
+// رقم واتساب الدعم بالكود الدولي من غير + ومن غير أصفار الأول — مثال: 201012345678
+// لو سيبته فاضي زرار الدعم مش هيظهر
+const SUPPORT_WA='201202255463';
+// ============================================================
+const STEPS=['جديد','مقبول','جاري تجهيز طلبك','جاهز للاستلام أو التسليم','اتجهز','خرج للتوصيل','اتسلّم'];
+const ICONS=['📝','✅','🔥','📦','✅','🛵','🎉'];
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function m2(n){return Math.round((Number(n)||0)*100)/100}
+function fmtM(n){return String(m2(n))}
+function orderNum(v){v=String(v).trim().toUpperCase().replace(/^AX[-\s]?/,'').replace(/\D/g,'');return v?parseInt(v,10):null}
+function waNum(p){let d=String(p).replace(/\D/g,'');if(d.startsWith('0'))d='2'+d;return d}
+async function track(){
+ const id=orderNum(document.getElementById('fOrder').value);
+ const ph=document.getElementById('fPhone').value.trim();
+ const err=document.getElementById('errMsg');err.classList.remove('show');
+ document.getElementById('result').innerHTML='';
+ if(!id||ph.replace(/\D/g,'').length<10){err.classList.add('show');return}
+ const btn=document.getElementById('trackBtn');btn.disabled=true;btn.textContent='بنبحث...';
+ try{
+  const r=await fetch('/api/track',{method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({p_id:id,p_phone:ph})});
+  if(r.status===429){
+   let e=null;try{e=await r.json()}catch(_){}
+   err.textContent=(e&&e.message)||'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
+   err.classList.add('show');btn.disabled=false;btn.textContent='شوف الحالة';return;
+  }
+  if(!r.ok)throw 0;
+  const o=await r.json();
+  if(!o){err.classList.add('show');return}
+  try{localStorage.setItem('alexshop_last_order',String(o.id));localStorage.setItem('alexshop_phone',ph)}catch(e){}
+  renderOrder(o);
+ }catch(e){
+  err.textContent='حصلت مشكلة في الاتصال. اتأكد من الإنترنت وجرب تاني.';
+  err.classList.add('show');
+ }
+ btn.disabled=false;btn.textContent='شوف الحالة';
+}
+function renderOrder(o){
+ const isCancelled=(o.status==='ملغي');
+ const idx=STEPS.indexOf(o.status);
+ let html='<div id="approvalBox"></div><div class="panel" style="text-align:center">';
+ html+='<p style="color:#666">رقم الطلب:</p><div class="onum">AX-'+o.id+'</div>';
+ html+='<div class="meta">🕐 '+new Date(o.created_at).toLocaleString('ar-EG')+'</div>';
+ if(isCancelled){
+  html+='<div class="cancelled">❌ الطلب ده اتلغى. لو عندك استفسار كلمنا.</div>';
+ }else{
+  html+='<div class="steps">'+STEPS.map((s,i)=>
+   '<div class="step '+(i<=idx?'done':'')+'"><div class="dot">'+(i<idx?'✓':ICONS[i])+'</div><p>'+s+'</p></div>'
+  ).join('')+'</div>';
+  if(o.status==='جاري تجهيز طلبك')html+='<div class="meta" style="margin-top:8px">المتجر بيجهّز طلبك دلوقتي 🔥</div>';
+  else if(o.status==='جاهز للاستلام أو التسليم')html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك 📦</div>';
+  else if(idx===0)html+='<div class="meta" style="margin-top:8px">طلبك اتسجّل وبنراجعه 👍</div>';
+  else if(idx===1)html+='<div class="meta" style="margin-top:8px">طلبك اتقبل وبنجهزه 👨‍🍳</div>';
+  else if(idx===2)html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك 📦</div>';
+  else if(idx===3)html+='<div class="meta" style="margin-top:8px">الطلب خرج للتوصيل، في الطريق ليك 🛵</div>';
+  else if(idx===4)html+='<div class="meta" style="margin-top:8px">اتسلّم! بالهنا والشفا 🎉</div>';
+ }
+ if(!isCancelled&&(o.driver_name||o.driver_phone)){
+  html+='<div class="driver">🛵 المندوب اللي جايلك: <b>'+esc(o.driver_name||'')+'</b>';
+  if(o.driver_phone){
+   html+='<div class="dbtns"><a class="dbtn" href="tel:'+esc(o.driver_phone)+'">📞 اتصل بالمندوب</a>'
+        +'<a class="dbtn wa" target="_blank" rel="noopener" href="https://wa.me/'+waNum(o.driver_phone)+'">💬 واتساب</a></div>';
+  }
+  html+='</div>';
+ }
+ html+='<div style="text-align:right;margin-top:14px"><b>الأصناف:</b>';
+ html+='<div class="items">'+(o.items||[]).map(x=>esc(x.name)+' × '+x.qty+' ('+fmtM(x.price*x.qty)+' ج) — '+esc(x.store||'')).join('<br>')+'</div>';
+ html+='<div class="tot">الإجمالي: '+fmtM(o.total)+' ج</div>';
+ html+='<div class="meta">شامل توصيل '+fmtM(o.fee||0)+' ج'+(o.discount>0?' + خصم −'+fmtM(o.discount)+' ج':'')+'</div></div>';
+ html+='<button class="cta" data-c="track">🔄 تحديث الحالة</button>';
+ html+='<div id="rateBox"></div>';
+ html+='</div>';
+ document.getElementById('result').innerHTML=html;
+ initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value),phone:(document.getElementById('fPhone')||{}).value||''});
+ loadApproval(o.id);
+}
+// لو جاي من صفحة التأكيد، عبّي رقم الطلب والموبايل لوحدهم
+try{
+ const q=new URLSearchParams(location.search);
+ const o=q.get('o');
+ if(o)document.getElementById('fOrder').value=o;
+ const savedPhone=localStorage.getItem('alexshop_phone');
+ if(savedPhone&&!document.getElementById('fPhone').value)document.getElementById('fPhone').value=savedPhone;
+ if(o&&document.getElementById('fPhone').value)track();
+}catch(e){}
+// زرار الدعم العائم (بيظهر لو رقم الدعم متسجل فوق)
+if(SUPPORT_WA){
+ const a=document.createElement('a');
+ a.className='fab';
+ a.href='https://wa.me/'+SUPPORT_WA+'?text='+encodeURIComponent('السلام عليكم 👋 عندي استفسار عن طلبي من أليكس شوب');
+ a.target='_blank';
+ a.title='كلم الدعم واتساب';
+ a.textContent='💬';
+ document.body.appendChild(a);
+}
