@@ -1,0 +1,9 @@
+{
+  // alexshop-telegram: Telegram webhook receiver, deployed as its own Worker.
+  // Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
+  // Optional: REPLY_TEXT (overrides the reply text in index.js)
+  "name": "alexshop-telegram",
+  "main": "index.js",
+  "compatibility_date": "2026-12-06",
+  "observability": { "enabled": true }
+}
