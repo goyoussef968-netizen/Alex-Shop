@@ -11,7 +11,7 @@ const REPLY =
 const API = 'https://api.telegram.org';
 const MAX_LOG = 20;
 
-// Best-effort in-memory log of recent updates, readable at GET /log?k=<secret>.
+// Best-effort in-memory log of recent updates (per isolate), readable at GET /log?k=<secret>.
 const LOG = [];
 
 const json = (o, status = 200) =>
@@ -55,7 +55,17 @@ export default {
     // read back the last few updates, for whoever runs the bot
     if (req.method === 'GET' && url.pathname === '/log') {
       if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
-      return json({ ok: true, count: LOG.length, log: LOG });
+      let stored = [];
+      if (env.LOG) {
+        try {
+          const list = await env.LOG.list({ prefix: 'u:', limit: 1000 });
+          const keys = list.keys.map((k) => k.name).sort().slice(-MAX_LOG);
+          stored = (await Promise.all(keys.map((k) => env.LOG.get(k)))).filter(Boolean);
+        } catch (e) {
+          stored = [];
+        }
+      }
+      return json({ ok: true, memory_count: LOG.length, stored_count: stored.length, log: LOG, stored });
     }
 
     if (req.method !== 'POST') return json({ ok: false, error: 'method not allowed' }, 405);
@@ -84,7 +94,7 @@ export default {
       reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
     });
 
-    LOG.push({
+    const entry = ({
       received_at: new Date(receivedAt).toISOString(),
       telegram_sent_at: msg.date ? new Date(msg.date * 1000).toISOString() : null,
       chat_id: msg.chat.id,
@@ -95,7 +105,16 @@ export default {
       tg_ms: sent.ms,
       error: sent.ok ? null : (sent.data && sent.data.description) || sent.error || null,
     });
+    LOG.push(entry);
     if (LOG.length > MAX_LOG) LOG.shift();
+    console.log('update', JSON.stringify(entry));
+    if (env.LOG) {
+      try {
+        await env.LOG.put('u:' + String(receivedAt).padStart(15, '0') + ':' + update.update_id, JSON.stringify(entry), { expirationTtl: 604800 });
+      } catch (e) {
+        console.log('kv write failed', String(e));
+      }
+    }
 
     return json({ ok: true, replied: sent.ok });
   },
