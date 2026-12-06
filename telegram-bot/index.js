@@ -43,6 +43,7 @@ const SOCIAL_SYS = [
   'لو الكلام مجاملة أو سؤال عن حالك (عامل ايه، كيفك، فينك، ايه الاخبار، شكراً)، رد بترحيب قصير واسأله عايز حاجة من المحل.',
   'متذكرش منتجات ولا أسعار ولا تفاصيل كتالوج في الردود الاجتماعية.',
   'ممنوع تخترع أي سعر أو رقم، ومتقولش انك ذكاء اصطناعي.',
+  'لو الرسالة مش واضحة، اسأل سؤال قصير زي: عايز حاجة من المحل؟ ومتكتبش كلام مالوش معنى.',
 ].join('\n');
 
 const WELCOME = 'أهلاً بيك في أليكس شوب 👋\nاسألني عن المنتجات أو الأسعار أو التوصيل أو تتبع الطلب.';
@@ -75,6 +76,8 @@ const WANT = ['عايز', 'عاوز', 'محتاج', 'نفسي', 'عايزين', 
 const QWORD = ['ايه', 'كام', 'بكام', 'فين', 'امتي', 'ازاي', 'ليه', 'مين', 'هل', 'ممكن', 'ينفع', 'عندكوا', 'عندكم', 'عندكو', 'فيه', 'موجود', 'متاح', 'لو سمحت'];
 const TOPIC = ['توصيل', 'بتوصلوا', 'توصلوا', 'رسوم', 'اوردر', 'طلب', 'طلبات', 'سعر', 'اسعار', 'منتج', 'منتجات', 'كتالوج', 'منيو', 'فرع', 'فروع', 'مواعيد', 'مفتوح', 'قافل', 'دفع', 'فودافون', 'كاش', 'كارت', 'فيزا', 'تتبع', 'وصل', 'شحن', 'خصم', 'كوبون', 'عرض', 'عروض', 'اقل اوردر', 'مده'];
 const PRODUCT = ['فطار', 'غدا', 'عشا', 'حلو', 'حلويات', 'مشروب', 'مشروبات', 'بيبسي', 'كولا', 'مياه', 'لبن', 'جبن', 'خضار', 'فاكهه', 'لحمه', 'فراخ', 'سمك', 'رز', 'مكرونه', 'زيت', 'سكر', 'شيبسي', 'بسكويت', 'شوكولاته', 'قهوه', 'شاي', 'ساندوتش', 'شاورما', 'كشري', 'فطير', 'بيض', 'عيش', 'تونه'];
+// work on the project itself (site, code, marketing, data) is a task for us, not a customer question
+const WORK = ['ثغرات', 'ثغره', 'باگ', 'باج', 'الكود', 'كود', 'سيرفر', 'داتابيز', 'قاعده البيانات', 'سوبابيز', 'دومين', 'استضافه', 'هوستنج', 'سيو', 'تسويق', 'اعلانات', 'حمله', 'حملات', 'لوجو', 'تصميم', 'تطبيق', 'ابليكيشن', 'بوت', 'بوتات', 'سكربت', 'مبرمج', 'ديفيلوبر', 'اختبار', 'تست', 'ريفينيو', 'واجهه', 'باك اند', 'فرونت', 'داتا', 'جداول', 'ويب سايت', 'خطه', 'تقرير'];
 const INSTRUCTION = ['اعمل', 'اعملي', 'ظبط', 'ظبطلي', 'عدل', 'ابعت', 'ابعتلي', 'ضيف', 'شيل', 'غير', 'اكتب', 'رتب', 'جهز', 'نزل', 'ارفع', 'امسح', 'حدث', 'حول', 'كلم', 'رن', 'واصل', 'ابدا', 'جرب', 'راجع', 'خلي', 'سجل', 'احجز', 'حط', 'سيب', 'اقفل', 'افتح', 'شغل', 'وقف', 'صحح', 'صلح', 'نفذ', 'عايزك', 'عاوزك', 'محتاجك', 'لازم', 'مطلوب', 'خد', 'هات', 'بطل', 'ركز', 'كمل'];
 
 export function classify(raw) {
@@ -87,6 +90,7 @@ export function classify(raw) {
   // instructions and tasks are the only thing the bot leaves alone
   if (INSTRUCTION.some((w) => first === w || first.startsWith(w))) return { mode: 'silent', why: 'instruction' };
   if (has(INSTRUCTION)) return { mode: 'silent', why: 'instruction' };
+  if (has(WORK)) return { mode: 'silent', why: 'work-task' };
   const qmark = /[?\u061F]\s*$/.test(text);
   const qword = has(QWORD);
   const topic = has(TOPIC);
@@ -247,7 +251,7 @@ async function socialAnswer(env, text) {
     let lastErr = null;
     for (const model of MODELS) {
       try {
-        const out = await env.AI.run(model, { messages, max_tokens: 120, temperature: 0.6 });
+        const out = await env.AI.run(model, { messages, max_tokens: 120, temperature: 0.4 });
         const raw = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
         const reply = String(typeof raw === 'object' ? JSON.stringify(raw) : raw).trim().replace(/^```[a-z]*\n?|```$/g, '');
         if (reply.length < 2) throw new Error('empty');
