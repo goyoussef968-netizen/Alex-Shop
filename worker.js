@@ -412,14 +412,15 @@ async function handleTrack(req, env, opts) {
 }
 
 // ---- admin gate: HTTP Basic Auth in front of /admin (VULN-07) ----
-// Password is the one the owner set in the vault; only its SHA-256 lives here.
-// env.ADMIN_PASS overrides this when a real Worker secret is set later.
+// No credential material lives in this repo. If the Worker secret env.ADMIN_PASS is set it wins;
+// otherwise the password is checked against a bcrypt hash held in the database (public.admin_auth),
+// which is never readable by the site's public key.
+// ADMIN_GATE=false is the one-commit rollback: /admin stays reachable while the credential path is kept.
+const ADMIN_GATE = true;
 const ADMIN_USER = 'youssef';
-const ADMIN_SHA256 = '11eaa200f2da8b16fb719436eca00642aca8b7c1afe282af2cb52b8de19b7f10';
-async function sha256hex(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
+const ADMIN_WINDOW = 15 * 60 * 1000;   // 15 minutes
+const ADMIN_MAX_FAILS = 10;            // failed tries per client IP per window
+const adminFails = new Map();
 function safeEq(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0;
@@ -427,20 +428,49 @@ function safeEq(a, b) {
   return d === 0;
 }
 const ADMIN_PATHS = new Set(['/admin', '/admin.html']);
+function adminTooMany(req) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const now = Date.now();
+  const arr = (adminFails.get(ip) || []).filter(t => now - t < ADMIN_WINDOW);
+  if (arr.length) adminFails.set(ip, arr); else adminFails.delete(ip);
+  return arr.length >= ADMIN_MAX_FAILS;
+}
+function adminNoteFail(req) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const now = Date.now();
+  const arr = (adminFails.get(ip) || []).filter(t => now - t < ADMIN_WINDOW);
+  arr.push(now);
+  adminFails.set(ip, arr);
+  if (adminFails.size > 5000) adminFails.clear();
+}
 async function adminGate(req, env) {
-  const expected = (env && env.ADMIN_PASS) || '';
   const hdr = req.headers.get('Authorization') || '';
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
   let ok = false;
-  if (hdr.slice(0, 6) === 'Basic ') {
+  if (hdr.slice(0, 6) === 'Basic ' && !adminTooMany(req)) {
     let dec = '';
     try { dec = atob(hdr.slice(6)); } catch (e) { dec = ''; }
     const i = dec.indexOf(':');
     if (i > 0) {
       const u = dec.slice(0, i), p = dec.slice(i + 1);
-      if (u === ADMIN_USER) ok = expected ? safeEq(p, expected) : safeEq(await sha256hex(p), ADMIN_SHA256);
+      if (u === ADMIN_USER && p) {
+        const expected = (env && env.ADMIN_PASS) || '';
+        if (expected) ok = safeEq(p, expected);
+        else {
+          try { const r = await rpcCall('admin_check_pass', { p_pass: p, p_ip: ip }); ok = !!(r && r.ok); }
+          catch (e) { ok = false; }
+        }
+      }
     }
+    if (!ok) adminNoteFail(req);
   }
-  if (ok) return null;
+  if (ok) { adminFails.delete(ip); return null; }
+  if (adminTooMany(req)) {
+    return new Response('Too many attempts', {
+      status: 429,
+      headers: { 'Retry-After': '900', 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }
+    });
+  }
   return new Response('Authentication required', {
     status: 401,
     headers: {
@@ -468,7 +498,7 @@ export default {
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
-      if (ADMIN_PATHS.has(u.pathname)) {
+      if (ADMIN_GATE && ADMIN_PATHS.has(u.pathname)) {
         const denied = await adminGate(req, env);
         if (denied) return denied;
       }
