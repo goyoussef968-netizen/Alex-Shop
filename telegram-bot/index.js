@@ -2,11 +2,15 @@
 // Deployed as its OWN Worker (separate from the Alex Shop site worker).
 // Every POST must carry Telegram's X-Telegram-Bot-Api-Secret-Token header.
 //
-// Replies are written by Workers AI (Egyptian Arabic persona + the shop's facts
+// The bot only answers customer questions about the shop (products, prices,
+// delivery, ordering, tracking). Instructions and tasks ("اعمل", "ظبط", "ابعت" ...)
+// and anything it cannot classify confidently get NO reply: a person answers those.
+//
+// Answers are written by Workers AI (Egyptian Arabic persona + the shop's facts
 // + the products that match what the customer asked, from the shop's public
 // catalog). The whole answer is capped at ANSWER_DEADLINE_MS so the bot always
-// answers in about 2-3 seconds; if the model is slow or down the bot sends a
-// short Arabic line instead of going silent.
+// answers in about 2-3 seconds; if the model is slow the bot sends the matching
+// products, and if it is down a short Arabic line instead of silence.
 //
 // Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
 // Optional: FALLBACK_TEXT (overrides the fallback line below)
@@ -28,7 +32,7 @@ const SITE = 'alex-shop.alexeg.workers.dev';
 const FALLBACK =
   'أهلاً بيك في أليكس شوب 👋\nابعتلي سؤالك تاني بعد لحظة، أو شوف الكتالوج كله على ' + SITE + ' أو كلمنا على ' + PHONE + '.';
 
-const NON_TEXT = 'ابعتلي رسالتك كتابة وأنا أرد عليك على طول 🙂';
+const WELCOME = 'أهلاً بيك في أليكس شوب 👋\nاسألني عن المنتجات أو الأسعار أو التوصيل أو تتبع الطلب.';
 
 const FACTS = [
   'انت اللي بترد على رسايل أليكس شوب على تليجرام. أليكس شوب بقالة وتوصيل أكل في العجمي، الإسكندرية.',
@@ -50,6 +54,36 @@ const FACTS = [
   '- ممنوع تكتب أي رقم مش في المعلومات اللي فوق أو في القايمة.',
   '- متقولش انك ذكاء اصطناعي ولا تشرح ازاي بتشتغل.',
 ].join('\n');
+
+// ---- who gets an answer ----
+// Customer questions get an answer. Instructions, tasks and anything unclear
+// stay silent so a human can answer them.
+const WANT = ['عايز', 'عاوز', 'محتاج', 'نفسي', 'عايزين', 'محتاجين', 'اتمني'];
+const QWORD = ['ايه', 'كام', 'بكام', 'فين', 'امتي', 'ازاي', 'ليه', 'مين', 'هل', 'ممكن', 'ينفع', 'عندكوا', 'عندكم', 'عندكو', 'فيه', 'موجود', 'متاح', 'لو سمحت'];
+const TOPIC = ['توصيل', 'بتوصلوا', 'توصلوا', 'رسوم', 'اوردر', 'طلب', 'طلبات', 'سعر', 'اسعار', 'منتج', 'منتجات', 'كتالوج', 'منيو', 'فرع', 'فروع', 'مواعيد', 'مفتوح', 'قافل', 'دفع', 'فودافون', 'كاش', 'كارت', 'فيزا', 'تتبع', 'وصل', 'شحن', 'خصم', 'كوبون', 'عرض', 'عروض', 'اقل اوردر', 'مده'];
+const PRODUCT = ['فطار', 'غدا', 'عشا', 'حلو', 'حلويات', 'مشروب', 'مشروبات', 'بيبسي', 'كولا', 'مياه', 'لبن', 'جبن', 'خضار', 'فاكهه', 'لحمه', 'فراخ', 'سمك', 'رز', 'مكرونه', 'زيت', 'سكر', 'شيبسي', 'بسكويت', 'شوكولاته', 'قهوه', 'شاي', 'ساندوتش', 'شاورما', 'كشري', 'فطير', 'بيض', 'عيش', 'تونه'];
+const INSTRUCTION = ['اعمل', 'اعملي', 'ظبط', 'ظبطلي', 'عدل', 'ابعت', 'ابعتلي', 'ضيف', 'شيل', 'غير', 'اكتب', 'رتب', 'جهز', 'نزل', 'ارفع', 'امسح', 'حدث', 'حول', 'كلم', 'رن', 'واصل', 'ابدا', 'جرب', 'راجع', 'خلي', 'سجل', 'احجز', 'حط', 'سيب', 'اقفل', 'افتح', 'شغل', 'وقف', 'صحح', 'صلح', 'نفذ', 'عايزك', 'عاوزك', 'محتاجك', 'لازم', 'مطلوب', 'خد', 'هات', 'بطل', 'ركز', 'كمل'];
+
+export function classify(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return { answer: false, why: 'empty' };
+  if (/^\/(start|help)\b/.test(text)) return { answer: true, why: 'greeting' };
+  const n = norm(text);
+  const first = n.split(' ')[0] || '';
+  const has = (list) => list.some((w) => n.includes(w));
+  if (INSTRUCTION.some((w) => first === w || first.startsWith(w))) return { answer: false, why: 'instruction' };
+  if (has(INSTRUCTION)) return { answer: false, why: 'instruction' };
+  const qmark = /[?\u061F]\s*$/.test(text);
+  const qword = has(QWORD);
+  const topic = has(TOPIC);
+  const want = has(WANT);
+  const product = has(PRODUCT);
+  if (qmark && (topic || qword || want || product)) return { answer: true, why: 'question' };
+  if (qmark) return { answer: false, why: 'unclear-question' };
+  if (qword && (topic || product)) return { answer: true, why: 'question-word' };
+  if (want && (topic || product)) return { answer: true, why: 'want' };
+  return { answer: false, why: 'not-a-shop-question' };
+}
 
 // Best-effort in-memory log of recent updates (per isolate), readable at GET /log?k=<secret>.
 const LOG = [];
@@ -275,19 +309,39 @@ export default {
 
     const receivedAt = Date.now();
     const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
+    const verdict = classify(text);
 
-    // show "typing" immediately; it runs while the answer is being written
-    const typing = tg(env.TELEGRAM_BOT_TOKEN, 'sendChatAction', { chat_id: msg.chat.id, action: 'typing' });
+    // instructions, tasks and anything unclear: no reply at all, a person answers those
+    if (!verdict.answer) {
+      const quiet = {
+        received_at: new Date(receivedAt).toISOString(),
+        chat_id: msg.chat.id,
+        from: (msg.from && (msg.from.first_name || msg.from.username)) || null,
+        text: text.slice(0, 300),
+        source: 'silent',
+        why: verdict.why,
+      };
+      LOG.push(quiet);
+      if (LOG.length > MAX_LOG) LOG.shift();
+      console.log('silent', JSON.stringify(quiet));
+      if (env.LOG) {
+        try {
+          await env.LOG.put('u:' + String(receivedAt).padStart(15, '0') + ':' + update.update_id, JSON.stringify(quiet), { expirationTtl: 604800 });
+        } catch (e) {
+          console.log('kv write failed', String(e));
+        }
+      }
+      return json({ ok: true, silent: true, why: verdict.why });
+    }
 
-    let a = { source: 'non_text', ms: 0 };
-    let answer;
-    if (text.length >= 2) {
+    let a = { source: 'greeting', ms: 0 };
+    let answer = env.WELCOME_TEXT || WELCOME;
+    if (verdict.why !== 'greeting') {
+      // show "typing" immediately; it runs while the answer is being written
+      const typing = tg(env.TELEGRAM_BOT_TOKEN, 'sendChatAction', { chat_id: msg.chat.id, action: 'typing' });
       const [res] = await Promise.all([answerFor(env, text), typing]);
       a = res;
       answer = a.reply || env.FALLBACK_TEXT || FALLBACK;
-    } else {
-      await typing;
-      answer = NON_TEXT;
     }
 
     const sent = await tg(env.TELEGRAM_BOT_TOKEN, 'sendMessage', {
@@ -303,6 +357,7 @@ export default {
       from: (msg.from && (msg.from.first_name || msg.from.username)) || null,
       text,
       source: a.source,
+      why: verdict.why,
       model: a.model || null,
       matched: a.matched === undefined ? null : a.matched,
       answer_ms: a.ms,
