@@ -20,8 +20,9 @@
 <meta name="twitter:title" content="أليكس شوب | توصيل بقالة العجمي">
 <meta name="twitter:description" content="توصيل بقالة ومحلات العجمي لباب بيتك — اطلب أونلاين والتوصيل في 30-45 دقيقة.">
 <meta name="twitter:image" content="https://alex-shop.alexeg.workers.dev/og-image.jpg">
-<link rel="icon" type="image/jpeg" sizes="512x512" href="IMG-20261130-WA0097.jpg">
-<link rel="apple-touch-icon" href="IMG-20261130-WA0097.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="brand-icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e0f12">
 <meta name="google-site-verification" content="EoNDu7CdqWKkrWdW3GvPWppTENmaGISaqW6X8NER_zQ">
@@ -62,6 +63,8 @@ body{background:var(--bg);color:var(--text)}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
 header .wrap{max-width:720px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
 .logo{font-family:'El Messiri',serif;font-weight:700;font-size:1.25rem;background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;cursor:pointer}
+.logo img{height:26px;width:auto;max-width:100%;display:block;margin-bottom:2px}
+body.light .logo img{border-radius:6px}
 .logo small{display:block;font-family:'Cairo';font-size:.62rem;font-weight:400;color:var(--muted);-webkit-text-fill-color:var(--muted)}
 .hbtns{display:flex;gap:8px}
 #trackBtn{background:transparent;color:var(--text);border:1px solid var(--border2);border-radius:999px;padding:6px 14px;font-weight:700;font-size:.8rem;cursor:pointer}
@@ -388,7 +391,7 @@ html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 </head>
 <body>
 <header><div class="wrap">
-<div class="logo" data-c="go" data-a1="home">أليكس شوب<small>توصيل من محلات العجمي لباب بيتك</small></div>
+<div class="logo" data-c="go" data-a1="home"><img src="logo-wordmark.png" alt="أليكس شوب" width="130" height="26"><small>توصيل من محلات العجمي لباب بيتك</small></div>
 <div class="hbtns"><button id="trackBtn" data-c="goHref" data-a1="track.html">📦 تابع طلبك</button><button id="cartBtn" data-c="go" data-a1="cart">السلة <span id="cartCount">0</span></button></div>
 </div></header>
 <main id="app">
