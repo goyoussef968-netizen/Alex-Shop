@@ -315,8 +315,10 @@ export default {
     if (req.method === 'GET' && url.pathname === '/probe') {
       if (!probeOk && (!expected || secret !== expected)) return json({ ok: false, error: 'forbidden' }, 403);
       const q = String(url.searchParams.get('q') || '').slice(0, 300);
-      const a = await answerFor(env, q);
-      return json({ ok: true, q, ...a });
+      const verdict = classify(q);
+      if (verdict.mode === 'silent') return json({ ok: true, q, mode: 'silent', why: verdict.why });
+      const a = verdict.mode === 'shop' ? await answerFor(env, q) : await socialAnswer(env, q);
+      return json({ ok: true, q, mode: verdict.mode, why: verdict.why, ...a });
     }
 
     if (req.method === 'GET' && url.pathname === '/log') {
