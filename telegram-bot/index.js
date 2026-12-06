@@ -2,9 +2,10 @@
 // Deployed as its OWN Worker (separate from the Alex Shop site worker).
 // Every POST must carry Telegram's X-Telegram-Bot-Api-Secret-Token header.
 //
-// The bot only answers customer questions about the shop (products, prices,
-// delivery, ordering, tracking). Instructions and tasks ("اعمل", "ظبط", "ابعت" ...)
-// and anything it cannot classify confidently get NO reply: a person answers those.
+// The bot answers shop questions (products, prices, delivery, ordering, tracking)
+// with catalog-aware answers, and ordinary conversation (greetings, "عامل ايه",
+// "فينك", thanks) with a short social line. It stays silent only for instructions
+// and tasks ("اعمل", "ظبط", "ابعت" ...), because a person answers those.
 //
 // Answers are written by Workers AI (Egyptian Arabic persona + the shop's facts
 // + the products that match what the customer asked, from the shop's public
@@ -14,6 +15,7 @@
 //
 // Secrets (set with `wrangler secret put`): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET
 // Optional: FALLBACK_TEXT (overrides the fallback line below)
+// Optional: PROBE_KEY (lets a maintenance check read /probe and /log without the webhook secret)
 
 const API = 'https://api.telegram.org';
 const MAX_LOG = 20;
@@ -23,7 +25,8 @@ const SB = 'https://uwovnuhwayekvcwkulgx.supabase.co';
 const SB_KEY = 'sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 
 const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
-const ANSWER_DEADLINE_MS = 2500; // hard cap on the whole answer, keeps the round trip ~3s
+const ANSWER_DEADLINE_MS = 2500; // hard cap on a shop answer, keeps the round trip ~3s
+const SOCIAL_DEADLINE_MS = 1500; // small talk needs less: one short line, fast
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 
 const PHONE = '01202255463';
@@ -31,6 +34,16 @@ const SITE = 'alex-shop.alexeg.workers.dev';
 
 const FALLBACK =
   'أهلاً بيك في أليكس شوب 👋\nابعتلي سؤالك تاني بعد لحظة، أو شوف الكتالوج كله على ' + SITE + ' أو كلمنا على ' + PHONE + '.';
+
+const SOCIAL_FALLBACK = 'أهلاً بيك 👋 أنا هنا، عايز حاجة من أليكس شوب؟';
+
+const SOCIAL_SYS = [
+  'انت بترد على رسايل أليكس شوب على تليجرام. أليكس شوب بقالة وتوصيل أكل في العجمي، الإسكندرية.',
+  'ردك قصير ودود بالمصري: سطر أو اتنين بالكتير، زي واحد شغال في المحل بيرد على عميل.',
+  'لو الكلام مجاملة أو سؤال عن حالك (عامل ايه، كيفك، فينك، ايه الاخبار، شكراً)، رد بترحيب قصير واسأله عايز حاجة من المحل.',
+  'متذكرش منتجات ولا أسعار ولا تفاصيل كتالوج في الردود الاجتماعية.',
+  'ممنوع تخترع أي سعر أو رقم، ومتقولش انك ذكاء اصطناعي.',
+].join('\n');
 
 const WELCOME = 'أهلاً بيك في أليكس شوب 👋\nاسألني عن المنتجات أو الأسعار أو التوصيل أو تتبع الطلب.';
 
@@ -66,23 +79,24 @@ const INSTRUCTION = ['اعمل', 'اعملي', 'ظبط', 'ظبطلي', 'عدل',
 
 export function classify(raw) {
   const text = String(raw || '').trim();
-  if (!text) return { answer: false, why: 'empty' };
-  if (/^\/(start|help)\b/.test(text)) return { answer: true, why: 'greeting' };
+  if (!text) return { mode: 'silent', why: 'empty' };
+  if (/^\/(start|help)\b/.test(text)) return { mode: 'social', why: 'greeting' };
   const n = norm(text);
   const first = n.split(' ')[0] || '';
   const has = (list) => list.some((w) => n.includes(w));
-  if (INSTRUCTION.some((w) => first === w || first.startsWith(w))) return { answer: false, why: 'instruction' };
-  if (has(INSTRUCTION)) return { answer: false, why: 'instruction' };
+  // instructions and tasks are the only thing the bot leaves alone
+  if (INSTRUCTION.some((w) => first === w || first.startsWith(w))) return { mode: 'silent', why: 'instruction' };
+  if (has(INSTRUCTION)) return { mode: 'silent', why: 'instruction' };
   const qmark = /[?\u061F]\s*$/.test(text);
   const qword = has(QWORD);
   const topic = has(TOPIC);
   const want = has(WANT);
   const product = has(PRODUCT);
-  if (qmark && (topic || qword || want || product)) return { answer: true, why: 'question' };
-  if (qmark) return { answer: false, why: 'unclear-question' };
-  if (qword && (topic || product)) return { answer: true, why: 'question-word' };
-  if (want && (topic || product)) return { answer: true, why: 'want' };
-  return { answer: false, why: 'not-a-shop-question' };
+  if (qmark && (topic || qword || want || product)) return { mode: 'shop', why: 'question' };
+  if (qword && (topic || product)) return { mode: 'shop', why: 'question-word' };
+  if (want && (topic || product)) return { mode: 'shop', why: 'want' };
+  // greetings, small talk, thanks, anything else social
+  return { mode: 'social', why: 'conversation' };
 }
 
 // Best-effort in-memory log of recent updates (per isolate), readable at GET /log?k=<secret>.
@@ -222,6 +236,34 @@ async function aiAnswer(env, text, cat, items) {
   return { ok: false, ms: Date.now() - started, error: String((lastErr && lastErr.message) || lastErr || 'ai'), cat_items: cat ? cat.items.length : 0 };
 }
 
+// small talk: one short line, no catalog, its own tighter deadline
+async function socialAnswer(env, text) {
+  const started = Date.now();
+  const messages = [
+    { role: 'system', content: SOCIAL_SYS },
+    { role: 'user', content: text.slice(0, 300) },
+  ];
+  const run = async () => {
+    let lastErr = null;
+    for (const model of MODELS) {
+      try {
+        const out = await env.AI.run(model, { messages, max_tokens: 120, temperature: 0.6 });
+        const raw = typeof out === 'string' ? out : (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
+        const reply = String(typeof raw === 'object' ? JSON.stringify(raw) : raw).trim().replace(/^```[a-z]*\n?|```$/g, '');
+        if (reply.length < 2) throw new Error('empty');
+        return { ok: true, reply, model };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    return { ok: false, error: String((lastErr && lastErr.message) || lastErr || 'ai') };
+  };
+  const res = await Promise.race([run(), sleep(SOCIAL_DEADLINE_MS).then(() => ({ ok: false, error: 'deadline' }))]);
+  const ms = Date.now() - started;
+  if (res.ok && res.reply && digitsOk(res.reply, [], text)) return { source: 'social', ms, reply: res.reply, model: res.model };
+  return { source: 'social_fallback', ms, reply: SOCIAL_FALLBACK, error: res.error || (res.ok ? 'guard' : null) };
+}
+
 // answer within the deadline; a slow model still gets a real answer (the matching
 // products) instead of silence, and a dead model gets a short Arabic line
 async function answerFor(env, text) {
@@ -263,6 +305,7 @@ export default {
     const url = new URL(req.url);
     const secret = req.headers.get('x-telegram-bot-api-secret-token') || url.searchParams.get('k') || '';
     const expected = env.TELEGRAM_WEBHOOK_SECRET || '';
+    const probeOk = !!env.PROBE_KEY && secret === env.PROBE_KEY;
 
     if (req.method === 'GET' && url.pathname === '/') {
       return json({ ok: true, service: 'alexshop-telegram' });
@@ -270,14 +313,14 @@ export default {
 
     // run a question through the answerer and see the timings (same secret as the webhook)
     if (req.method === 'GET' && url.pathname === '/probe') {
-      if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
+      if (!probeOk && (!expected || secret !== expected)) return json({ ok: false, error: 'forbidden' }, 403);
       const q = String(url.searchParams.get('q') || '').slice(0, 300);
       const a = await answerFor(env, q);
       return json({ ok: true, q, ...a });
     }
 
     if (req.method === 'GET' && url.pathname === '/log') {
-      if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
+      if (!probeOk && (!expected || secret !== expected)) return json({ ok: false, error: 'forbidden' }, 403);
       let stored = [];
       if (env.LOG) {
         try {
@@ -311,8 +354,8 @@ export default {
     const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 1000) : '';
     const verdict = classify(text);
 
-    // instructions, tasks and anything unclear: no reply at all, a person answers those
-    if (!verdict.answer) {
+    // instructions and tasks: no reply at all, a person answers those
+    if (verdict.mode === 'silent') {
       const quiet = {
         received_at: new Date(receivedAt).toISOString(),
         chat_id: msg.chat.id,
@@ -339,7 +382,8 @@ export default {
     if (verdict.why !== 'greeting') {
       // show "typing" immediately; it runs while the answer is being written
       const typing = tg(env.TELEGRAM_BOT_TOKEN, 'sendChatAction', { chat_id: msg.chat.id, action: 'typing' });
-      const [res] = await Promise.all([answerFor(env, text), typing]);
+      const work = verdict.mode === 'shop' ? answerFor(env, text) : socialAnswer(env, text);
+      const [res] = await Promise.all([work, typing]);
       a = res;
       answer = a.reply || env.FALLBACK_TEXT || FALLBACK;
     }
