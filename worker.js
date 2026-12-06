@@ -225,6 +225,45 @@ async function handleTrack(req, env, opts) {
   return json(null);
 }
 
+// ---- admin gate: HTTP Basic Auth in front of /admin (VULN-07) ----
+const ADMIN_USER = 'youssef';
+const ADMIN_SHA256 = '797cfd8ca966291d81802124805905b695bbf3ccb6b718f89c61c1ca8fbc0c12'; // sha256 of the admin password; env.ADMIN_PASS overrides if set
+async function sha256hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function safeEq(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+const ADMIN_PATHS = new Set(['/admin', '/admin.html']);
+async function adminGate(req, env) {
+  const expected = (env && env.ADMIN_PASS) || '';
+  const hdr = req.headers.get('Authorization') || '';
+  let ok = false;
+  if (hdr.slice(0, 6) === 'Basic ') {
+    let dec = '';
+    try { dec = atob(hdr.slice(6)); } catch (e) { dec = ''; }
+    const i = dec.indexOf(':');
+    if (i > 0) {
+      const u = dec.slice(0, i), p = dec.slice(i + 1);
+      if (u === ADMIN_USER) ok = expected ? safeEq(p, expected) : safeEq(await sha256hex(p), ADMIN_SHA256);
+    }
+  }
+  if (ok) return null;
+  return new Response('Authentication required', {
+    status: 401,
+    headers: {
+      'WWW-Authenticate': 'Basic realm="Alex Shop Admin - sign in as youssef", charset="UTF-8"',
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store, private',
+      'X-Robots-Tag': 'noindex, nofollow, noarchive'
+    }
+  });
+}
+
 const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
@@ -237,6 +276,10 @@ export default {
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
+      if (ADMIN_PATHS.has(u.pathname)) {
+        const denied = await adminGate(req, env);
+        if (denied) return denied;
+      }
       const res = await env.ASSETS.fetch(req);
       if (OPS_PATHS.has(u.pathname)) {
         const h = new Headers(res.headers);

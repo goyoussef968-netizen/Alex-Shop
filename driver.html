@@ -60,7 +60,16 @@ main{max-width:720px;margin:0 auto;padding:16px}
 const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
 const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 // ============================================================
-const TOKEN_PARAM=new URLSearchParams(location.search).get('t')||'';
+const TOKEN_PARAM=(function(){
+ // التوكن بيتشال من شريط العنوان ويتحفظ في الجلسة، فالتحديث بيفضل شغال ومحدش بيشوفه في الهيستوري
+ var t='';try{t=new URLSearchParams(location.search).get('t')||''}catch(e){}
+ if(t){
+  try{sessionStorage.setItem('alexshop_driver_t',t)}catch(e){}
+  try{var u=new URL(location.href);u.searchParams.delete('t');history.replaceState(null,'',u.pathname+(u.search||'')+(u.hash||''))}catch(e){}
+  return t;
+ }
+ try{return sessionStorage.getItem('alexshop_driver_t')||''}catch(e){return ''}
+})();
 const app=document.getElementById('app');
 let DRIVER='',DUTY=true,busy=false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
