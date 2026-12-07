@@ -1131,7 +1131,7 @@ async function placeOrder(){
  try{
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/unsubscribe_email',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:t})});
   const d=await r.json().catch(()=>null);
-  m.textContent=(r.ok&&d&&d.ok)?'✓ تم إلغاء اشتراكك. مش هتوصلك عروض على الإيميل تاني.':'حصلت مشكلة — جرّب تاني بعد شوية.';
+  m.textContent=(r.ok&&d&&d.ok)?'✓ تم إلغاء اشتراكك. مش هتوصلك عروض ولا أخبار على الإيميل تاني. إيميلات طلبك (تأكيد الطلب وتحديثاته والتتبع) هتفضل توصلك زي ما هي.':'حصلت مشكلة — جرّب تاني بعد شوية.';
   if(r.ok&&d&&d.ok){try{localStorage.setItem('alexshop_mk','0')}catch(e){}}
  }catch(e){m.textContent='حصلت مشكلة في الاتصال — جرّب تاني.'}
  b.style.display='inline-block';
