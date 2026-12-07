@@ -487,6 +487,353 @@ const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/dri
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
 const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
+// ===== صفحات المحلات والمنتجات المولّدة على السيرفر (SEO) =====
+// جوجل مش بيفهرس تطبيق صفحة واحدة براوتينج بالهاش (#s=...)، فالوركر بيرسم هنا صفحة HTML عادية
+// لكل محل ولكل منتج، من نفس صفوف Supabase اللي الموقع بيقرا منها وقت الطلب نفسه.
+// الصفحات دي HTML و CSS بس، من غير أي سكربت، عشان الـ CSP الصارم يفضل زي ما هو.
+const SITE = 'https://alex-shop.alexeg.workers.dev';
+const PAGE_CACHE = 'public, max-age=300, stale-while-revalidate=600';
+const SEO_SEC = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), payment=(), geolocation=(self)',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+};
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const m2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const fmtM = n => String(m2(n));
+const price2 = n => m2(n).toFixed(2);
+const ldTag = o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
+
+const SEO_CSS = "*{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',system-ui,sans-serif}" +
+":root{--bg:#0e0f12;--card:#17191e;--card2:#101114;--text:#f2ede3;--muted:#96907f;--gold:#d4af37;--gold2:#f5d67b;--golddk:#1a1505;--border:rgba(212,175,55,.18);--border2:rgba(212,175,55,.4)}" +
+"body{background:var(--bg);color:var(--text);line-height:1.8;-webkit-text-size-adjust:100%}" +
+"a{color:inherit;text-decoration:none}" +
+"header{position:sticky;top:0;z-index:5;background:rgba(14,15,18,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}" +
+"header .w{max-width:720px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}" +
+".brand{font-family:'El Messiri',serif;font-weight:700;font-size:1.15rem;background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}" +
+"header .hbtn{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk);border-radius:999px;padding:8px 16px;font-weight:800;font-size:.82rem;min-height:38px;display:inline-flex;align-items:center}" +
+"main{max-width:720px;margin:0 auto;padding:16px 16px 60px}" +
+".bc{font-size:.76rem;color:var(--muted);margin-bottom:12px;line-height:1.9}" +
+".bc a{color:var(--gold)}" +
+"h1{font-family:'El Messiri',serif;font-size:1.4rem;line-height:1.5;display:flex;align-items:center;gap:10px;flex-wrap:wrap}" +
+"h1 img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--border);flex:none}" +
+".sub{color:var(--muted);font-size:.84rem;margin-top:6px}" +
+".sub .mi{white-space:nowrap}" +
+".cta{display:block;text-align:center;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--golddk);font-weight:800;border-radius:999px;padding:13px 18px;margin:16px 0;font-size:.95rem;min-height:48px;line-height:1.6}" +
+"h2{font-family:'El Messiri',serif;font-size:1.05rem;color:var(--gold2);margin:22px 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}" +
+"h2 small{font-family:'Cairo';font-size:.75rem;color:var(--muted);font-weight:400}" +
+"ul.prods{list-style:none;display:grid;gap:10px}" +
+"ul.prods a{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px}" +
+"ul.prods img{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:var(--card2)}" +
+".ph{width:64px;height:64px;border-radius:12px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:1.4rem;opacity:.55;flex:none}" +
+".n{font-weight:700;font-size:.92rem;display:block;line-height:1.6}" +
+".u{font-size:.75rem;color:var(--muted);display:block}" +
+".pr{margin-inline-start:auto;text-align:left;flex:none}" +
+".pr b{color:var(--gold2);font-size:.95rem;display:block;white-space:nowrap}" +
+".pr s{color:var(--muted);font-size:.75rem;display:block;white-space:nowrap}" +
+".oos{opacity:.6}" +
+".oosb{color:#f87171;font-size:.72rem;font-weight:700;display:block}" +
+".pdet{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;text-align:center}" +
+".pdet img{width:100%;max-width:280px;height:auto;border-radius:16px;margin:0 auto 12px;display:block}" +
+".pdet .price{font-size:1.35rem;color:var(--gold2);font-weight:800;margin:8px 0}" +
+".pdet .price s{font-size:.9rem;color:var(--muted);font-weight:400;margin-inline-start:8px}" +
+".pdet .st{color:var(--muted);font-size:.85rem}" +
+".chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 0}" +
+".chips span{font-size:.74rem;font-weight:700;color:var(--gold2);border:1px solid var(--border2);background:rgba(212,175,55,.07);border-radius:999px;padding:5px 12px}" +
+".note{color:var(--muted);font-size:.78rem;margin-top:18px;line-height:1.9}" +
+"footer{border-top:1px solid var(--border);margin-top:24px;padding:16px;text-align:center;color:var(--muted);font-size:.78rem}" +
+"footer a{color:var(--gold);margin:0 6px}" +
+"a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}";
+
+// ---- بيانات المحلات والمنتجات: نفس المصدر اللي الموقع بيقرا منه، بيتقرا وقت كل طلب ----
+async function seoStores(req, env) {
+  const [sr, or] = await Promise.all([
+    fetch(SB + '/rest/v1/stores?select=id,name,cat,icon,delivery_time,min_order,open_from,open_to,delivery_fee,products&order=name', {
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cf: { cacheTtl: 60, cacheEverything: true }
+    }),
+    fetch(SB + '/rest/v1/rpc/get_offers', {
+      method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: '{}'
+    }).catch(() => null)
+  ]);
+  if (!sr.ok) throw new Error('catalog');
+  const rows = await sr.json();
+  if (!Array.isArray(rows)) throw new Error('catalog');
+  let offers = [];
+  try { const j = or && or.ok ? await or.json() : null; if (Array.isArray(j)) offers = j; } catch (e) {}
+  let manifest = {};
+  try {
+    const mr = await env.ASSETS.fetch(new URL('/images-manifest.json', req.url).toString());
+    if (mr.ok) { const j = await mr.json(); if (j && typeof j === 'object') manifest = j; }
+  } catch (e) {}
+  const now = Date.now();
+  const out = [];
+  for (const s of rows) {
+    if (!s || !s.id) continue;
+    const ps = [];
+    for (const p of (s.products || [])) {
+      if (!p || !p.id || !p.name || !(Number(p.price) > 0)) continue;
+      const pid = s.id + '/' + p.id;
+      const item = {
+        id: String(p.id), name: String(p.name), unit: String(p.unit || ''), cat: String(p.cat || ''),
+        price: Number(p.price), old: null, ends: null, oos: !!p.oos, img: String(manifest[pid] || '')
+      };
+      // نفس قاعدة العروض اللي الموقع بيعرضها: العرض ساري وبسعر أقل من الأصلي
+      for (const o of offers) {
+        if (!o || o.store_id !== s.id || o.product_id !== p.id) continue;
+        const end = new Date(o.ends_at).getTime(), op = Number(o.offer_price);
+        if (end > now && op > 0 && op < item.price) { item.old = item.price; item.price = m2(op); item.ends = o.ends_at; }
+      }
+      ps.push(item);
+    }
+    const feeRaw = s.delivery_fee;
+    out.push({
+      id: String(s.id), name: String(s.name || ''), cat: String(s.cat || ''), icon: String(s.icon || ''),
+      time: String(s.delivery_time || ''), min: Number(s.min_order) || 0,
+      fee: (feeRaw === null || feeRaw === undefined || feeRaw === '') ? 20 : Number(feeRaw),
+      from: s.open_from || null, to: s.open_to || null, products: ps
+    });
+  }
+  return out;
+}
+
+function hmMin(v) { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? (+m[1]) * 60 + (+m[2]) : -1; }
+function cairoMin() {
+  try {
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+    return (+p.find(x => x.type === 'hour').value % 24) * 60 + (+p.find(x => x.type === 'minute').value);
+  } catch (e) { return -1; }
+}
+function openNow(s) {
+  const f = hmMin(s.from), t = hmMin(s.to);
+  if (f < 0 || t < 0 || f === t) return true;
+  const n = cairoMin();
+  if (n < 0) return true;
+  return f < t ? (n >= f && n < t) : (n >= f || n < t);
+}
+function hoursLine(s) {
+  const f = hmMin(s.from), t = hmMin(s.to);
+  if (f < 0 || t < 0 || f === t) return 'شغال طول اليوم';
+  const a = String(s.from).slice(0, 5), b = String(s.to).slice(0, 5);
+  return openNow(s) ? ('مفتوح دلوقتي · من ' + a + ' لـ ' + b + ' بتوقيت القاهرة') : ('مقفول دلوقتي · بيفتح ' + a + ' بتوقيت القاهرة');
+}
+
+function seoShell(o) {
+  return '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="UTF-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    '<title>' + esc(o.title) + '</title>\n' +
+    '<meta name="description" content="' + esc(o.desc) + '">\n' +
+    '<meta name="robots" content="index,follow">\n' +
+    '<link rel="canonical" href="' + esc(o.canonical) + '">\n' +
+    '<meta property="og:type" content="website">\n' +
+    '<meta property="og:site_name" content="أليكس شوب — Alex Shop">\n' +
+    '<meta property="og:locale" content="ar_EG">\n' +
+    '<meta property="og:title" content="' + esc(o.title) + '">\n' +
+    '<meta property="og:description" content="' + esc(o.desc) + '">\n' +
+    '<meta property="og:url" content="' + esc(o.canonical) + '">\n' +
+    '<meta property="og:image" content="' + SITE + '/og-image.jpg">\n' +
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">\n' +
+    '<link rel="icon" type="image/png" sizes="512x512" href="/brand-icon-512.png">\n' +
+    '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">\n' +
+    '<meta name="theme-color" content="#0e0f12">\n' +
+    '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet">\n' +
+    '<style>' + SEO_CSS + '</style>\n' + (o.jsonld || []).map(ldTag).join('\n') + '\n</head>\n<body>\n' + o.body + '\n</body>\n</html>\n';
+}
+function seoHead(cta) {
+  return '<header><div class="w"><a class="brand" href="/">أليكس شوب</a><a class="hbtn" href="' + esc(cta) + '">اطلب من الموقع</a></div></header>';
+}
+function seoFoot() {
+  return '<footer>أليكس شوب · توصيل بقالة ومحلات العجمي، الإسكندرية<br><a href="/">الموقع</a><a href="/help">المساعدة</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط</a></footer>';
+}
+function seoPage(o, status) {
+  return new Response(seoShell(o), {
+    status: status || 200,
+    headers: Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': status && status !== 200 ? 'no-store' : PAGE_CACHE }, SEO_SEC)
+  });
+}
+function seoNotFound() {
+  return seoPage({
+    title: 'الصفحة مش موجودة | أليكس شوب',
+    desc: 'الصفحة دي مش موجودة على أليكس شوب.',
+    canonical: SITE + '/',
+    body: seoHead('/') + '<main><h1>الصفحة مش موجودة</h1><p class="sub">يمكن المحل أو المنتج ده اتشال أو الرابط قديم.</p><a class="cta" href="/">ارجع لصفحة المحلات</a></main>' + seoFoot()
+  }, 404);
+}
+function seoError() {
+  return seoPage({
+    title: 'جرب تاني بعد شوية | أليكس شوب',
+    desc: 'مش قادرين نجيب بيانات المحلات دلوقتي.',
+    canonical: SITE + '/',
+    body: seoHead('/') + '<main><h1>جرب تاني بعد شوية</h1><p class="sub">مش قادرين نجيب بيانات المحلات دلوقتي.</p><a class="cta" href="/">ارجع لصفحة المحلات</a></main>' + seoFoot()
+  }, 503);
+}
+
+function storePath(s) { return '/s/' + encodeURIComponent(s.id); }
+function prodPath(s, p) { return '/p/' + encodeURIComponent(s.id) + '/' + encodeURIComponent(p.id); }
+function absPath(p) { return SITE + p; }
+function imgUrl(file) { return /^https?:/i.test(file) ? file : SITE + '/' + String(file).replace(/^\/+/, ''); }
+function storeUrl(s) { return absPath(storePath(s)); }
+
+function storePageBody(s) {
+  const open = openNow(s);
+  const cats = [];
+  for (const p of s.products) { const c = p.cat || 'منتجات تانية'; if (cats.indexOf(c) < 0) cats.push(c); }
+  let h = seoHead('/#s=' + encodeURIComponent(s.id));
+  h += '<main>';
+  h += '<nav class="bc" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › ' + esc(s.name) + '</nav>';
+  h += '<h1>' + (s.icon ? '<img src="/' + esc(s.icon) + '" alt="' + esc(s.name) + '" width="44" height="44">' : '') + esc(s.name) + '</h1>';
+  h += '<p class="sub"><span class="mi">' + esc(s.cat) + '</span>' + (s.time ? ' · <span class="mi">⏱ ' + esc(s.time) + '</span>' : '') + ' · <span class="mi">حد أدنى ' + fmtM(s.min) + ' ج</span> · <span class="mi">توصيل ' + fmtM(s.fee) + ' ج</span></p>';
+  h += '<p class="sub">' + esc(hoursLine(s)) + '</p>';
+  h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب من ' + esc(s.name) + ' على أليكس شوب</a>';
+  h += '<p class="note">عدد المنتجات المعروضة دلوقتي: ' + s.products.length + ' منتج. التوصيل داخل العجمي، الإسكندرية، والدفع كاش عند الاستلام أو فودافون كاش.</p>';
+  for (const c of cats) {
+    const list = s.products.filter(p => (p.cat || 'منتجات تانية') === c);
+    h += '<h2>' + esc(c) + ' <small>(' + list.length + ' منتج)</small></h2><ul class="prods">';
+    for (const p of list) {
+      h += '<li><a href="' + esc(prodPath(s, p)) + '"' + (p.oos ? ' class="oos"' : '') + '>' +
+        (p.img ? '<img src="/' + esc(p.img) + '" alt="' + esc(p.name) + '" loading="lazy" width="64" height="64">' : '<span class="ph" aria-hidden="true">🛍</span>') +
+        '<span><span class="n">' + esc(p.name) + '</span><span class="u">' + esc(p.unit) + '</span></span>' +
+        '<span class="pr">' + (p.old ? '<s>' + fmtM(p.old) + ' ج</s>' : '') + '<b>' + fmtM(p.price) + ' ج</b>' + (p.oos ? '<span class="oosb">نفد حالياً</span>' : '') + '</span>' +
+        '</a></li>';
+    }
+    h += '</ul>';
+  }
+  h += '<p class="note">الأسعار والتوفر بيتقرأوا من بيانات المحل نفسها وقت فتح الصفحة، وبيتحدّثوا مع الموقع. لو منتج نفد أو السعر اتغير، الموقع هو المرجع النهائي وقت الطلب.</p>';
+  h += '</main>' + seoFoot();
+  return h;
+}
+
+function storeJsonLd(s) {
+  const items = s.products.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: absPath(prodPath(s, p)), name: p.name }));
+  return [
+    {
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'أليكس شوب', item: SITE + '/' },
+        { '@type': 'ListItem', position: 2, name: s.name, item: storeUrl(s) }
+      ]
+    },
+    {
+      '@context': 'https://schema.org', '@type': 'ItemList',
+      name: 'منتجات ' + s.name + ' على أليكس شوب',
+      numberOfItems: s.products.length,
+      itemListOrder: 'https://schema.org/ItemListUnordered',
+      itemListElement: items
+    }
+  ];
+}
+
+function productPageBody(s, p) {
+  const sim = s.products.filter(x => x.id !== p.id && ((p.cat && x.cat === p.cat) || !p.cat)).slice(0, 6);
+  let h = seoHead('/#s=' + encodeURIComponent(s.id));
+  h += '<main>';
+  h += '<nav class="bc" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › <a href="' + esc(storePath(s)) + '">' + esc(s.name) + '</a> › ' + esc(p.name) + '</nav>';
+  h += '<div class="pdet">';
+  h += p.img ? '<img src="/' + esc(p.img) + '" alt="' + esc(p.name) + '" width="280">' : '<div class="ph" style="width:100%;max-width:280px;height:180px;margin:0 auto 12px;border-radius:16px;font-size:2.6rem">🛍</div>';
+  h += '<h1 style="justify-content:center">' + esc(p.name) + '</h1>';
+  h += '<p class="st">' + esc(p.unit) + ' · <a href="' + esc(storePath(s)) + '" style="color:var(--gold)">' + esc(s.name) + '</a></p>';
+  h += '<div class="price">' + fmtM(p.price) + ' ج' + (p.old ? '<s>' + fmtM(p.old) + ' ج</s>' : '') + '</div>';
+  h += '<p class="st">' + (p.oos ? 'نفد حالياً' : 'متوفر للطلب') + ' · ' + esc(hoursLine(s)) + '</p>';
+  h += '<div class="chips"><span>توصيل العجمي</span><span>كاش أو فودافون كاش</span>' + (s.time ? '<span>⏱ ' + esc(s.time) + '</span>' : '') + '</div>';
+  h += '</div>';
+  h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب ' + esc(p.name) + ' من ' + esc(s.name) + '</a>';
+  if (sim.length) {
+    h += '<h2>من نفس القسم في ' + esc(s.name) + '</h2><ul class="prods">';
+    for (const x of sim) {
+      h += '<li><a href="' + esc(prodPath(s, x)) + '">' +
+        (x.img ? '<img src="/' + esc(x.img) + '" alt="' + esc(x.name) + '" loading="lazy" width="64" height="64">' : '<span class="ph" aria-hidden="true">🛍</span>') +
+        '<span><span class="n">' + esc(x.name) + '</span><span class="u">' + esc(x.unit) + '</span></span>' +
+        '<span class="pr">' + (x.old ? '<s>' + fmtM(x.old) + ' ج</s>' : '') + '<b>' + fmtM(x.price) + ' ج</b></span></a></li>';
+    }
+    h += '</ul>';
+  }
+  h += '<p class="note">السعر والتوفر من بيانات ' + esc(s.name) + ' نفسها وقت فتح الصفحة. التوصيل داخل العجمي، الإسكندرية.</p>';
+  h += '</main>' + seoFoot();
+  return h;
+}
+
+function productJsonLd(s, p) {
+  const url = absPath(prodPath(s, p));
+  const offer = {
+    '@type': 'Offer',
+    url: url,
+    priceCurrency: 'EGP',
+    price: price2(p.price),
+    availability: p.oos ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+    itemCondition: 'https://schema.org/NewCondition',
+    seller: { '@type': 'Organization', name: s.name }
+  };
+  if (p.ends) { const d = new Date(p.ends); if (!isNaN(d.getTime())) offer.priceValidUntil = d.toISOString().slice(0, 10); }
+  const prod = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    sku: s.id + '/' + p.id,
+    description: p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' على أليكس شوب، توصيل داخل العجمي، الإسكندرية.',
+    offers: offer
+  };
+  if (p.cat) prod.category = p.cat;
+  if (p.img) prod.image = [imgUrl(p.img)];
+  return [
+    {
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'أليكس شوب', item: SITE + '/' },
+        { '@type': 'ListItem', position: 2, name: s.name, item: storeUrl(s) },
+        { '@type': 'ListItem', position: 3, name: p.name, item: url }
+      ]
+    },
+    prod
+  ];
+}
+
+async function handleStorePage(req, env, id) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
+  let stores;
+  try { stores = await seoStores(req, env); } catch (e) { return seoError(); }
+  const s = stores.filter(x => x.id === id)[0];
+  if (!s) return seoNotFound();
+  const prices = s.products.map(p => p.price).filter(n => n > 0);
+  const low = prices.length ? Math.min.apply(null, prices) : 0;
+  const title = s.name + (s.cat ? ' — ' + s.cat : '') + ' | أليكس شوب العجمي';
+  const desc = 'اطلب ' + s.cat + ' من ' + s.name + ' في العجمي، الإسكندرية عبر أليكس شوب. ' + s.products.length +
+    ' منتج معروض' + (low ? ' بأسعار من ' + fmtM(low) + ' ج' : '') + '، والتوصيل لحد باب البيت. الدفع كاش عند الاستلام أو فودافون كاش.';
+  return seoPage({ title: title, desc: desc, canonical: storeUrl(s), body: storePageBody(s), jsonld: storeJsonLd(s) });
+}
+
+async function handleProductPage(req, env, sid, pid) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
+  let stores;
+  try { stores = await seoStores(req, env); } catch (e) { return seoError(); }
+  const s = stores.filter(x => x.id === sid)[0];
+  if (!s) return seoNotFound();
+  const p = s.products.filter(x => x.id === pid)[0];
+  if (!p) return seoNotFound();
+  const title = p.name + (p.unit ? ' — ' + p.unit : '') + ' من ' + s.name + ' | أليكس شوب';
+  const desc = p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' بسعر ' + fmtM(p.price) + ' ج على أليكس شوب، توصيل داخل العجمي، الإسكندرية.' + (p.oos ? ' نفد حالياً.' : '');
+  return seoPage({ title: title, desc: desc, canonical: absPath(prodPath(s, p)), body: productPageBody(s, p), jsonld: productJsonLd(s, p) });
+}
+
+async function handleSitemap(req, env) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
+  let stores;
+  try { stores = await seoStores(req, env); } catch (e) { return env.ASSETS.fetch(req); }
+  const urls = [SITE + '/', SITE + '/help', SITE + '/privacy', SITE + '/terms'];
+  for (const s of stores) {
+    urls.push(storeUrl(s));
+    for (const p of s.products) urls.push(absPath(prodPath(s, p)));
+  }
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map(u => '  <url><loc>' + esc(u) + '</loc></url>').join('\n') + '\n</urlset>\n';
+  return new Response(xml, {
+    status: 200,
+    headers: Object.assign({ 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': PAGE_CACHE }, SEO_SEC)
+  });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
@@ -498,6 +845,11 @@ export default {
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
+      if (u.pathname === '/sitemap.xml') return await handleSitemap(req, env);
+      const seoStore = /^\/s\/([A-Za-z0-9_-]{1,40})\/?$/.exec(u.pathname);
+      if (seoStore) return await handleStorePage(req, env, seoStore[1]);
+      const seoProd = /^\/p\/([A-Za-z0-9_-]{1,40})\/([A-Za-z0-9_-]{1,60})\/?$/.exec(u.pathname);
+      if (seoProd) return await handleProductPage(req, env, seoProd[1], seoProd[2]);
       if (ADMIN_GATE && ADMIN_PATHS.has(u.pathname)) {
         const denied = await adminGate(req, env);
         if (denied) return denied;
