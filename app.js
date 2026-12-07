@@ -118,7 +118,7 @@ function rcCard(s,p,pid,why){
   <div class="rw">${why}</div><div class="rn">${esc(p.name)}</div>
   <div class="rp">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
   ${p.ends?`<div class="rw cd" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}
-  <button class="addbtn" data-c="qAdd" data-a1="${pid}">ضيف</button></div>`;
+  ${isExtStore(s)?extTagHtml(s):`<button class="addbtn" data-c="qAdd" data-a1="${pid}">ضيف</button>`}</div>`;
 }
 function strip(title,rows){return rows.length?`<div class="sec"><h2>${title}</h2></div><div class="hscroll">`+rows.map(r=>rcCard(r.s,r.p,r.pid,r.why)).join('')+`</div>`:''}
 function offersHtml(){
@@ -266,15 +266,22 @@ function refreshMini(){
 }
 function popQ(pid){requestAnimationFrame(()=>{document.querySelectorAll('[data-pid="'+pid+'"] .q').forEach(e=>e.classList.add('pop'))})}
 function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="🏪">';return esc(i||'🏪')}
+// المحلات اللي الطلب فيها بيتم على موقعها الرسمي (كارفور دلوقتي): stores.external_url هو المصدر الوحيد.
+function isExtStore(s){return !!(s&&s.ext)}
+function extHostOf(s){try{return new URL(s.ext).hostname.replace(/^www\./,'')}catch(e){return 'الموقع الرسمي'}}
+function extBoxHtml(s){return `<div style="background:rgba(212,175,55,.07);border:1px solid rgba(212,175,55,.4);border-radius:16px;padding:14px;margin:12px 0;font-size:.86rem;line-height:1.9"><b style="color:var(--gold);display:block;margin-bottom:4px">الطلب من ${esc(s.name)} بيتم على موقع ${esc(s.name)} الرسمي</b><div>أليكس شوب مش بيوصّل طلبات ${esc(s.name)}. اضغط الزرار وهتكمّل طلبك على ${esc(extHostOf(s))}.</div><div>الأسعار اللي تحت هي أسعار ${esc(s.name)} المعلنة، وبتتحدّث مع كتالوج أليكس شوب.</div></div>`}
+function extCtaHtml(s){return `<a class="bigbtn" href="${esc(s.ext)}" target="_blank" rel="noopener noreferrer"><span class="ic">🛒</span><span><div class="t">اطلب من موقع ${esc(s.name)} الرسمي</div><div class="d">هتكمّل على ${esc(extHostOf(s))}</div></span></a>`}
+function extTagHtml(s){return `<a class="addbtn" href="${esc(s.ext)}" target="_blank" rel="noopener noreferrer">موقع ${esc(s.name)}</a>`}
 function normAr(x){return String(x||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function prodCard(s,p){
  const pid=s.id+'/'+p.id,q=cartQty(pid);
+ const act=isExtStore(s)?extTagHtml(s):(q===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:q===0?`<button class="addbtn" data-c="addToCart" data-a1="${pid}">ضيف</button>`
+   :`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`);
  return `<div class="prod${p.oos?' oos':''}" data-pid="${pid}">
   ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" data-c="imgFallback" data-a1="pimg ph">`:'<div class="pimg ph">🛍</div>'}
   <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" data-c="toggleWish" data-a1="${pid}" data-a2="@event">${isWish(pid)?'♥':'♡'}</button>
   <div class="info"><div class="name" style="cursor:pointer" data-c="openProd" data-a1="${pid}" data-a2="@event">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
-  ${q===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:q===0?`<button class="addbtn" data-c="addToCart" data-a1="${pid}">ضيف</button>`
-   :`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`}
+  ${act}
  </div>`}
 function searchBox(){return `<div class="sbox"><span class="si">🔍</span><input id="sq" type="search" autocomplete="off" placeholder="دوّر على منتج..." value="${esc(SEARCHQ)}" data-on="input" data-c="doSearch" data-a1="@val"></div><div id="sres"></div>`}
 function doSearch(v,keep){
@@ -295,9 +302,9 @@ function doSearch(v,keep){
   return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" data-c="removeSelf">`:''}
    <div class="inf"><div class="n">${esc(p.name)}</div><div class="m">${esc(s.name)} · ${esc(p.unit||'')}</div></div>
    <div class="pr">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
-   ${qn===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:qn===0?`<button class="addbtn" data-c="qAdd" data-a1="${pid}">ضيف</button>`:`<div class="stepper"><button data-c="qAdd" data-a1="${pid}">+</button><span class="q">${qn}</span><button data-c="qDec" data-a1="${pid}">−</button></div>`}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
+   ${isExtStore(s)?extTagHtml(s):(qn===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:qn===0?`<button class="addbtn" data-c="qAdd" data-a1="${pid}">ضيف</button>`:`<div class="stepper"><button data-c="qAdd" data-a1="${pid}">+</button><span class="q">${qn}</span><button data-c="qDec" data-a1="${pid}">−</button></div>`)}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
 }
-function qAdd(pid){if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
+function qAdd(pid){const _eq=findProd(pid);if(_eq&&_eq.ext){toast('الطلب من '+_eq.storeName+' بيتم على موقع '+_eq.storeName+' الرسمي');return}if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
 function qDec(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);refreshMini();doSearch(SEARCHQ,true)}
 function trustStrip(){
  const wa=(typeof SUPPORT_WA!=='undefined'&&SUPPORT_WA)?`<a class="tc" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ti">💬</span>دعم واتساب<small>بنرد عليك</small></a>`:'';
@@ -314,7 +321,7 @@ async function loadStores(){
   if(!r.ok)throw 0;
   const d=await r.json();
   LOADING=false;
-  if(d.length)STORES=d.map(x=>({id:x.id,name:x.name,cat:x.cat,icon:x.icon,time:x.delivery_time,min:x.min_order,from:x.open_from||null,to:x.open_to||null,dfee:(x.delivery_fee===null||x.delivery_fee===undefined)?null:Number(x.delivery_fee),products:x.products||[]}));
+  if(d.length)STORES=d.map(x=>{const ex=(x.external_url||'').trim()||null;return{id:x.id,name:x.name,cat:x.cat,icon:x.icon,ext:ex,time:ex?'':x.delivery_time,min:x.min_order,from:x.open_from||null,to:x.open_to||null,dfee:(x.delivery_fee===null||x.delivery_fee===undefined)?null:Number(x.delivery_fee),products:x.products||[]}});
   try{const mr=await fetch('images-manifest.json');if(mr.ok)IMGMAP=await mr.json()}catch(e){}
  }catch(e){LOADING=false}
  LOADING=false;
@@ -326,9 +333,9 @@ function getStores(){return STORES}
 function getCart(){try{return JSON.parse(localStorage.getItem(K_CART))||[]}catch(e){return[]}}
 function setCart(c){localStorage.setItem(K_CART,JSON.stringify(c));updateCount()}
 function updateCount(){document.getElementById('cartCount').textContent=getCart().reduce((a,i)=>a+i.qty,0)}
-function findProd(pid){for(const s of getStores())for(const p of s.products)if(s.id+'/'+p.id===pid)return{...p,storeId:s.id,storeName:s.name};return null}
+function findProd(pid){for(const s of getStores())for(const p of s.products)if(s.id+'/'+p.id===pid)return{...p,storeId:s.id,storeName:s.name,ext:s.ext||null};return null}
 function isOos(pid){const p=findProd(pid);return !!(p&&p.oos)}
-function addToCart(pid){if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);render();if(state.view==='store'||state.view==='home'){const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();popQ(pid)}}
+function addToCart(pid){const _ep=findProd(pid);if(_ep&&_ep.ext){toast('الطلب من '+_ep.storeName+' بيتم على موقع '+_ep.storeName+' الرسمي');return}if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);render();if(state.view==='store'||state.view==='home'){const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();popQ(pid)}}
 function decCart(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);render()}
 function cartQty(pid){const f=getCart().find(i=>i.id===pid);return f?f.qty:0}
 function storeFee(s){return(s&&typeof s.dfee==='number')?s.dfee:20}
@@ -340,7 +347,7 @@ function storeOpenNow(s){if(!s||!s.from||!s.to)return true;const f=hm(s.from),t=
 function lbl12(t){const m=hm(t),h=Math.floor(m/60),mm=m%60,ap=h>=12?'م':'ص',h12=h%12||12;return h12+(mm?':'+_pad(mm):'')+' '+ap}
 function hoursBadge(s){if(!s.from||!s.to||hm(s.from)===hm(s.to))return'';return storeOpenNow(s)?'<span class="badge open">مفتوح لحد '+lbl12(s.to)+'</span>':'<span class="badge closed">مقفول دلوقتي · بيفتح '+lbl12(s.from)+'</span>'}
 function cartByStore(){const o={};for(const i of getCart()){const p=findProd(i.id);if(!p)continue;(o[p.storeId]=o[p.storeId]||{sub:0,name:p.storeName}).sub+=p.price*i.qty}return o}
-function cartIssues(){const out=[];for(const i of getCart()){const p=findProd(i.id);if(p&&p.oos)out.push({t:'oos',msg:'🚫 '+p.name+' ('+p.storeName+') نفد حالياً. شيله من السلة عشان تكمّل.'})}const bs=cartByStore();for(const id of Object.keys(bs)){const s=getStores().find(x=>x.id===id);if(!s)continue;if(!storeOpenNow(s))out.push({t:'closed',msg:'🔒 '+s.name+' مقفول دلوقتي'+(s.from?' وبيفتح '+lbl12(s.from):'')+'. شيل منتجاته من السلة عشان تكمّل.'});const mn=Number(s.min)||0;if(mn>0&&m2(bs[id].sub)<mn)out.push({t:'min',msg:'الحد الأدنى في '+s.name+' '+fmtM(mn)+' ج. فاضل '+fmtM(m2(mn-bs[id].sub))+' ج.'})}return out}
+function cartIssues(){const out=[];for(const i of getCart()){const p=findProd(i.id);if(p&&p.ext){out.push({t:'ext',msg:'منتجات '+p.storeName+' بتتطلب من موقع '+p.storeName+' الرسمي — شيلها من السلة عشان تكمّل.'});continue}if(p&&p.oos)out.push({t:'oos',msg:'🚫 '+p.name+' ('+p.storeName+') نفد حالياً. شيله من السلة عشان تكمّل.'})}const bs=cartByStore();for(const id of Object.keys(bs)){const s=getStores().find(x=>x.id===id);if(!s)continue;if(!storeOpenNow(s))out.push({t:'closed',msg:'🔒 '+s.name+' مقفول دلوقتي'+(s.from?' وبيفتح '+lbl12(s.from):'')+'. شيل منتجاته من السلة عشان تكمّل.'});const mn=Number(s.min)||0;if(mn>0&&m2(bs[id].sub)<mn)out.push({t:'min',msg:'الحد الأدنى في '+s.name+' '+fmtM(mn)+' ج. فاضل '+fmtM(m2(mn-bs[id].sub))+' ج.'})}return out}
 function cartIssuesHtml(){const is=cartIssues();const bs=Object.keys(cartByStore());let h=is.map(x=>'<div class="cissue">'+esc(x.msg)+'</div>').join('');const f=fee();if(bs.length>1)h+='<div class="cinfo">طلبك من '+bs.length+' محلات. رسوم التوصيل '+fmtM(f)+' ج للطلب كله (أعلى رسوم بين المحلات).</div>';return h}
 
 function getDisc(){try{return JSON.parse(localStorage.getItem(K_DISC))||null}catch(e){return null}}
@@ -399,10 +406,10 @@ function _render(){
   ${stores.length?searchBox():''}
   ${offersHtml()}
   <div class="sec"><h2>المحلات</h2></div>
-  ${stores.map(s=>`<div class="store${storeOpenNow(s)?'':' isclosed'}" data-c="go" data-a1="store" data-a2="${s.id}">
+  ${stores.map(s=>`<div class="store${(!isExtStore(s)&&!storeOpenNow(s))?' isclosed':''}" data-c="go" data-a1="store" data-a2="${s.id}">
    <div class="icon">${iconHtml(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
-   <div class="meta">${hoursBadge(s)}<span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span>${s.dfee!==null&&s.dfee!==undefined?'<span class="badge">توصيل '+(s.dfee?fmtM(s.dfee)+' ج':'مجاني')+'</span>':''}<span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
+   <div class="meta">${isExtStore(s)?`<span class="badge">🛒 الطلب من موقع ${esc(s.name)}</span>`:`${hoursBadge(s)}<span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span>${s.dfee!==null&&s.dfee!==undefined?'<span class="badge">توصيل '+(s.dfee?fmtM(s.dfee)+' ج':'مجاني')+'</span>':''}`}<span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
   </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
   ${recentHtml()}
   ${bestHtml()}
@@ -422,8 +429,9 @@ function _render(){
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ رجوع للمحلات</button>
   <div class="panel"><h2>${iconHtml(s,1)} ${esc(s.name)}</h2>
-  <div class="sub"><bdi>${esc(s.cat)}</bdi> · ⏱ <bdi>${esc(s.time)}</bdi> · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج</div>
-  <div>${hoursBadge(s)}</div><button class="shbtn" data-c="shareStore" data-a1="${s.id}">📤 شارك المحل على واتساب</button></div>
+  <div class="sub"><bdi>${esc(s.cat)}</bdi>${isExtStore(s)?'':` · ⏱ <bdi>${esc(s.time)}</bdi> · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج`}</div>
+  ${isExtStore(s)?'':`<div>${hoursBadge(s)}</div>`}<button class="shbtn" data-c="shareStore" data-a1="${s.id}">📤 شارك المحل على واتساب</button></div>
+  ${isExtStore(s)?extBoxHtml(s)+extCtaHtml(s):''}
   ${searchBox()}
   <div class="sortbar"><span class="lbl">ترتيب:</span>${[['','الافتراضي'],['asc','الأرخص'],['desc','الأغلى'],['off','العروض أولاً']].map(a=>`<button class="ctab${so===a[0]?' on':''}" data-c="setSort" data-a1="${s.id}" data-a2="${a[0]}">${a[1]}</button>`).join('')}</div>
   <div class="sortbar"><span class="lbl">السعر:</span>${PRICE_BUCKETS.map(a=>`<button class="ctab${(STOREPRICE[s.id]||'')===a[0]?' on':''}" data-c="setPrice" data-a1="${s.id}" data-a2="${a[0]}">${a[1]}</button>`).join('')}</div>
@@ -440,7 +448,7 @@ function _render(){
   <h2>${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</h2>
   <div class="sub">${esc(p.unit)} · من <b>${esc(st.name)}</b>${raw.cat?' · '+esc(raw.cat):''}</div>
   <div class="price" style="font-size:1.3rem;margin:10px 0">${p.old?`<s class="oldp">${fmtM(p.old)}</s> `:''}${fmtM(p.price)} ج</div>
-  ${q===0&&p.oos?'<button class="addbtn oosb" style="width:100%" disabled>نفد</button>':q===0?`<button class="addbtn" style="width:100%" data-c="addToCart" data-a1="${pid}">ضيف للسلة</button>`:`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`}
+  ${isExtStore(st)?extCtaHtml(st):(q===0&&p.oos?'<button class="addbtn oosb" style="width:100%" disabled>نفد</button>':q===0?`<button class="addbtn" style="width:100%" data-c="addToCart" data-a1="${pid}">ضيف للسلة</button>`:`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`)}
   </div>
   ${sim.length?`<h3 class="sech">منتجات شبه ده</h3>${sim.map(x=>prodCard(st,x)).join('')}`:''}`;
  }
@@ -448,13 +456,13 @@ function _render(){
   const c=getCart();let sub=0;
   const rows=c.map(i=>{const p=findProd(i.id);if(!p)return'';sub+=p.price*i.qty;
    return `<div class="row"><span class="nm">${esc(p.name)} <small style="color:var(--muted)">(${esc(p.storeName)})</small></span>
-   <div class="stepper"><button data-c="addToCart" data-a1="${i.id}">+</button><span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div>
+   <div class="stepper">${p.ext?'':`<button data-c="addToCart" data-a1="${i.id}">+</button>`}<span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div>
    <b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');
   sub=m2(sub);
   const d=getDisc();
   const disc=c.length?discAmount(sub):0;
   const tot=m2(Math.max(0,sub+(c.length?fee():0)-disc));
-  const grp=(()=>{const bs={};c.forEach(i=>{const p=findProd(i.id);if(!p)return;(bs[p.storeId]=bs[p.storeId]||{n:p.storeName,t:0,rs:[]}).t+=p.price*i.qty});const ids=Object.keys(bs);if(ids.length<2)return rows;return ids.map(id=>{const g=bs[id];const st=getStores().find(x=>x.id===id);const mn=Number(st&&st.min)||0;const miss=mn>g.t?Math.ceil(mn-g.t):0;const part=c.filter(i=>{const p=findProd(i.id);return p&&p.storeId===id}).map(i=>{const p=findProd(i.id);return `<div class="row"><span class="nm">${esc(p.name)}</span><div class="stepper"><button data-c="addToCart" data-a1="${i.id}">+</button><span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div><b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');return `<div class="cgrp"><div class="cgh"><b>🏪 ${esc(g.n)}</b><span>${fmtM(m2(g.t))} ج${miss?` · <em>ناقص ${miss} ج للحد الأدنى</em>`:''}</span></div>${part}</div>`}).join('')})();
+  const grp=(()=>{const bs={};c.forEach(i=>{const p=findProd(i.id);if(!p)return;(bs[p.storeId]=bs[p.storeId]||{n:p.storeName,t:0,rs:[]}).t+=p.price*i.qty});const ids=Object.keys(bs);if(ids.length<2)return rows;return ids.map(id=>{const g=bs[id];const st=getStores().find(x=>x.id===id);const mn=(st&&!isExtStore(st))?(Number(st.min)||0):0;const miss=mn>g.t?Math.ceil(mn-g.t):0;const part=c.filter(i=>{const p=findProd(i.id);return p&&p.storeId===id}).map(i=>{const p=findProd(i.id);return `<div class="row"><span class="nm">${esc(p.name)}</span><div class="stepper">${p.ext?'':`<button data-c="addToCart" data-a1="${i.id}">+</button>`}<span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div><b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');return `<div class="cgrp"><div class="cgh"><b>🏪 ${esc(g.n)}</b><span>${fmtM(m2(g.t))} ج${miss?` · <em>ناقص ${miss} ج للحد الأدنى</em>`:''}</span></div>${part}</div>`}).join('')})();
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ كمّل تسوّق</button>
   <div class="panel"><h2>🧺 السلة</h2>
@@ -1082,6 +1090,7 @@ async function placeOrder(){
     btn.disabled=false;btn.textContent='أكّد الطلب';
     if(/code_invalid|code_min_not_met/.test(em)){setDisc(null);alert(em.includes('code_min_not_met')?'كود الخصم ده لطلبات 350 ج أو أكتر من المنتجات':'كود الخصم ده مش شغال دلوقتي. شيله وكمّل الطلب.');go('cart');return}
     if(em.includes('out_of_stock')){alert('المنتج '+ed+' نفد حالياً. شيله من السلة وكمّل.');go('cart');return}
+    if(em.includes('store_external')){alert('منتجات '+ed+' بتتطلب من موقعه الرسمي. شيلها من السلة وكمّل.');go('cart');return}
     if(/store_closed|min_not_met/.test(em)){alert(em.includes('store_closed')?('المحل '+ed+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+ed.split('|')[0]+' '+(ed.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}
     if(em.includes('unknown_item')){alert('في منتج في السلة مش متاح دلوقتي. شيله من السلة وجرّب تاني.');go('cart');return}
     if(em.includes('empty_cart')){alert('السلة فاضية. اختار منتجات الأول.');go('cart');return}

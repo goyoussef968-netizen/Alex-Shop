@@ -544,6 +544,8 @@ const SEO_CSS = "*{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',
 ".chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 0}" +
 ".chips span{font-size:.74rem;font-weight:700;color:var(--gold2);border:1px solid var(--border2);background:rgba(212,175,55,.07);border-radius:999px;padding:5px 12px}" +
 ".note{color:var(--muted);font-size:.78rem;margin-top:18px;line-height:1.9}" +
+".extbox{background:var(--card);border:1px solid var(--border2);border-radius:16px;padding:14px;margin:14px 0;font-size:.86rem;line-height:1.9}" +
+".extbox b{color:var(--gold2);display:block;margin-bottom:4px}" +
 "footer{border-top:1px solid var(--border);margin-top:24px;padding:16px;text-align:center;color:var(--muted);font-size:.78rem}" +
 "footer a{color:var(--gold);margin:0 6px}" +
 "a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}";
@@ -551,7 +553,7 @@ const SEO_CSS = "*{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',
 // ---- بيانات المحلات والمنتجات: نفس المصدر اللي الموقع بيقرا منه، بيتقرا وقت كل طلب ----
 async function seoStores(req, env) {
   const [sr, or] = await Promise.all([
-    fetch(SB + '/rest/v1/stores?select=id,name,cat,icon,delivery_time,min_order,open_from,open_to,delivery_fee,products&order=name', {
+    fetch(SB + '/rest/v1/stores?select=id,name,cat,icon,delivery_time,min_order,open_from,open_to,delivery_fee,external_url,products&order=name', {
       headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cf: { cacheTtl: 60, cacheEverything: true }
     }),
     fetch(SB + '/rest/v1/rpc/get_offers', {
@@ -593,7 +595,7 @@ async function seoStores(req, env) {
       id: String(s.id), name: String(s.name || ''), cat: String(s.cat || ''), icon: String(s.icon || ''),
       time: String(s.delivery_time || ''), min: Number(s.min_order) || 0,
       fee: (feeRaw === null || feeRaw === undefined || feeRaw === '') ? 20 : Number(feeRaw),
-      from: s.open_from || null, to: s.open_to || null, products: ps
+      from: s.open_from || null, to: s.open_to || null, ext: String(s.external_url || ''), products: ps
     });
   }
   return out;
@@ -619,6 +621,11 @@ function hoursLine(s) {
   const a = String(s.from).slice(0, 5), b = String(s.to).slice(0, 5);
   return openNow(s) ? ('مفتوح دلوقتي · من ' + a + ' لـ ' + b + ' بتوقيت القاهرة') : ('مقفول دلوقتي · بيفتح ' + a + ' بتوقيت القاهرة');
 }
+// المحلات اللي الطلب فيها بيتم على موقعها الرسمي مش على أليكس شوب (كارفور دلوقتي).
+// المصدر الوحيد للحقيقة هو عمود stores.external_url، وهو نفسه اللي الموقع بيقراه في app.js.
+function extUrl(s) { return String((s && s.ext) || '').trim(); }
+function isExt(s) { return extUrl(s) !== ''; }
+function extHost(s) { try { return new URL(extUrl(s)).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 
 function seoShell(o) {
   return '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="UTF-8">\n' +
@@ -678,17 +685,24 @@ function imgUrl(file) { return /^https?:/i.test(file) ? file : SITE + '/' + Stri
 function storeUrl(s) { return absPath(storePath(s)); }
 
 function storePageBody(s) {
-  const open = openNow(s);
+  const ext = extUrl(s);
   const cats = [];
   for (const p of s.products) { const c = p.cat || 'منتجات تانية'; if (cats.indexOf(c) < 0) cats.push(c); }
-  let h = seoHead('/#s=' + encodeURIComponent(s.id));
+  let h = seoHead(ext || ('/#s=' + encodeURIComponent(s.id)));
   h += '<main>';
   h += '<nav class="bc" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › ' + esc(s.name) + '</nav>';
   h += '<h1>' + (s.icon ? '<img src="/' + esc(s.icon) + '" alt="' + esc(s.name) + '" width="44" height="44">' : '') + esc(s.name) + '</h1>';
-  h += '<p class="sub"><span class="mi">' + esc(s.cat) + '</span>' + (s.time ? ' · <span class="mi">⏱ ' + esc(s.time) + '</span>' : '') + ' · <span class="mi">حد أدنى ' + fmtM(s.min) + ' ج</span> · <span class="mi">توصيل ' + fmtM(s.fee) + ' ج</span></p>';
-  h += '<p class="sub">' + esc(hoursLine(s)) + '</p>';
-  h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب من ' + esc(s.name) + ' على أليكس شوب</a>';
-  h += '<p class="note">عدد المنتجات المعروضة دلوقتي: ' + s.products.length + ' منتج. التوصيل داخل العجمي، الإسكندرية، والدفع كاش عند الاستلام أو فودافون كاش.</p>';
+  h += '<p class="sub"><span class="mi">' + esc(s.cat) + '</span>' + (ext ? '' : (s.time ? ' · <span class="mi">⏱ ' + esc(s.time) + '</span>' : '') + ' · <span class="mi">حد أدنى ' + fmtM(s.min) + ' ج</span> · <span class="mi">توصيل ' + fmtM(s.fee) + ' ج</span>') + '</p>';
+  if (!ext && hoursLine(s)) h += '<p class="sub">' + esc(hoursLine(s)) + '</p>';
+  if (ext) {
+    h += '<div class="extbox"><b>الطلب من ' + esc(s.name) + ' بيتم على موقع ' + esc(s.name) + ' الرسمي</b>' +
+      'أليكس شوب مش بيوصّل طلبات ' + esc(s.name) + '. اضغط الزرار وهتكمّل طلبك على ' + esc(extHost(s)) + '.<br>' +
+      'الأسعار اللي تحت هي أسعار ' + esc(s.name) + ' المعلنة، وبتتحدّث مع كتالوج أليكس شوب.</div>';
+    h += '<a class="cta" href="' + esc(ext) + '" target="_blank" rel="noopener noreferrer">اطلب من موقع ' + esc(s.name) + ' الرسمي ↗</a>';
+  } else {
+    h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب من ' + esc(s.name) + ' على أليكس شوب</a>';
+    h += '<p class="note">عدد المنتجات المعروضة دلوقتي: ' + s.products.length + ' منتج. التوصيل داخل العجمي، الإسكندرية، والدفع كاش عند الاستلام أو فودافون كاش.</p>';
+  }
   for (const c of cats) {
     const list = s.products.filter(p => (p.cat || 'منتجات تانية') === c);
     h += '<h2>' + esc(c) + ' <small>(' + list.length + ' منتج)</small></h2><ul class="prods">';
@@ -701,7 +715,9 @@ function storePageBody(s) {
     }
     h += '</ul>';
   }
-  h += '<p class="note">الأسعار والتوفر بيتقرأوا من بيانات المحل نفسها وقت فتح الصفحة، وبيتحدّثوا مع الموقع. لو منتج نفد أو السعر اتغير، الموقع هو المرجع النهائي وقت الطلب.</p>';
+  h += '<p class="note">' + (ext
+    ? ('الأسعار والتوفر من كتالوج أليكس شوب لمحل ' + esc(s.name) + '، والسعر المعروض هو سعر ' + esc(s.name) + ' المعلن. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي.')
+    : 'الأسعار والتوفر بيتقرأوا من بيانات المحل نفسها وقت فتح الصفحة، وبيتحدّثوا مع الموقع. لو منتج نفد أو السعر اتغير، الموقع هو المرجع النهائي وقت الطلب.') + '</p>';
   h += '</main>' + seoFoot();
   return h;
 }
@@ -727,8 +743,9 @@ function storeJsonLd(s) {
 }
 
 function productPageBody(s, p) {
+  const ext = extUrl(s);
   const sim = s.products.filter(x => x.id !== p.id && ((p.cat && x.cat === p.cat) || !p.cat)).slice(0, 6);
-  let h = seoHead('/#s=' + encodeURIComponent(s.id));
+  let h = seoHead(ext || ('/#s=' + encodeURIComponent(s.id)));
   h += '<main>';
   h += '<nav class="bc" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › <a href="' + esc(storePath(s)) + '">' + esc(s.name) + '</a> › ' + esc(p.name) + '</nav>';
   h += '<div class="pdet">';
@@ -736,10 +753,16 @@ function productPageBody(s, p) {
   h += '<h1 style="justify-content:center">' + esc(p.name) + '</h1>';
   h += '<p class="st">' + esc(p.unit) + ' · <a href="' + esc(storePath(s)) + '" style="color:var(--gold)">' + esc(s.name) + '</a></p>';
   h += '<div class="price">' + fmtM(p.price) + ' ج' + (p.old ? '<s>' + fmtM(p.old) + ' ج</s>' : '') + '</div>';
-  h += '<p class="st">' + (p.oos ? 'نفد حالياً' : 'متوفر للطلب') + ' · ' + esc(hoursLine(s)) + '</p>';
-  h += '<div class="chips"><span>توصيل العجمي</span><span>كاش أو فودافون كاش</span>' + (s.time ? '<span>⏱ ' + esc(s.time) + '</span>' : '') + '</div>';
+  h += '<p class="st">' + (ext
+    ? ('سعر ' + esc(s.name) + ' المعلن · الطلب من موقع ' + esc(s.name) + ' الرسمي')
+    : ((p.oos ? 'نفد حالياً' : 'متوفر للطلب') + (hoursLine(s) ? ' · ' + esc(hoursLine(s)) : ''))) + '</p>';
+  if (!ext) h += '<div class="chips"><span>توصيل العجمي</span><span>كاش أو فودافون كاش</span>' + (s.time ? '<span>⏱ ' + esc(s.time) + '</span>' : '') + '</div>';
   h += '</div>';
-  h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب ' + esc(p.name) + ' من ' + esc(s.name) + '</a>';
+  if (ext) {
+    h += '<a class="cta" href="' + esc(ext) + '" target="_blank" rel="noopener noreferrer">اطلب من موقع ' + esc(s.name) + ' الرسمي ↗</a>';
+  } else {
+    h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب ' + esc(p.name) + ' من ' + esc(s.name) + '</a>';
+  }
   if (sim.length) {
     h += '<h2>من نفس القسم في ' + esc(s.name) + '</h2><ul class="prods">';
     for (const x of sim) {
@@ -750,7 +773,9 @@ function productPageBody(s, p) {
     }
     h += '</ul>';
   }
-  h += '<p class="note">السعر والتوفر من بيانات ' + esc(s.name) + ' نفسها وقت فتح الصفحة. التوصيل داخل العجمي، الإسكندرية.</p>';
+  h += '<p class="note">' + (ext
+    ? ('السعر من كتالوج أليكس شوب لمحل ' + esc(s.name) + '، وهو سعر ' + esc(s.name) + ' المعلن. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + esc(s.name) + '.')
+    : ('السعر والتوفر من بيانات ' + esc(s.name) + ' نفسها وقت فتح الصفحة. التوصيل داخل العجمي، الإسكندرية.')) + '</p>';
   h += '</main>' + seoFoot();
   return h;
 }
@@ -772,7 +797,9 @@ function productJsonLd(s, p) {
     '@type': 'Product',
     name: p.name,
     sku: s.id + '/' + p.id,
-    description: p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' على أليكس شوب، توصيل داخل العجمي، الإسكندرية.',
+    description: p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + (extUrl(s)
+      ? ('، سعر ' + s.name + ' المعلن. الطلب بيتم على موقع ' + s.name + ' الرسمي.')
+      : ' على أليكس شوب، توصيل داخل العجمي، الإسكندرية.'),
     offers: offer
   };
   if (p.cat) prod.category = p.cat;
@@ -799,8 +826,11 @@ async function handleStorePage(req, env, id) {
   const prices = s.products.map(p => p.price).filter(n => n > 0);
   const low = prices.length ? Math.min.apply(null, prices) : 0;
   const title = s.name + (s.cat ? ' — ' + s.cat : '') + ' | أليكس شوب العجمي';
-  const desc = 'اطلب ' + s.cat + ' من ' + s.name + ' في العجمي، الإسكندرية عبر أليكس شوب. ' + s.products.length +
-    ' منتج معروض' + (low ? ' بأسعار من ' + fmtM(low) + ' ج' : '') + '، والتوصيل لحد باب البيت. الدفع كاش عند الاستلام أو فودافون كاش.';
+  const desc = extUrl(s)
+    ? (s.cat + ' من ' + s.name + ' — ' + s.products.length + ' منتج معروض بأسعار ' + s.name + ' المعلنة' + (low ? ' من ' + fmtM(low) + ' ج' : '') +
+      '. الطلب بيتم على موقع ' + s.name + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + s.name + '.')
+    : ('اطلب ' + s.cat + ' من ' + s.name + ' في العجمي، الإسكندرية عبر أليكس شوب. ' + s.products.length +
+      ' منتج معروض' + (low ? ' بأسعار من ' + fmtM(low) + ' ج' : '') + '، والتوصيل لحد باب البيت. الدفع كاش عند الاستلام أو فودافون كاش.');
   return seoPage({ title: title, desc: desc, canonical: storeUrl(s), body: storePageBody(s), jsonld: storeJsonLd(s) });
 }
 
@@ -813,7 +843,9 @@ async function handleProductPage(req, env, sid, pid) {
   const p = s.products.filter(x => x.id === pid)[0];
   if (!p) return seoNotFound();
   const title = p.name + (p.unit ? ' — ' + p.unit : '') + ' من ' + s.name + ' | أليكس شوب';
-  const desc = p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' بسعر ' + fmtM(p.price) + ' ج على أليكس شوب، توصيل داخل العجمي، الإسكندرية.' + (p.oos ? ' نفد حالياً.' : '');
+  const desc = extUrl(s)
+    ? (p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' بسعر ' + fmtM(p.price) + ' ج، وهو سعر ' + s.name + ' المعلن. الطلب بيتم على موقع ' + s.name + ' الرسمي.' + (p.oos ? ' نفد حالياً.' : ''))
+    : (p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' بسعر ' + fmtM(p.price) + ' ج على أليكس شوب، توصيل داخل العجمي، الإسكندرية.' + (p.oos ? ' نفد حالياً.' : ''));
   return seoPage({ title: title, desc: desc, canonical: absPath(prodPath(s, p)), body: productPageBody(s, p), jsonld: productJsonLd(s, p) });
 }
 
