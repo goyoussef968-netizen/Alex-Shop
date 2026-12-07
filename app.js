@@ -214,6 +214,16 @@ async function answerSub(orderId,line,accept,btn){
  await loadActions();
  if(state&&state.view==='profile')render();
 }
+async function answerSubNone(orderId,line,btn){
+ if(btn){btn.disabled=true;btn.textContent='لحظة...'}
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/customer_answer_none',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:getToken(),p_order_id:orderId,p_line:line})});
+  const d=r.ok?await r.json().catch(()=>null):null;
+  toast(d&&d.ok?(d.review_status==='approved'?'✓ تمام — هنبدأ نجهز طلبك':'تم الرد'):'حصلت مشكلة — جرّب تاني');
+ }catch(e){toast('حصلت مشكلة — جرّب تاني')}
+ await loadActions();
+ if(state&&state.view==='profile')render();
+}
 function actionsCard(){
  const list=ACTIONS.filter(a=>a.review_status==='awaiting'||a.review_status==='prep'||a.review_status==='ready');
  if(!list.length)return '';
@@ -230,8 +240,9 @@ function actionsCard(){
       <div style="font-weight:800;color:var(--gold2)">${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج</div>
       ${i.answer==='pending'?`<div style="display:flex;gap:8px;margin-top:10px">
         <button class="cta" style="margin:0;flex:1" data-c="answerSub" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@true" data-a4="@el">موافق على البديل</button>
-        <button class="cta ghost" style="margin:0;flex:1" data-c="answerSub" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@false" data-a4="@el">مش موافق</button></div>`
-        :`<div style="margin-top:8px;font-weight:800">${i.answer==='accepted'?'✅ وافقت على البديل':'❌ رفضت البديل'}</div>`}
+        <button class="cta ghost" style="margin:0;flex:1" data-c="answerSub" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@false" data-a4="@el">مش موافق</button></div>
+       <button class="cta ghost" style="margin:8px 0 0;width:100%" data-c="answerSubNone" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@el">بدون بديل</button>`
+        :`<div style="margin-top:8px;font-weight:800">${i.answer==='accepted'?'✅ وافقت على البديل':i.answer==='none'?'🚫 بدون بديل':'❌ رفضت البديل'}</div>`}
     </div>`).join('')}
    </div>`;
   }

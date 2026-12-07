@@ -234,7 +234,7 @@ function card(o){
   let chip='<span class="chip wait">لسه</span>';
   if(i.state==='ok')chip='<span class="chip ok">✓ متوفر</span>';
   if(i.state==='missing')chip='<span class="chip miss">✗ غير متوفر</span>';
-  const sub=i.sub_name?`<div class="sub">البديل: ${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج ${i.answer==='accepted'?'· العميل وافق ✅':i.answer==='rejected'?'· العميل رفض ❌':''}</div>`:'';
+  const sub=i.sub_name?`<div class="sub">البديل: ${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج ${i.answer==='accepted'?'· العميل وافق ✅':i.answer==='rejected'?'· العميل رفض ❌':i.answer==='none'?'· العميل قال بدون بديل 🚫':''}</div>`:'';
   const multi=orderStores(o).length>1;
   return `<div class="item"><div><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span>${multi&&i.store?` <span class="chip wait">${esc(i.store)}</span>`:''}</div>${sub}</div>${chip}</div>`;
  }).join('');
@@ -297,7 +297,7 @@ function paintReview(){
  document.getElementById('sheetBox').innerHTML=`
   <div class="top"><h2>مراجعة الطلب AX-${o.id}</h2><button class="btn sm gray" onclick="closeSheet()">✕ قفل</button></div>
   <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🏪 ${esc(orderStores(o).join(' · ')||o.store_name||'')} · 🕐 ${new Date(o.created_at).toLocaleString('ar-EG')}</div>
-  <div class="note" style="margin-top:12px">حدّد كل صنف: متوفر ولا غير متوفر. لو غير متوفر اختار بديل من منتجات نفس المتجر بتاع الصنف، والعميل هو اللي هيوافق على البديل.</div>
+  <div class="note" style="margin-top:12px">حدّد كل صنف: متوفر ولا غير متوفر. لو غير متوفر اختار بديل من نفس قسم الصنف، والعميل هو اللي هيوافق عليه أو يقول بدون بديل.</div>
   <div class="items">${rows}</div>
   <div class="row">
    <button class="btn gold" ${canSend?'':'disabled'} onclick="sendToCustomer(${o.id})">📤 ${nosub>0?'فيه '+nosub+' صنف من غير بديل':pend>0?'باقي '+pend+' صنف':'ابعت للعميل'}</button>
@@ -313,27 +313,37 @@ async function setState(line,st){
   await openReview(REVIEW.order.id);
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
-function pickSub(line){
+async function pickSub(line){
  const it=(REVIEW.items||[]).find(x=>x.line===line)||{};
  const sid=it.store_id||'';
- // السيرفر بيرجّع الكتالوج مجمّع لكل متجر؛ لو الصفحة قديمة والرد بشكل تاني بنتعامل مع الشكلين
+ let d=null;
+ try{d=await rpc('staff_sub_candidates',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line})}catch(e){d=null}
+ const cands=(d&&d.ok&&Array.isArray(d.candidates))?d.candidates:[];
+ const cat=(d&&d.cat)||'';
+ const sname=it.store||'المتجر';
+ const pick=p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/&#39;/g,'')}')">
+   <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':'📦'}</div>
+   <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}${cat?' · '+esc(cat):''}</div></div></div>
+   <div class="pr">${fmtM(p.price)} ج</div></div>`;
+ const body=cands.map(pick).join('');
+ // البحث الحر في باقي منتجات المتجر مش بيظهر غير لما المحضّر يطلبه بنفسه
  const norm=(REVIEW.catalog||[]).map(g=>{
    if(g&&Array.isArray(g.products))return g;
    return {store_id:sid,store_name:it.store||'المتجر',products:[g]};
  });
  const grp=norm.find(g=>g.store_id===sid)||norm[0];
- const cat=((grp&&grp.products)||[]).filter(x=>x&&(x.name||x.id));
- const sname=(grp&&grp.store_name)||it.store||'المتجر';
- const body=cat.map(p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/&#39;/g,'')}')">
-   <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':'📦'}</div>
-   <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}</div></div></div>
-   <div class="pr">${fmtM(p.price)} ج</div></div>`).join('');
+ const all=((grp&&grp.products)||[]).filter(x=>x&&(x.name||x.id)&&x.id!==it.item_id);
  document.getElementById('sheetBox').innerHTML=`
   <div class="top"><h2>اختار بديل</h2><button class="btn sm gray" onclick="paintReview()">✕ رجوع</button></div>
-  <div class="meta">منتجات ${esc(sname)} بس — السعر بيتحدد من السيرفر.</div>
-  <input id="pq" placeholder="دوّر على منتج..." style="margin:10px 0" oninput="filterPick(this.value)">
-  <div id="plist">${body||'<div class="empty">مفيش منتجات في المتجر ده</div>'}</div>`;
+  <div class="meta">${esc(it.name||'')} — ${body?'أقرب بدائل متوفرة من نفس القسم':'مفيش بديل متوفر من نفس القسم'} في ${esc(sname)}${cat?' ('+esc(cat)+')':''}. السعر بيتحدد من السيرفر.</div>
+  <div class="items" style="margin-top:10px">${body||'<div class="empty">مفيش بديل قريب من نفس القسم في المتجر ده دلوقتي</div>'}</div>
+  <div class="row" style="margin-top:12px"><button class="btn sm gray" onclick="toggleFallback()">${body?'مش لاقي اللي عايزه؟ دوّر في باقي المتجر':'دوّر في باقي منتجات المتجر'}</button></div>
+  <div id="fbbox" style="display:none;margin-top:10px">
+   <input id="pq" placeholder="دوّر في كل منتجات المتجر..." oninput="filterPick(this.value)">
+   <div id="plist">${all.map(pick).join('')||'<div class="empty">مفيش منتجات في المتجر ده</div>'}</div>
+  </div>`;
 }
+function toggleFallback(){const b=document.getElementById('fbbox');if(b)b.style.display=b.style.display==='none'?'':'none'}
 function filterPick(v){
  const q=String(v||'').trim();
  document.querySelectorAll('#plist .pick').forEach(el=>{el.style.display=!q||el.textContent.includes(q)?'':'none'});

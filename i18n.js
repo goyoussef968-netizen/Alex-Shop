@@ -37,7 +37,7 @@ var D=[
 ['عندك','You have'],['طلب فيه اقتراح استبدال محتاج ردك — دوس هنا','An order has a substitution suggestion that needs your answer. Tap here'],
 ['لحظة...','One moment...'],['تمام — هنبدأ نجهز طلبك','Done, we will start preparing your order'],['تم الرد','Answer sent'],['حصلت مشكلة — جرّب تاني','Something went wrong. Try again'],
 ['طلب','Order'],['اقتراح استبدال','Substitution suggestion'],['المتجر مش لاقي صنف من طلبك واقترح بديل. وافق عليه أو ارفضه.','The store could not find an item from your order and suggested a replacement. Approve or decline it.'],
-['الأصلي','Original'],['البديل المقترح','Suggested replacement'],['موافق على البديل','Accept replacement'],['مش موافق','Decline'],['وافقت على البديل','You accepted the replacement'],['رفضت البديل','You declined the replacement'],
+['الأصلي','Original'],['البديل المقترح','Suggested replacement'],['موافق على البديل','Accept replacement'],['مش موافق','Decline'],['وافقت على البديل','You accepted the replacement'],['رفضت البديل','You declined the replacement'],['بدون بديل','No replacement'],
 ['جاري تجهيز طلبك','Preparing your order'],['المتجر بيجهّز طلبك دلوقتي. باقي تقديري:','The store is preparing your order now. Estimated time left:'],['جاهز للاستلام أو التسليم','Ready for pickup or delivery'],['المتجر جهّزه وهيوصلك في أقرب وقت.','The store has prepared it and it will reach you soon.'],['المتجر خلّص التجهيز','The store finished preparing'],
 ['منتج','item'],['عرض السلة','View cart'],
 ['مفضلة','Favorite'],['دوّر على منتج...','Search for a product...'],['مفيش نتيجة لـ','No results for'],['جرّب كلمة تانية','try another word'],['اقترح علينا نوفّره','Suggest we stock it'],
