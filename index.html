@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Alex Shop | أليكس شوب - توصيل أكل وبقالة في العجمي</title>
-<meta name="description" content="أليكس شوب — توصيل بقالة وسوبر ماركت من محلات العجمي في الإسكندرية لحد باب البيت. اطلب من كازيون ماركت أونلاين، التوصيل في 30-45 دقيقة، والدفع كاش أو فودافون كاش.">
+<title>Alex Shop | أليكس شوب - توصيل بقالة من محلات العجمي</title>
+<meta name="description" content="أليكس شوب — توصيل بقالة من محلات العجمي في الإسكندرية لحد باب البيت. اطلب أونلاين من كازيون وكارفور وكارزون وكرم الشام، والتوصيل في 30-45 دقيقة، والدفع كاش أو فودافون كاش.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://alex-shop.alexeg.workers.dev/">
 <meta property="og:type" content="website">
@@ -398,6 +398,8 @@ html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 .aiin{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border)}.aiin input{flex:1;min-width:0}
 .cgrp{border:1px solid var(--border);border-radius:12px;padding:6px 8px;margin:8px 0;background:var(--card2)}.cgh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;padding:4px 2px 6px;border-bottom:1px dashed var(--border)}.cgh em{color:#e8a33d;font-style:normal;font-size:.76rem}
 </style>
+<link rel="stylesheet" href="premium.css">
+<script src="icons.js"></script>
 <script src="csp-events.js"></script>
 <script src="session-client.js"></script>
 <script src="i18n.js"></script>
@@ -405,7 +407,7 @@ html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 <body>
 <header><div class="wrap">
 <div class="logo" data-c="go" data-a1="home"><img src="logo-wordmark.png" alt="أليكس شوب" width="130" height="26"><small>توصيل من محلات العجمي لباب بيتك</small></div>
-<div class="hbtns"><button id="trackBtn" data-c="goHref" data-a1="track.html">📦 تابع طلبك</button><button id="cartBtn" data-c="go" data-a1="cart">السلة <span id="cartCount">0</span></button></div>
+<div class="hbtns"><button id="trackBtn" data-c="goHref" data-a1="track.html"><span class="ic" data-i="box"></span>تابع طلبك</button><button id="cartBtn" data-c="go" data-a1="cart"><span class="ic" data-i="basket"></span>السلة <span id="cartCount">0</span></button></div>
 </div></header>
 <main id="app">
 <section id="seoCatalog" class="seocat" aria-labelledby="seoCatTitle">
@@ -430,18 +432,18 @@ html[dir=ltr] .logo small{font-size:.62rem;line-height:1.25}
 <div id="notifBar" data-c="go" data-a1="profile" style="display:none;position:fixed;left:10px;right:10px;bottom:74px;z-index:30;background:linear-gradient(135deg,#f1d77a,#d4af37);color:#1a1500;font-weight:800;font-size:.86rem;padding:12px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-align:center;cursor:pointer"></div>
 <div id="miniCart" data-c="go" data-a1="cart"></div>
 <div class="tabbar"><div class="wrap">
- <button class="tab" data-v="profile" data-c="go" data-a1="profile"><span class="ic">👤</span>الملف</button>
- <button class="tab" data-v="support" data-c="go" data-a1="support"><span class="ic">💬</span>الدعم</button>
- <button class="tab" data-v="order" data-c="go" data-a1="home"><span class="ic">🛍</span>اطلب</button>
- <button class="tab" data-v="wish" data-c="go" data-a1="wish"><span class="ic">♥</span>المفضلة</button>
- <button class="tab" data-v="settings" data-c="go" data-a1="settings"><span class="ic">⚙️</span>الإعدادات</button>
+ <button class="tab" data-v="profile" data-c="go" data-a1="profile"><span class="ic" data-i="user"></span>الملف</button>
+ <button class="tab" data-v="support" data-c="go" data-a1="support"><span class="ic" data-i="chat"></span>الدعم</button>
+ <button class="tab" data-v="order" data-c="go" data-a1="home"><span class="ic" data-i="bag"></span>اطلب</button>
+ <button class="tab" data-v="wish" data-c="go" data-a1="wish"><span class="ic" data-i="heart"></span>المفضلة</button>
+ <button class="tab" data-v="settings" data-c="go" data-a1="settings"><span class="ic" data-i="gear"></span>الإعدادات</button>
 </div></div>
 <script src="app.js"></script>
-<button class="aifab" id="aiFab" data-c="aiOpen" aria-label="مساعد التسوق">🤖 اسأل أليكس</button>
+<button class="aifab" id="aiFab" data-c="aiOpen" aria-label="مساعد التسوق"><span class="ic" data-i="bot"></span> اسأل أليكس</button>
 <div class="aisheet" id="aiSheet" data-c="aiCloseBackdrop" data-a1="@event"><div class="aibox" role="dialog" aria-label="مساعد التسوق">
- <div class="aihead"><span>🤖 مساعد أليكس</span><button data-c="aiClose" aria-label="إغلاق">✕</button></div>
+ <div class="aihead"><span><span class="ic" data-i="bot"></span> مساعد أليكس</span><button data-c="aiClose" aria-label="إغلاق"><span class="ic" data-i="close"></span></button></div>
  <div class="aimsgs" id="aiMsgs"><div class="aib a">أهلاً! قولي محتاج إيه وأنا أقترحلك من المنتجات اللي عندنا. مثلاً: «عايز فطار» أو «حاجة للضيوف».</div></div>
- <div class="aichips"><button data-c="aiAsk" data-a1="عايز فطار">🍳 فطار</button><button data-c="aiAsk" data-a1="حاجة حلوة للضيوف">🍰 للضيوف</button><button data-c="aiAsk" data-a1="أرخص حاجة عندكم">💰 الأرخص</button></div>
+ <div class="aichips"><button data-c="aiAsk" data-a1="عايز فطار">فطار</button><button data-c="aiAsk" data-a1="حاجة حلوة للضيوف">للضيوف</button><button data-c="aiAsk" data-a1="أرخص حاجة عندكم">الأرخص</button></div>
  <div class="aiin"><input id="aiIn" maxlength="300" placeholder="اكتب طلبك..." data-on="keydown" data-c="aiEnter" data-a1="@event"><button class="addbtn" id="aiBtn" data-c="aiSend">ابعت</button></div>
 </div></div>
 <script src="ai-assistant.js"></script>

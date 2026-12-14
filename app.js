@@ -24,7 +24,7 @@ function suggestFrom(){const t=SEARCHQ;go('suggest');setTimeout(()=>{const g=doc
 function shareStore(id){const s=getStores().find(x=>x.id===id);if(!s)return;const u=location.origin+'/#s='+encodeURIComponent(id);const t='أليكس شوب: '+s.name+' 🛒 اطلب توصيل لحد باب البيت\n'+u;if(navigator.share){navigator.share({title:'أليكس شوب',text:t}).catch(()=>{})}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
 function shareProd(pid){const p=findProd(pid);if(!p)return;const t='شوف '+p.name+' من '+p.storeName+' على أليكس شوب بـ '+fmtM(p.price)+' ج\n'+location.origin+'/#s='+encodeURIComponent(p.storeId);window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
 function addRecent(sid){try{let r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]');r=[sid].concat(r.filter(x=>x!==sid)).slice(0,5);localStorage.setItem('alexshop_recent',JSON.stringify(r))}catch(e){}}
-function recentHtml(){try{const r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]').map(id=>getStores().find(x=>x.id===id)).filter(Boolean);if(!r.length)return'';return '<h3 class="sech" style="margin:14px 0 8px;font-size:.95rem">👀 شفتهم قريب</h3><div class="rvrow">'+r.map(s=>`<div class="rv" data-c="go" data-a1="store" data-a2="${s.id}">${esc(s.name)}<small>${esc(s.cat)}</small></div>`).join('')+'</div>'}catch(e){return''}}
+function recentHtml(){try{const r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]').map(id=>getStores().find(x=>x.id===id)).filter(Boolean);if(!r.length)return'';return '<h3 class="sech" style="margin:14px 0 8px;font-size:.95rem">'+svgIcon('clock')+' شفتهم قريب</h3><div class="rvrow">'+r.map(s=>`<div class="rv" data-c="go" data-a1="store" data-a2="${s.id}">${esc(s.name)}<small>${esc(s.cat)}</small></div>`).join('')+'</div>'}catch(e){return''}}
 function haptic(n){try{navigator.vibrate&&navigator.vibrate(n||10)}catch(e){}}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const cv=document.createElement('canvas');cv.id='cfx';document.body.appendChild(cv);const W=cv.width=innerWidth,H=cv.height=innerHeight,x=cv.getContext('2d');const cols=['#d4af37','#f0d675','#ffffff','#4ade80','#f4506e'];const P=Array.from({length:70},()=>({x:W/2+(Math.random()-.5)*80,y:H*.35,vx:(Math.random()-.5)*9,vy:-Math.random()*9-3,r:Math.random()*5+3,c:cols[Math.random()*5|0],a:Math.random()*6}));let f=0;(function t(){x.clearRect(0,0,W,H);P.forEach(p=>{p.vy+=.28;p.x+=p.vx;p.y+=p.vy;p.a+=.2;x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-f/90);x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()});if(++f<90)requestAnimationFrame(t);else cv.remove()})()}
 // تثبيت التطبيق
@@ -46,7 +46,7 @@ function toggleWish(pid,ev){
  const p=findProd(pid);
  toast(on?'اتشال من المفضلة':'♥ اتضاف للمفضلة: '+(p?p.name:''));
  if(state.view==='wish'){render();return}
- document.querySelectorAll('.heart[data-w="'+pid+'"]').forEach(b=>{b.classList.toggle('on',!on);b.textContent=on?'♡':'♥';b.classList.remove('pop');void b.offsetWidth;if(!on)b.classList.add('pop')});
+ document.querySelectorAll('.heart[data-w="'+pid+'"]').forEach(b=>{b.classList.toggle('on',!on);b.innerHTML=on?svgIcon('heart'):svgIcon('heart','on');b.classList.remove('pop');void b.offsetWidth;if(!on)b.classList.add('pop')});
 }
 function recommend(n){
  const score={},prior={},wish=new Set(getWish()),inCart=new Set(getCart().map(i=>i.id));
@@ -114,7 +114,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
 function pct(p){return p.old?Math.round((1-p.price/p.old)*100):0}
 function rcCard(s,p,pid,why){
  return `<div class="rc" data-rec="${pid}">
-  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" data-c="imgFallback" data-a1="rimg">`:'<div class="rimg">🛍</div>'}
+  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" data-c="imgFallback" data-a1="rimg">`:'<div class="rimg">'+svgIcon('bag')+'</div>'}
   <div class="rw">${why}</div><div class="rn">${esc(p.name)}</div>
   <div class="rp">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
   ${p.ends?`<div class="rw cd" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}
@@ -122,21 +122,21 @@ function rcCard(s,p,pid,why){
 }
 function strip(title,rows){return rows.length?`<div class="sec"><h2>${title}</h2></div><div class="hscroll">`+rows.map(r=>rcCard(r.s,r.p,r.pid,r.why)).join('')+`</div>`:''}
 function offersHtml(){
- const rows=allProducts().filter(x=>x.p.ends).sort((a,b)=>a.p.ends-b.p.ends).slice(0,12).map(x=>({...x,why:'🔥 خصم <bdi dir="ltr">'+pct(x.p)+'%</bdi>'}));
- return strip('🔥 عروض لفترة محدودة',rows);
+ const rows=allProducts().filter(x=>x.p.ends).sort((a,b)=>a.p.ends-b.p.ends).slice(0,12).map(x=>({...x,why:svgIcon('fire')+' خصم <bdi dir="ltr">'+pct(x.p)+'%</bdi>'}));
+ return strip(svgIcon('fire')+' عروض لفترة محدودة',rows);
 }
 function bestHtml(){
  const rows=[];
  for(const b of (POP.products||[])){
   const st=getStores().find(x=>x.name===b.store);const p=st&&st.products.find(x=>x.name===b.name);
-  if(p)rows.push({s:st,p,pid:st.id+'/'+p.id,why:'🏆 من الأكثر مبيعاً عندنا'});
+  if(p)rows.push({s:st,p,pid:st.id+'/'+p.id,why:svgIcon('trophy')+' من الأكثر مبيعاً عندنا'});
  }
- return strip('🏆 الأكثر مبيعاً',rows.slice(0,8));
+ return strip(svgIcon('trophy')+' الأكثر مبيعاً',rows.slice(0,8));
 }
 function newHtml(){
  const lim=Date.now()-14*86400000;
- const rows=allProducts().map(x=>({...x,t:Date.parse(x.p.added_at)})).filter(x=>x.t>lim&&x.t<=Date.now()+3600000).sort((a,b)=>b.t-a.t).slice(0,10).map(x=>({...x,why:'🆕 وصل حديثاً'}));
- return strip('🆕 وصل حديثاً',rows);
+ const rows=allProducts().map(x=>({...x,t:Date.parse(x.p.added_at)})).filter(x=>x.t>lim&&x.t<=Date.now()+3600000).sort((a,b)=>b.t-a.t).slice(0,10).map(x=>({...x,why:svgIcon('sparkle')+' وصل حديثاً'}));
+ return strip(svgIcon('sparkle')+' وصل حديثاً',rows);
 }
 function recsHtml(){
  let r=[];try{r=recommend(8)}catch(e){}
@@ -231,7 +231,7 @@ function actionsCard(){
   const items=(a.items||[]).filter(i=>i.sub_name);
   if(a.review_status==='awaiting'){
    return `<div class="panel" style="margin-bottom:12px;border-color:rgba(212,175,55,.55)">
-    <h2 style="margin-bottom:6px">🔔 طلب AX-${a.order_id} — اقتراح استبدال</h2>
+    <h2 style="margin-bottom:6px">${svgIcon('bell')} طلب AX-${a.order_id} — اقتراح استبدال</h2>
     <div class="meta" style="margin-bottom:8px">المتجر مش لاقي صنف من طلبك واقترح بديل. وافق عليه أو ارفضه.</div>
     ${items.map(i=>`<div class="notecard" style="margin-bottom:8px">
       <div style="font-size:.8rem;color:var(--muted)">الأصلي</div>
@@ -248,11 +248,11 @@ function actionsCard(){
   }
   if(a.review_status==='prep'){
    return `<div class="panel" style="margin-bottom:12px">
-    <h2 style="margin-bottom:6px">🔥 جاري تجهيز طلبك — AX-${a.order_id}</h2>
+    <h2 style="margin-bottom:6px">${svgIcon('fire')} جاري تجهيز طلبك — AX-${a.order_id}</h2>
     <div class="meta">المتجر بيجهّز طلبك دلوقتي. باقي تقديري: <b id="pcd${a.order_id}" style="color:var(--gold2)">—</b></div></div>`;
   }
   return `<div class="panel" style="margin-bottom:12px">
-   <h2 style="margin-bottom:6px">📦 طلبك AX-${a.order_id} جاهز للاستلام أو التسليم</h2>
+   <h2 style="margin-bottom:6px">${svgIcon('box')} طلبك AX-${a.order_id} جاهز للاستلام أو التسليم</h2>
    <div class="meta">المتجر جهّزه وهيوصلك في أقرب وقت.</div></div>`;
  }).join('');
 }
@@ -273,15 +273,15 @@ function refreshMini(){
  const t=cartTotals();
  const show=t.n>0&&(state.view==='home'||state.view==='store');
  m.classList.toggle('on',show);document.body.classList.toggle('hasmini',show);
- if(show)m.innerHTML='<span>🧺 '+t.n+' منتج · '+fmtM(t.sub)+' ج</span><span>عرض السلة ‹</span>';
+ if(show)m.innerHTML='<span>'+svgIcon('basket')+' '+t.n+' منتج · '+fmtM(t.sub)+' ج</span><span>عرض السلة ‹</span>';
 }
 function popQ(pid){requestAnimationFrame(()=>{document.querySelectorAll('[data-pid="'+pid+'"] .q').forEach(e=>e.classList.add('pop'))})}
-function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="🏪">';return esc(i||'🏪')}
+function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="🏪">';return svgIcon('store')}
 // المحلات اللي الطلب فيها بيتم على موقعها الرسمي (كارفور دلوقتي): stores.external_url هو المصدر الوحيد.
 function isExtStore(s){return !!(s&&s.ext)}
 function extHostOf(s){try{return new URL(s.ext).hostname.replace(/^www\./,'')}catch(e){return 'الموقع الرسمي'}}
 function extBoxHtml(s){return `<div style="background:rgba(212,175,55,.07);border:1px solid rgba(212,175,55,.4);border-radius:16px;padding:14px;margin:12px 0;font-size:.86rem;line-height:1.9"><b style="color:var(--gold);display:block;margin-bottom:4px">الطلب من ${esc(s.name)} بيتم على موقع ${esc(s.name)} الرسمي</b><div>أليكس شوب مش بيوصّل طلبات ${esc(s.name)}. اضغط الزرار وهتكمّل طلبك على ${esc(extHostOf(s))}.</div><div>الأسعار اللي تحت هي أسعار ${esc(s.name)} المعلنة، وبتتحدّث مع كتالوج أليكس شوب.</div></div>`}
-function extCtaHtml(s){return `<a class="bigbtn" href="${esc(s.ext)}" target="_blank" rel="noopener noreferrer"><span class="ic">🛒</span><span><div class="t">اطلب من موقع ${esc(s.name)} الرسمي</div><div class="d">هتكمّل على ${esc(extHostOf(s))}</div></span></a>`}
+function extCtaHtml(s){return `<a class="bigbtn" href="${esc(s.ext)}" target="_blank" rel="noopener noreferrer"><span class="ic">${svgIcon('cart')}</span><span><div class="t">اطلب من موقع ${esc(s.name)} الرسمي</div><div class="d">هتكمّل على ${esc(extHostOf(s))}</div></span></a>`}
 function extTagHtml(s){return `<a class="addbtn" href="${esc(s.ext)}" target="_blank" rel="noopener noreferrer">موقع ${esc(s.name)}</a>`}
 function normAr(x){return String(x||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
 function prodCard(s,p){
@@ -289,12 +289,12 @@ function prodCard(s,p){
  const act=isExtStore(s)?extTagHtml(s):(q===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:q===0?`<button class="addbtn" data-c="addToCart" data-a1="${pid}">ضيف</button>`
    :`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`);
  return `<div class="prod${p.oos?' oos':''}" data-pid="${pid}">
-  ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" data-c="imgFallback" data-a1="pimg ph">`:'<div class="pimg ph">🛍</div>'}
-  <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" data-c="toggleWish" data-a1="${pid}" data-a2="@event">${isWish(pid)?'♥':'♡'}</button>
+  ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" data-c="imgFallback" data-a1="pimg ph">`:'<div class="pimg ph">'+svgIcon('bag')+'</div>'}
+  <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" data-c="toggleWish" data-a1="${pid}" data-a2="@event">${isWish(pid)?svgIcon('heart','on'):svgIcon('heart')}</button>
   <div class="info"><div class="name" style="cursor:pointer" data-c="openProd" data-a1="${pid}" data-a2="@event">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
   ${act}
  </div>`}
-function searchBox(){return `<div class="sbox"><span class="si">🔍</span><input id="sq" type="search" autocomplete="off" placeholder="دوّر على منتج..." value="${esc(SEARCHQ)}" data-on="input" data-c="doSearch" data-a1="@val"></div><div id="sres"></div>`}
+function searchBox(){return `<div class="sbox"><span class="si">${svgIcon('search')}</span><input id="sq" type="search" autocomplete="off" placeholder="دوّر على منتج..." value="${esc(SEARCHQ)}" data-on="input" data-c="doSearch" data-a1="@val"></div><div id="sres"></div>`}
 function doSearch(v,keep){
  SEARCHQ=v;
  const box=document.getElementById('sres');if(!box)return;
@@ -307,7 +307,7 @@ function doSearch(v,keep){
   if(words.every(w=>h.includes(w)))hits.push({s,p,starts:normAr(p.name).startsWith(words[0])?0:1});
  }
  hits.sort((a,b)=>a.starts-b.starts);
- if(!hits.length){box.innerHTML='<div class="snone">مفيش نتيجة لـ «'+esc(v)+'» — جرّب كلمة تانية<button class="shbtn" data-c="suggestFrom">💡 اقترح علينا نوفّره</button></div>';return}
+ if(!hits.length){box.innerHTML='<div class="snone">مفيش نتيجة لـ «'+esc(v)+'» — جرّب كلمة تانية<button class="shbtn" data-c="suggestFrom">'+svgIcon('bulb')+' اقترح علينا نوفّره</button></div>';return}
  box.innerHTML=hits.slice(0,10).map(({s,p})=>{
   const pid=s.id+'/'+p.id,qn=cartQty(pid);
   return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" data-c="removeSelf">`:''}
@@ -318,12 +318,12 @@ function doSearch(v,keep){
 function qAdd(pid){const _eq=findProd(pid);if(_eq&&_eq.ext){toast('الطلب من '+_eq.storeName+' بيتم على موقع '+_eq.storeName+' الرسمي');return}if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();refreshMini();doSearch(SEARCHQ,true);popQ(pid);document.querySelectorAll('[data-rec="'+pid+'"] .addbtn').forEach(b=>{b.textContent='✓ اتضاف'})}
 function qDec(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);refreshMini();doSearch(SEARCHQ,true)}
 function trustStrip(){
- const wa=(typeof SUPPORT_WA!=='undefined'&&SUPPORT_WA)?`<a class="tc" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ti">💬</span>دعم واتساب<small>بنرد عليك</small></a>`:'';
- return `<div class="trust"><div class="tc"><span class="ti">⏱</span>توصيل سريع<small>30 لـ 45 دقيقة</small></div><div class="tc"><span class="ti">💵</span>كاش عند الاستلام<small>أو فودافون كاش</small></div>${wa}</div>`;
+ const wa=(typeof SUPPORT_WA!=='undefined'&&SUPPORT_WA)?`<a class="tc" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ti">${svgIcon('chat')}</span>دعم واتساب<small>بنرد عليك</small></a>`:'';
+ return `<div class="trust"><div class="tc"><span class="ti">${svgIcon('clock')}</span>توصيل سريع<small>30 لـ 45 دقيقة</small></div><div class="tc"><span class="ti">${svgIcon('wallet')}</span>كاش عند الاستلام<small>أو فودافون كاش</small></div>${wa}</div>`;
 }
 function welcomeBanner(){
  try{if(getOrders().length||getToken())return''}catch(e){return''}
- return '<div class="wbanner">🎁 <b>عميل جديد؟</b> اطلب أول طلب، وبعد ما يوصلك هتلاقي كود خصم <b>100 ج</b> جاهز لطلبك الجاي (لطلبات 350 ج أو أكتر).</div>'}
+ return '<div class="wbanner">'+svgIcon('gift')+' <b>عميل جديد؟</b> اطلب أول طلب، وبعد ما يوصلك هتلاقي كود خصم <b>100 ج</b> جاهز لطلبك الجاي (لطلبات 350 ج أو أكتر).</div>'}
 function skelStores(){return [1,2,3].map(()=>'<div class="skcard"><div class="sk c"></div><div style="flex:1"><div class="sk l" style="width:60%"></div><div class="sk l" style="width:35%"></div></div></div>').join('')}
 
 async function loadStores(){
@@ -408,8 +408,8 @@ function _render(){
   <div class="hero">
    <div class="kicker">ALEX SHOP · العجمي</div>
    <h1>كل اللي تحتاجه من محلات منطقتك<br>يوصلك لباب البيت</h1>
-   <p>تشكيلة مختارة من أجود المحلات — أكل، بقالة، وحاجات البيت كلها.<br>اطلب في دقيقة، والتوصيل علينا.</p>
-   ${stores.length?`<div class="chips"><span>🏪 ${stores.length} محلات</span><span>🛍 ${stores.reduce((a,x)=>a+x.products.length,0)} منتج</span><span>💵 كاش أو فودافون كاش</span></div>`:''}
+   <p>تشكيلة مختارة من أجود المحلات — بقالة وحاجات البيت كلها.<br>اطلب في دقيقة، والتوصيل علينا.</p>
+   ${stores.length?`<div class="chips"><span>${svgIcon('store')} ${stores.length} محلات</span><span>${svgIcon('bag')} ${stores.reduce((a,x)=>a+x.products.length,0)} منتج</span><span>${svgIcon('wallet')} كاش أو فودافون كاش</span></div>`:''}
    <div class="orn">تجربة تسوّق تليق بيك</div>
   </div>
   ${trustStrip()}
@@ -417,16 +417,16 @@ function _render(){
   ${stores.length?searchBox():''}
   ${offersHtml()}
   <div class="sec"><h2>المحلات</h2></div>
-  ${stores.map(s=>`<div class="store${(!isExtStore(s)&&!storeOpenNow(s))?' isclosed':''}" data-c="go" data-a1="store" data-a2="${s.id}">
+  <div class="storelist">${stores.map(s=>`<div class="store${(!isExtStore(s)&&!storeOpenNow(s))?' isclosed':''}" data-c="go" data-a1="store" data-a2="${s.id}">
    <div class="icon">${iconHtml(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
-   <div class="meta">${isExtStore(s)?`<span class="badge">🛒 الطلب من موقع ${esc(s.name)}</span>`:`${hoursBadge(s)}<span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span>${s.dfee!==null&&s.dfee!==undefined?'<span class="badge">توصيل '+(s.dfee?fmtM(s.dfee)+' ج':'مجاني')+'</span>':''}`}<span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
-  </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
+   <div class="meta">${isExtStore(s)?`<span class="badge">${svgIcon('cart')} الطلب من موقع ${esc(s.name)}</span>`:`${hoursBadge(s)}<span class="badge">${svgIcon('clock')} ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span>${s.dfee!==null&&s.dfee!==undefined?'<span class="badge">توصيل '+(s.dfee?fmtM(s.dfee)+' ج':'مجاني')+'</span>':''}`}<span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">'+svgIcon('fire')+' الأكثر طلباً</span>':''}</div></div>
+  </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}</div>
   ${recentHtml()}
   ${bestHtml()}
   ${newHtml()}
   ${recsHtml()}
-  <a class="bigbtn" data-c="go" data-a1="suggest"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها وهنحاول نوفرها</div></span></a>`;
+  <a class="bigbtn" data-c="go" data-a1="suggest"><span class="ic">${svgIcon('bulb')}</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها وهنحاول نوفرها</div></span></a>`;
  }
  else if(state.view==='store'){
   const s=getStores().find(x=>x.id===state.arg);if(!s){if(LOADING){app.innerHTML=skelStores();return}return go('home')}
@@ -440,14 +440,14 @@ function _render(){
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ رجوع للمحلات</button>
   <div class="panel"><h2>${iconHtml(s,1)} ${esc(s.name)}</h2>
-  <div class="sub"><bdi>${esc(s.cat)}</bdi>${isExtStore(s)?'':` · ⏱ <bdi>${esc(s.time)}</bdi> · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج`}</div>
-  ${isExtStore(s)?'':`<div>${hoursBadge(s)}</div>`}<button class="shbtn" data-c="shareStore" data-a1="${s.id}">📤 شارك المحل على واتساب</button></div>
+  <div class="sub">${[`<bdi>${esc(s.cat)}</bdi>`,isExtStore(s)?'':`${svgIcon('clock')} <bdi>${esc(s.time)}</bdi>`,isExtStore(s)?'':`حد أدنى ${fmtM(s.min)} ج`,isExtStore(s)?'':`توصيل ${fmtM(storeFee(s))} ج`].filter(Boolean).map(x=>`<span class="mi">${x}</span>`).join('')}</div>
+  ${isExtStore(s)?'':`<div>${hoursBadge(s)}</div>`}<button class="shbtn" data-c="shareStore" data-a1="${s.id}">${svgIcon('share')} شارك المحل على واتساب</button></div>
   ${isExtStore(s)?extBoxHtml(s)+extCtaHtml(s):''}
   ${searchBox()}
   <div class="sortbar"><span class="lbl">ترتيب:</span>${[['','الافتراضي'],['asc','الأرخص'],['desc','الأغلى'],['off','العروض أولاً']].map(a=>`<button class="ctab${so===a[0]?' on':''}" data-c="setSort" data-a1="${s.id}" data-a2="${a[0]}">${a[1]}</button>`).join('')}</div>
   <div class="sortbar"><span class="lbl">السعر:</span>${PRICE_BUCKETS.map(a=>`<button class="ctab${(STOREPRICE[s.id]||'')===a[0]?' on':''}" data-c="setPrice" data-a1="${s.id}" data-a2="${a[0]}">${a[1]}</button>`).join('')}</div>
   ${cats.length?`<div class="cattabs"><button class="ctab${cur?'':' on'}" data-c="setCat" data-a1="${s.id}" data-a2="">الكل</button>${cats.map(c=>`<button class="ctab${cur===c?' on':''}" data-c="setCat" data-a1="${s.id}" data-a2="${c}">${esc(c)}</button>`).join('')}</div>`:''}
-  ${plist.length?plist.map(p=>prodCard(s,p)).join(''):'<div class="notecard">مفيش منتجات في النطاق ده. جرّب سعر تاني.</div>'}`;
+  ${plist.length?'<div class="pgrid">'+plist.map(p=>prodCard(s,p)).join('')+'</div>':'<div class="notecard">مفيش منتجات في النطاق ده. جرّب سعر تاني.</div>'}`;
  }
  else if(state.view==='product'){
   const p=findProd(state.arg);if(!p)return go('home');
@@ -461,7 +461,7 @@ function _render(){
   <div class="price" style="font-size:1.3rem;margin:10px 0">${p.old?`<s class="oldp">${fmtM(p.old)}</s> `:''}${fmtM(p.price)} ج</div>
   ${isExtStore(st)?extCtaHtml(st):(q===0&&p.oos?'<button class="addbtn oosb" style="width:100%" disabled>نفد</button>':q===0?`<button class="addbtn" style="width:100%" data-c="addToCart" data-a1="${pid}">ضيف للسلة</button>`:`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`)}
   </div>
-  ${sim.length?`<h3 class="sech">منتجات شبه ده</h3>${sim.map(x=>prodCard(st,x)).join('')}`:''}`;
+  ${sim.length?`<h3 class="sech">منتجات شبه ده</h3><div class="pgrid">${sim.map(x=>prodCard(st,x)).join('')}</div>`:''}`;
  }
  else if(state.view==='cart'){
   const c=getCart();let sub=0;
@@ -476,7 +476,7 @@ function _render(){
   const grp=(()=>{const bs={};c.forEach(i=>{const p=findProd(i.id);if(!p)return;(bs[p.storeId]=bs[p.storeId]||{n:p.storeName,t:0,rs:[]}).t+=p.price*i.qty});const ids=Object.keys(bs);if(ids.length<2)return rows;return ids.map(id=>{const g=bs[id];const st=getStores().find(x=>x.id===id);const mn=(st&&!isExtStore(st))?(Number(st.min)||0):0;const miss=mn>g.t?Math.ceil(mn-g.t):0;const part=c.filter(i=>{const p=findProd(i.id);return p&&p.storeId===id}).map(i=>{const p=findProd(i.id);return `<div class="row"><span class="nm">${esc(p.name)}</span><div class="stepper">${p.ext?'':`<button data-c="addToCart" data-a1="${i.id}">+</button>`}<span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div><b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');return `<div class="cgrp"><div class="cgh"><b>🏪 ${esc(g.n)}</b><span>${fmtM(m2(g.t))} ج${miss?` · <em>ناقص ${miss} ج للحد الأدنى</em>`:''}</span></div>${part}</div>`}).join('')})();
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ كمّل تسوّق</button>
-  <div class="panel"><h2>🧺 السلة</h2>
+  <div class="panel"><h2>${svgIcon('basket')} السلة</h2>
   ${c.length?grp+`
    <div class="disc">
     <input id="fDisc" dir="ltr" style="text-align:center" placeholder="كود الخصم" value="${d?esc(d.code):''}">
@@ -488,17 +488,17 @@ function _render(){
    ${cartIssuesHtml()}
    <div class="totalrow" style="margin-top:10px"><span>المجموع</span><span>${fmtM(sub)} ج</span></div>
    <div class="totalrow"><span>رسوم التوصيل</span><span>${fmtM(fee())} ج</span></div>
-   ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a data-c="rmDisc" style="color:var(--red);cursor:pointer">✕</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
+   ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a data-c="rmDisc" style="color:var(--red);cursor:pointer">${svgIcon('close')}</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
    <div class="totalrow grand"><span>الإجمالي</span><span>${fmtM(tot)} ج</span></div>
    <button class="cta" ${cartIssues().length?'disabled':''} data-c="go" data-a1="checkout">${cartIssues().length?'راجع التنبيهات فوق':'كمّل الطلب'}</button>`
-  :'<div class="emptyst"><div class="big">🛒</div><h3>السلة فاضية</h3><p>لسه مضفتش حاجة. اختار محل وابدأ اطلب.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" data-c="go" data-a1="home">اتفرج على المحلات</button></div>'}
+  :'<div class="emptyst"><div class="big">'+svgIcon('cart')+'</div><h3>السلة فاضية</h3><p>لسه مضفتش حاجة. اختار محل وابدأ اطلب.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" data-c="go" data-a1="home">اتفرج على المحلات</button></div>'}
   </div>`;
   if(c.length){loadWelcome();loadRefReward()}
  }
  else if(state.view==='checkout'&&!getToken()){
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="cart">→ رجوع للسلة</button>
-  <div class="panel" style="text-align:center"><h2>🔐 سجل دخولك الأول</h2>
+  <div class="panel" style="text-align:center"><h2>${svgIcon('lock')} سجل دخولك الأول</h2>
    <p style="color:var(--muted);margin:10px 0">عشان تأكد طلبك لازم يكون ليك حساب.<br>بتسجل برقم موبايلك وكلمة سر في ثواني، وطلباتك تفضل محفوظة في حسابك.</p>
    <button class="cta" data-c="go" data-a1="profile">تسجيل الدخول / حساب جديد</button></div>`;
  }
@@ -508,7 +508,7 @@ function _render(){
   const savedArea=getArea();
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="cart">→ رجوع للسلة</button>
-  <div class="panel"><h2>📦 بيانات التوصيل</h2>
+  <div class="panel"><h2>${svgIcon('box')} بيانات التوصيل</h2>
    <label>الاسم</label><input id="fName" placeholder="اسمك الكامل" value="${esc(savedName)}"><div class="err" id="eName">اكتب اسمك</div>
    <label>رقم الموبايل (من حسابك)</label><input id="fPhone" inputmode="tel" value="${esc(savedPhone)}" readonly style="opacity:.7"><div class="err" id="ePhone">اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01)</div>
    <label>العنوان بالتفصيل</label><div id="addrChips" class="achips"></div><input id="fAddr" placeholder="المنطقة، الشارع، رقم العمارة والشقة" value="${esc(addrDefault(savedArea))}"><div class="err" id="eAddr">اكتب العنوان</div>
@@ -516,17 +516,17 @@ function _render(){
    <label>الإيميل (اختياري)</label><input id="fEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" value="${esc(getEmail())}"><div class="err" id="eEmail">اكتب إيميل صحيح أو سيبه فاضي</div>
    ${consentBox('fMk',getMk())}
    <label>موقعك على الخريطة (اختياري)</label>
-   <button type="button" class="locbtn" id="locBtn" data-c="useMyLocation">${geoLat!=null?'📍 حدّث مكاني':'📍 استخدم مكاني'}</button>
+   <button type="button" class="locbtn" id="locBtn" data-c="useMyLocation">${svgIcon('pin')} ${geoLat!=null?'حدّث مكاني':'استخدم مكاني'}</button>
    <div class="locmsg ${geoLat!=null?'ok':''}" id="locMsg">${geoLat!=null?'✓ اتحدد مكانك — هيتبعت مع طلبك للأدمن والكابتن':''}</div>
    <label>طريقة الدفع</label>
    <div class="pay">
-    <label class="opt"><input type="radio" name="pay" value="كاش عند الاستلام" checked><span>💵 كاش عند الاستلام</span></label>
-    <label class="opt"><input type="radio" name="pay" value="فودافون كاش"><span>📱 فودافون كاش</span></label>
+    <label class="opt"><input type="radio" name="pay" value="كاش عند الاستلام" checked><span>${svgIcon('wallet')} كاش عند الاستلام</span></label>
+    <label class="opt"><input type="radio" name="pay" value="فودافون كاش"><span>${svgIcon('phone')} فودافون كاش</span></label>
    </div>
    <label>ميعاد التوصيل</label>
    <div class="pay">
-    <label class="opt"><input type="radio" name="slotm" value="asap" checked data-c="slotToggle" data-on="change"><span>⚡ في أقرب وقت</span></label>
-    <label class="opt"><input type="radio" name="slotm" value="pick" data-c="slotToggle" data-on="change"><span>🗓 اختار ميعاد</span></label>
+    <label class="opt"><input type="radio" name="slotm" value="asap" checked data-c="slotToggle" data-on="change"><span>${svgIcon('bolt')} في أقرب وقت</span></label>
+    <label class="opt"><input type="radio" name="slotm" value="pick" data-c="slotToggle" data-on="change"><span>${svgIcon('calendar')} اختار ميعاد</span></label>
    </div>
    <div class="slotrow" id="slotRow" style="display:none"><select id="slDay" data-c="slotFill" data-on="change"><option value="today">النهارده</option><option value="tomorrow">بكره</option></select><select id="slHr"></select></div>
    <div class="err" id="eSlot">الميعاد ده عدّى — اختار ميعاد تاني</div>
@@ -538,7 +538,7 @@ function _render(){
   const o=state.arg;setTimeout(()=>{haptic([15,40,15]);confetti()},250);
   app.innerHTML=`
   <div class="panel confirm">
-   <div class="check">✓</div>
+   <div class="check">${svgIcon('check')}</div>
    <h2>طلبك اتسجّل يا ${esc(o.name.split(' ')[0])}! 🎉</h2>
    <p style="color:var(--muted)">رقم الطلب:</p>
    <div class="num">${o.id}</div>
@@ -547,7 +547,7 @@ function _render(){
    ${o.slot?`<p style="color:var(--gold2);margin-top:6px;font-weight:700">⏰ ميعاد التوصيل: ${esc(o.slot)}</p>`:`<p style="color:var(--muted);margin-top:4px">⏱ التوصيل خلال 45-60 دقيقة إن شاء الله</p>`}
    ${o.slotFail?`<p style="color:var(--red);font-size:.82rem;margin-top:6px">معرفناش نسجّل الميعاد اللي اخترته — هنتواصل معاك لتحديده.</p>`:''}
    <p style="font-size:.8rem;color:var(--muted);margin-top:12px">هنتواصل معاك على رقمك لتأكيد الطلب.</p>
-   <button class="cta" id="cfTrackBtn" data-c="goHref" data-a1="track.html?o=${o.id}">📦 تابع حالة طلبك</button>
+   <button class="cta" id="cfTrackBtn" data-c="goHref" data-a1="track.html?o=${o.id}">${svgIcon('box')} تابع حالة طلبك</button>
    <button class="cta ghost" data-c="go" data-a1="home">ارجع للرئيسية</button>
   </div>`;
  }
@@ -558,10 +558,10 @@ function _render(){
   const phone=tok?(()=>{try{return localStorage.getItem('alexshop_phone')||''}catch(e){return ''}})():'';
   const total=m2(orders.reduce((a,o)=>a+(o.total||0),0));
   const since=orders.length?new Date(orders[orders.length-1].ts).toLocaleDateString('ar-EG',{month:'long',year:'numeric'}):'—';
-  const initial=name?name.trim()[0]:'👤';
+  const initial=name?esc(name.trim()[0]):svgIcon('user');
   app.innerHTML=`
   <div class="ptop">
-   <div class="avatar">${esc(initial)}</div>
+   <div class="avatar">${initial}</div>
    <div><div class="nm">${name?esc(name):'ضيفنا العزيز'}</div><div class="ph" dir="ltr">${phone?esc(phone):'—'}</div>
     <span class="tier">${tierOf(orders.length)}</span></div>
   </div>
@@ -569,14 +569,14 @@ function _render(){
   ${tok?`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">✓ مسجل دخولك</h2>
    <div class="meta" style="margin-bottom:10px">حسابك محفوظ برقمك <b dir="ltr">${esc(phone)}</b> — تقدر تدخل عليه من أي جهاز</div>
    <button class="cta ghost" data-c="doLogout">تسجيل الخروج</button></div>
-   <div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">📧 إيميلك</h2>
+   <div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${svgIcon('mail')} إيميلك</h2>
     <div class="meta" style="margin-bottom:8px">اختياري. هنبعتلك عروض بس لو وافقت تحت، وتقدر تمسحه أو توقف العروض في أي وقت.</div>
     <input id="pEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" value="${esc(getEmail())}">
     ${consentBox('pMk',getMk())}
     ${getEmail()&&getMk()?`<div class="emhint">${getConf()?'✓ إيميلك مؤكد وهتوصلك العروض':'⏳ مستني تأكيدك: افتح الإيميل اللي بعتناه ودوس على الزرار'}</div>`:''}
     <div id="pEmailMsg" class="err"></div>
     <button class="cta" id="pEmailBtn" data-c="saveProfileEmail">حفظ الإيميل</button></div>`
-  :`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${authMode==='signup'?'🆕 اعمل حساب جديد':'🔐 سجل دخولك'}</h2>
+  :`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${authMode==='signup'?svgIcon('sparkle')+' اعمل حساب جديد':svgIcon('lock')+' سجل دخولك'}</h2>
    ${authMode==='signup'?'<label>الاسم</label><input id="aName" placeholder="اسمك">':''}
    <label>رقم الموبايل</label><input id="aPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(phone)}">
    <label>كلمة السر</label><input id="aPass" type="password" placeholder="${authMode==='signup'?'8 حروف أو أرقام على الأقل':'كلمة السر'}">
@@ -611,8 +611,8 @@ function _render(){
  }
  else if(state.view==='wish'){
   const items=getWish().map(pid=>{const p=findProd(pid);return p?{s:{id:p.storeId,name:p.storeName},p}:null}).filter(Boolean);
-  app.innerHTML=`<div class="panel"><h2>♥ المفضلة</h2><div class="sub">المنتجات اللي حفظتها. محفوظة على جهازك ده بس.</div></div>`+
-   (items.length?items.map(({s,p})=>prodCard(s,p)).join(''):`<div class="emptyst"><div class="big">♡</div><h3>مفيش حاجة في المفضلة</h3><p>دوس على القلب ♡ في أي منتج عشان تلاقيه هنا بسرعة.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" data-c="go" data-a1="home">اتفرج على المحلات</button></div>`);
+  app.innerHTML=`<div class="panel"><h2>${svgIcon('heart')} المفضلة</h2><div class="sub">المنتجات اللي حفظتها. محفوظة على جهازك ده بس.</div></div>`+
+   (items.length?items.map(({s,p})=>prodCard(s,p)).join(''):`<div class="emptyst"><div class="big">${svgIcon('heart')}</div><h3>مفيش حاجة في المفضلة</h3><p>دوس على القلب ♡ في أي منتج عشان تلاقيه هنا بسرعة.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" data-c="go" data-a1="home">اتفرج على المحلات</button></div>`);
  }
  else if(state.view==='support'){
   const waNum=SUPPORT_WA;
@@ -625,24 +625,24 @@ function _render(){
    <h2>محتاج مساعدة؟<br>إحنا معاك</h2>
    <p>راسلنا من هنا، أو كلمنا واتساب أو اتصل بينا — فريق أليكس شوب بيرد بسرعة.</p>
   </div>
-  <div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">✉️ راسلنا من هنا</h2>
+  <div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${svgIcon('mail')} راسلنا من هنا</h2>
    <label>الاسم (اختياري)</label><input id="sName" placeholder="اسمك" value="${esc(savedName)}">
    <label>رقم الموبايل</label><input id="sPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(savedPhone)}">
    <label>رسالتك</label><textarea id="sMsg" rows="3" placeholder="اكتب استفسارك أو مشكلتك…"></textarea>
    <div class="err" id="eSupp"></div>
    <button class="cta" id="suppBtn" data-c="sendSupport">ابعت الرسالة</button>
   </div>
-  ${waNum?`<a class="bigbtn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">💬</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
-  <a class="bigbtn" href="tel:${telLocal}"><span class="ic">📞</span><span><div class="t">اتصال مباشر</div><div class="d" dir="ltr">${telLocal}</div></span></a>`:''}
-  <a class="bigbtn" data-c="go" data-a1="suggest"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها</div></span></a>
-  <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">مشكلة في طلب؟</div><div class="d">تابع حالة طلبك الأول من صفحة المتابعة</div></span></a>
+  ${waNum?`<a class="bigbtn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">${svgIcon('chat')}</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
+  <a class="bigbtn" href="tel:${telLocal}"><span class="ic">${svgIcon('phone')}</span><span><div class="t">اتصال مباشر</div><div class="d" dir="ltr">${telLocal}</div></span></a>`:''}
+  <a class="bigbtn" data-c="go" data-a1="suggest"><span class="ic">${svgIcon('bulb')}</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها</div></span></a>
+  <a class="bigbtn" href="track.html"><span class="ic">${svgIcon('box')}</span><span><div class="t">مشكلة في طلب؟</div><div class="d">تابع حالة طلبك الأول من صفحة المتابعة</div></span></a>
   `;
  }
  else if(state.view==='suggest'){
   const sp=(()=>{try{return localStorage.getItem('alexshop_phone')||''}catch(e){return ''}})();
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ رجوع</button>
-  <div class="panel"><h2>💡 اقترح منتج</h2>
+  <div class="panel"><h2>${svgIcon('bulb')} اقترح منتج</h2>
    <div class="sub" style="color:var(--muted);margin:6px 0 10px">قولنا إيه المنتج اللي نفسك نوفّره، وهنحاول نضيفه.</div>
    <label>اسم المنتج</label><textarea id="gText" rows="2" maxlength="300" placeholder="مثال: جبنة رومي، زيت زيتون…"></textarea>
    <label>المحل (اختياري)</label><input id="gStore" maxlength="100" placeholder="لو عارف المحل">
@@ -656,13 +656,13 @@ function _render(){
   app.innerHTML=`
   <div class="sec" style="margin-top:8px"><h2>الإعدادات</h2></div>
   <div class="panel">
-   <div class="setrow"><div><div class="t">🌙 مظهر الموقع</div><div class="d">داكن أو فاتح — على ذوقك</div></div>
+   <div class="setrow"><div><div class="t">${svgIcon('moon')} مظهر الموقع</div><div class="d">داكن أو فاتح — على ذوقك</div></div>
     <div style="display:flex;gap:6px">
      <button class="${theme==='dark'?'gbtn':'ghostbtn'}" data-c="setTheme" data-a1="dark">داكن</button>
      <button class="${theme==='light'?'gbtn':'ghostbtn'}" data-c="setTheme" data-a1="light">فاتح</button>
     </div></div>
    <div style="padding-top:14px">
-    <div class="t" style="font-weight:700;font-size:.92rem">📍 منطقتي</div>
+    <div class="t" style="font-weight:700;font-size:.92rem">${svgIcon('pin')} منطقتي</div>
     <div class="d" style="font-size:.74rem;color:var(--muted);margin:3px 0 8px">بتتملى تلقائي في عنوان التوصيل لما تطلب</div>
     <div style="display:flex;gap:8px">
      <input id="fArea" placeholder="مثال: العجمي — الهانوفيل" value="${esc(area)}">
@@ -670,18 +670,18 @@ function _render(){
     </div>
    </div>
   </div>
-  ${getToken()?`<div class="panel" id="acctBox" style="margin-top:12px"><h3 style="margin:0 0 8px">👤 حسابي</h3>
+  ${getToken()?`<div class="panel" id="acctBox" style="margin-top:12px"><h3 style="margin:0 0 8px">${svgIcon('user')} حسابي</h3>
    <label class="d" style="font-size:.78rem;color:var(--muted)">الاسم</label>
    <div style="display:flex;gap:8px;margin:4px 0 12px"><input id="acName" maxlength="100" value="${esc((()=>{try{return localStorage.getItem('alexshop_name')||''}catch(e){return ''}})())}"><button class="addbtn" style="white-space:nowrap" data-c="acSaveName">حفظ</button></div>
    <label class="d" style="font-size:.78rem;color:var(--muted)">تغيير كلمة السر</label>
    <input id="acOld" type="password" autocomplete="current-password" placeholder="كلمة السر الحالية" style="margin:4px 0">
    <input id="acNew" type="password" autocomplete="new-password" placeholder="كلمة السر الجديدة (8 حروف على الأقل)" style="margin:4px 0">
    <button class="addbtn" style="width:100%;margin:6px 0 12px" data-c="acChangePw">تغيير كلمة السر</button>
-   <button class="ghostbtn" style="width:100%;min-height:44px" data-c="acLogoutOthers">🔒 سجّل خروج من باقي الأجهزة</button>
+   <button class="ghostbtn" style="width:100%;min-height:44px" data-c="acLogoutOthers">${svgIcon('lock')} سجّل خروج من باقي الأجهزة</button>
   </div>`:''}
   ${getToken()?'<div class="panel" id="refBox" style="margin-top:12px"><div class="notecard">...</div></div>':''}
-  <a class="bigbtn" href="track.html"><span class="ic">📦</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
-  ${getToken()?'<button class="ghostbtn" style="width:100%;margin-top:12px;min-height:44px" data-c="reqDelete">🗑 اطلب حذف حسابي وبياناتي</button>':''}
+  <a class="bigbtn" href="track.html"><span class="ic">${svgIcon('box')}</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
+  ${getToken()?'<button class="ghostbtn" style="width:100%;margin-top:12px;min-height:44px" data-c="reqDelete">'+svgIcon('trash')+' اطلب حذف حسابي وبياناتي</button>':''}
   <div class="legal"><a href="privacy.html">سياسة الخصوصية</a><a href="terms.html">شروط الاستخدام</a><a href="help.html">مركز المساعدة</a></div>
   <div class="notecard">أليكس شوب © 2026 · صُنع بحب في العجمي ✦</div>`;
   loadReferral();
@@ -726,7 +726,7 @@ async function loadWelcome(){
   if(!box||!w||w.state!=='ready')return;
   const cur=getDisc();
   if(cur&&cur.code===String(w.code).toUpperCase())return;
-  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدم الكود</button></div>';
+  box.innerHTML='<div class="notecard" style="margin:8px 0">'+svgIcon('gift')+' عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدم الكود</button></div>';
  }catch(e){}
 }
 function useWelcome(c){const i=document.getElementById('fDisc');if(i){i.value=c;applyDiscount()}}
@@ -801,7 +801,7 @@ async function loadReferral(){
   const d=await r.json();if(!d||!d.ok){return}
   const link=location.origin+'/?ref='+d.code;
   const msg='جرّب أليكس شوب، توصيل من محلات العجمي لباب بيتك 🛍\nسجّل بكود دعوتي '+d.code+' وسجّل من هنا: '+link;
-  box.innerHTML=`<h2 style="margin-bottom:6px">🎁 ادعي صحابك واكسب خصم ${d.pct}%</h2>
+  box.innerHTML=`<h2 style="margin-bottom:6px">${svgIcon('gift')} ادعي صحابك واكسب خصم ${d.pct}%</h2>
    <div class="d" style="font-size:.78rem;color:var(--muted);margin-bottom:10px;line-height:1.8">لما حد يسجّل بكودك وأول طلب ليه يتسلّم، بتاخد خصم ${d.pct}% على طلبك الجاي.</div>
    <div class="notecard" style="margin:0 0 10px;font-size:1.1rem;font-weight:800;letter-spacing:2px;color:var(--gold2)" dir="ltr">${esc(d.code)}</div>
    <a class="gbtn" style="display:block;text-align:center;text-decoration:none;padding:11px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">📲 ابعت الدعوة على واتساب</a>
@@ -818,7 +818,7 @@ async function loadRefReward(){
   if(!box||!d||!d.ok)return;
   const w=(d.rewards||[]).find(x=>!x.used);if(!w)return;
   const cur=getDisc();if(cur&&cur.code===String(w.code).toUpperCase())return;
-  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدمه</button></div>';
+  box.innerHTML='<div class="notecard" style="margin:8px 0">'+svgIcon('gift')+' عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدمه</button></div>';
  }catch(e){}
 }
 let pendingSignup=null,resendTimer=null;
@@ -992,7 +992,7 @@ function useMyLocation(){
  const done=(ok,text)=>{geoBusy=false;
   const b=document.getElementById('locBtn'),m=document.getElementById('locMsg');
   if(!b||!m)return; // الصفحة اتقفلت أو اتنقلنا منها — مفيش حاجة تتعمل
-  b.textContent=geoLat!=null?'📍 حدّث مكاني':'📍 استخدم مكاني';
+  b.innerHTML=svgIcon('pin')+' '+(geoLat!=null?'حدّث مكاني':'استخدم مكاني');
   m.textContent=text;m.className='locmsg '+(ok?'ok':'warn');};
  const failFinal=()=>done(false,geoLat!=null
   ?'مقدرناش نحدّث مكانك دلوقتي — هنستخدم آخر مكان اتحدد ✓ ولو عايز تغيّره جرّب تاني'
@@ -1176,7 +1176,7 @@ async function placeOrder(){
  b.style.display='inline-block';
  try{history.replaceState(null,'',location.pathname)}catch(e){}
 })();
-{const b=document.createElement('div');b.id='instBar';b.innerHTML='<span style="font-size:1.4rem">📲</span><span class="t">ثبّت أليكس شوب على موبايلك وافتحه بضغطة</span><button class="go" data-c="instGo">ثبّت التطبيق</button><button class="x" aria-label="إغلاق" data-c="instX">✕</button>';document.body.appendChild(b)}
+{const b=document.createElement('div');b.id='instBar';b.innerHTML='<span class="ic" style="font-size:1.4rem">'+svgIcon('install')+'</span><span class="t">ثبّت أليكس شوب على موبايلك وافتحه بضغطة</span><button class="go" data-c="instGo">ثبّت التطبيق</button><button class="x" aria-label="إغلاق" data-c="instX">✕</button>';document.body.appendChild(b)}
 {const m=/[#&]s=([^&]+)/.exec(location.hash||'');if(m)state={view:'store',arg:decodeURIComponent(m[1])}}
 render();
 loadStores();
