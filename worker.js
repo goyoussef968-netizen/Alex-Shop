@@ -292,6 +292,8 @@ async function handleSession(req, env) {
 }
 // ---- signup verified by an emailed 6-digit code ----
 const sigHits = new Map();
+// the 6-digit check is the other half of signup: cap it per client IP too, so a code cannot be walked
+const verHits = new Map();
 async function handleSignupStart(req, env) {
   if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
   const ip = req.headers.get('CF-Connecting-IP') || '';
@@ -315,6 +317,12 @@ async function handleSignupStart(req, env) {
 }
 async function handleSignupVerify(req, env) {
   if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  const now = Date.now();
+  const arr = (verHits.get(ip) || []).filter(t => now - t < 60000);
+  if (arr.length >= 12) return outJson({ ok: false, error: 'slow_down' }, 429);
+  arr.push(now); verHits.set(ip, arr);
+  if (verHits.size > 5000) verHits.clear();
   let body;
   try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
   const phone = String((body && body.phone) || '').trim().slice(0, 24);
