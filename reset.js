@@ -39,7 +39,7 @@
         show(done); return;
       }
       var e = d && d.error;
-      if (e === 'token_invalid' || e === 'token_expired' || e === 'token_used') { show(bad); return; }
+      if (e === 'invalid' || e === 'token_invalid' || e === 'token_expired' || e === 'token_used') { show(bad); return; }
       if (e === 'weak_password') return fail('كلمة السر لازم 8 حروف أو أرقام على الأقل');
       if (e === 'slow_down' || e === 'too_many_attempts') return fail('محاولات كتير — استنى شوية وجرّب تاني');
       fail('حصلت مشكلة، جرّب تاني بعد شوية');

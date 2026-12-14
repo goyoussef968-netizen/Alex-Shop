@@ -614,7 +614,7 @@ function _render(){
   app.innerHTML=`<button class="back" data-c="go" data-a1="profile">→ رجوع للدخول</button>
   ${fpSent
    ?`<div class="panel"><h2>${svgIcon('mail')} بص على إيميلك</h2>
-     <div class="sub">لو الإيميل ده مسجل عندنا، هتلاقي رسالة فيها لينك تعيّن بيه كلمة سر جديدة. اللينك صالح 30 دقيقة وبيتستخدم مرة واحدة.</div>
+     <div class="sub">لو الإيميل ده مسجل عندنا، هتلاقي رسالة فيها لينك تعيّن بيه كلمة سر جديدة. اللينك صالح 20 دقيقة وبيتستخدم مرة واحدة.</div>
      <div class="emhint">مش لاقي الرسالة؟ بص في مجلد الـ Spam، أو استنى شوية وجرّب تاني.</div>
      <button class="cta" data-c="go" data-a1="home">ارجع للمتجر</button></div>`
    :`<div class="panel"><h2>${svgIcon('lock')} نسيت كلمة السر</h2>
@@ -622,7 +622,7 @@ function _render(){
      <label>الإيميل</label><input id="fpEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
      <div class="err" id="fpErr"></div>
      <button class="cta" id="fpBtn" data-c="doForgot">ابعت اللينك</button>
-     <div class="emhint">اللينك بيبقى صالح 30 دقيقة وبيتستخدم مرة واحدة.</div></div>`}`;
+     <div class="emhint">اللينك بيبقى صالح 20 دقيقة وبيتستخدم مرة واحدة.</div></div>`}`;
  }
  else if(state.view==='wish'){
   const items=getWish().map(pid=>{const p=findProd(pid);return p?{s:{id:p.storeId,name:p.storeName},p}:null}).filter(Boolean);

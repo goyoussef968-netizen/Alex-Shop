@@ -908,10 +908,10 @@ async function handleHome(req, env) {
 // ================= نسيت كلمة السر (للعملاء) =================
 // الجزء اللي بيلمس قاعدة البيانات مملوك لمراجعة الأمان: اسم الدالة وشكل المعاملات
 // جايين من عقدها. المكان الوحيد اللي بيعرفهم هو الثابتين دول، مفيش تخمين في أي حتة تانية.
-const PW_RESET_RPC = { request: '', confirm: '' };
+const PW_RESET_RPC = { request: 'password_reset_request', confirm: 'password_reset_consume' };
 const PW_RESET = {
-  ttlMinutes: 30,        // اللينك صالح 30 دقيقة، ومرة واحدة
-  minResponseMs: 700,    // الرد بياخد نفس الوقت سواء الإيميل مسجل أو لأ
+  ttlMinutes: 20,        // اللينك صالح 20 دقيقة، ومرة واحدة (الدالة نفسها بتفرض ده)
+  minResponseMs: 250,    // الرد بياخد نفس الوقت سواء الإيميل مسجل أو لأ
   requestPerMinute: 5,   // لكل IP
   resetPerMinute: 10
 };
@@ -992,14 +992,18 @@ async function handlePasswordRequest(req, env, ctx) {
   try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
   const email = String((body && body.email) || '').trim().toLowerCase().slice(0, 160);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return outJson({ ok: false, error: 'invalid_email' });
+  // المفتاح السري بيوصل من إعدادات الـ Worker بس، وعمره ما بيتبعت للصفحة
+  const serverKey = (env && env.PASSWORD_RESET_SERVER_KEY) || '';
   let d = null;
-  if (PW_RESET_RPC.request) {
-    try { d = await rpcCall(PW_RESET_RPC.request, { p_email: email, p_ip: ip }); } catch (e) { d = null; }
+  if (serverKey) {
+    try { d = await rpcCall(PW_RESET_RPC.request, { p_email: email, p_ip: ip, p_server_key: serverKey }); } catch (e) { d = null; }
   }
-  const token = d && d.ok && typeof d.token === 'string' ? d.token : '';
+  // العميل بيشوف ok بس. الباقي (send/token/email) للـ Worker عشان يبعت الرسالة.
+  const token = d && d.ok && d.send === true && typeof d.token === 'string' ? d.token : '';
+  const to = d && d.send === true && typeof d.email === 'string' && d.email ? d.email : email;
   if (token) {
     const link = new URL(req.url).origin + '/reset?t=' + encodeURIComponent(token);
-    const mail = { to: email, html: resetMailHtml(link, PW_RESET.ttlMinutes), text: resetMailText(link, PW_RESET.ttlMinutes) };
+    const mail = { to: to, html: resetMailHtml(link, PW_RESET.ttlMinutes), text: resetMailText(link, PW_RESET.ttlMinutes) };
     const send = deliverMail(env, mail).catch(function () {});
     // الإرسال مابيستناش الرد، والرد نفسه بياخد وقت ثابت، فالتوقيت مابيفرقش بين إيميل مسجل وغير مسجل
     if (ctx && ctx.waitUntil) ctx.waitUntil(send);
@@ -1022,7 +1026,7 @@ async function handlePasswordReset(req, env) {
   if (password.length < 8) return outJson({ ok: false, error: 'weak_password' });
   if (!PW_RESET_RPC.confirm) return outJson({ ok: false, error: 'unavailable' }, 503);
   let d;
-  try { d = await rpcCall(PW_RESET_RPC.confirm, { p_token: token, p_password: password, p_ip: ip }); }
+  try { d = await rpcCall(PW_RESET_RPC.confirm, { p_token: token, p_password: password }); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
   if (!d || !d.ok) return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' });
   // تغيير كلمة السر بيخرج كل الأجهزة، فبنمسح الكوكي اللي المتصفح ده ممكن يكون شايله
