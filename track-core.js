@@ -91,10 +91,10 @@ function renderOrder(o){
  html+='<div id="rateBox"></div>';
  html+='</div>';
  document.getElementById('result').innerHTML=html;
- initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value),phone:(document.getElementById('fPhone')||{}).value||''});
+ initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value)});
  loadApproval(o.id);
 }
-// لو جاي من صفحة التأكيد، عبّي رقم الطلب والموبايل لوحدهم
+// لو جاي من صفحة التأكيد، عبّي رقم الطلب لوحده
 try{
  const q=new URLSearchParams(location.search);
  const o=q.get('o');

@@ -46,21 +46,55 @@ function ratedHTML(r){
   +'<button class="cta ghost" style="margin-top:10px" data-c="rateEdit">✏️ عدّل التقييم</button>'
   +'</div></div>';
 }
-let RATE_LAST=null;
-async function initRating(o,ident){
- const box=document.getElementById('rateBox');
- if(!box)return;
- RATE_IDENT=ident;
- if(!o||o.status!=='اتسلّم'){box.innerHTML='';return}
- box.innerHTML='<div class="ratebox"><p class="rsub" style="margin:0">جاري تحميل التقييم...</p></div>';
+let RATE_LAST=null,RATE_PHONE='';
+function rateAskHTML(){
+ return '<div class="ratebox"><h3>⭐ قيّم تجربتك</h3>'
+  +'<p class="rsub">اكتب رقم الموبايل اللي طلبت بيه عشان نفتح تقييم الطلب</p>'
+  +'<label for="ratePhone">رقم الموبايل (للتقييم بس)</label>'
+  +'<input id="ratePhone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr" style="text-align:center">'
+  +'<button class="cta" id="rateOpen" data-c="rateOpen">كمّل التقييم</button>'
+  +'<div class="rmsg" id="rateMsg"></div></div>';
+}
+function rateAsk(msg){
+ const box=document.getElementById('rateBox'); if(!box)return;
+ box.innerHTML=rateAskHTML();
+ if(msg){const m=document.getElementById('rateMsg');if(m){m.style.color='#b91c1c';m.textContent=msg}}
+}
+async function rateOpen(){
+ const el=document.getElementById('ratePhone');
+ const ph=String((el||{}).value||'').replace(/\D/g,'');
+ const msg=document.getElementById('rateMsg');
+ if(ph.length<10||ph.length>15){if(msg){msg.style.color='#b91c1c';msg.textContent='اكتب رقم موبايل صحيح.'}return}
+ const btn=document.getElementById('rateOpen'); if(btn){btn.disabled=true;btn.textContent='بنجهّز...'}
+ RATE_PHONE=ph;
+ if(RATE_IDENT)RATE_IDENT.phone=ph;
+ const ok=await loadRating();
+ if(!ok&&btn){btn.disabled=false;btn.textContent='كمّل التقييم'}
+}
+async function loadRating(){
+ const box=document.getElementById('rateBox'); if(!box)return false;
  try{
   const d=await rateRpc('get_order_rating',rateIdentBody());
-  if(!d||!d.ok){box.innerHTML='';return}
+  if(!d||!d.ok){
+   rateAsk(d&&d.error==='order_not_found'?'رقم الموبايل مش مطابق للطلب ده. اتأكد منه وجرب تاني.':'مش قادرين نفتح تقييم الطلب ده دلوقتي.');
+   return false;
+  }
   RATE_LAST=d.rating||null;
   box.innerHTML=d.rated&&d.rating?ratedHTML(d.rating):rateFormHTML(null);
   if(new URLSearchParams(location.search).get('rate')==='1'){
    setTimeout(()=>box.scrollIntoView({behavior:'smooth',block:'center'}),350);}
- }catch(e){box.innerHTML=''}
+  return true;
+ }catch(e){rateAsk('حصلت مشكلة في الاتصال — جرّب تاني.');return false}
+}
+async function initRating(o,ident){
+ const box=document.getElementById('rateBox');
+ if(!box)return;
+ RATE_IDENT=ident||null;
+ if(!o||o.status!=='اتسلّم'){box.innerHTML='';return}
+ if(RATE_IDENT&&RATE_PHONE)RATE_IDENT.phone=RATE_PHONE;
+ if(!RATE_IDENT||!RATE_IDENT.phone){rateAsk();return}
+ box.innerHTML='<div class="ratebox"><p class="rsub" style="margin:0">جاري تحميل التقييم...</p></div>';
+ await loadRating();
 }
 function rateEdit(){
  const box=document.getElementById('rateBox'); if(!box)return;
