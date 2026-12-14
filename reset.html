@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0e0f12">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>تعيين كلمة سر جديدة | أليكس شوب</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/brand-icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="reset.css">
+</head>
+<body>
+<header><div class="w">
+<a class="brand" href="/">أليكس شوب</a>
+<a class="hbtn" href="/">المتجر</a>
+</div></header>
+<main><div class="w">
+
+<div class="panel" id="formPanel">
+ <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2"/></svg></div>
+ <h1>تعيين كلمة سر جديدة</h1>
+ <p class="sub">اكتب كلمة السر الجديدة لحسابك. 8 حروف أو أرقام على الأقل، ويفضل ما تكونش رقم موبايلك.</p>
+ <label for="pw1">كلمة السر الجديدة</label>
+ <input id="pw1" type="password" autocomplete="new-password" placeholder="8 حروف أو أرقام على الأقل">
+ <label for="pw2">أكّد كلمة السر</label>
+ <input id="pw2" type="password" autocomplete="new-password" placeholder="اكتبها تاني">
+ <div class="err" id="err" role="alert"></div>
+ <button class="cta" id="go" type="button">حفظ كلمة السر</button>
+ <p class="hint">لما تحفظ، كل الأجهزة اللي داخلة على حسابك هتخرج، وتدخل بكلمة السر الجديدة.</p>
+</div>
+
+<div class="panel hidden" id="donePanel">
+ <div class="ic ok"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+ <h1>اتغيرت كلمة السر ✓</h1>
+ <p class="sub">تقدر تدخل دلوقتي بكلمة السر الجديدة. لو مش انت اللي عملت كده، كلّمنا على طول من صفحة المساعدة.</p>
+ <a class="cta link" href="/">ادخل على المتجر</a>
+</div>
+
+<div class="panel hidden" id="badPanel">
+ <div class="ic warn"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5v.01"/></svg></div>
+ <h1>اللينك مش صالح</h1>
+ <p class="sub">لينك تعيين كلمة السر بيبقى صالح نص ساعة وبس، وبيتستخدم مرة واحدة. اطلب لينك جديد من شاشة الدخول في الموقع.</p>
+ <a class="cta link" href="/">ارجع للموقع</a>
+</div>
+
+</div></main>
+<footer>Alex Shop — أليكس شوب، توصيل من محلات العجمي لباب بيتك.</footer>
+<script src="reset.js"></script>
+</body>
+</html>

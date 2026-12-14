@@ -386,7 +386,7 @@ const app=document.getElementById('app');
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function markTab(){
  let v=state.view;
- let t=(v==='profile'||v==='support'||v==='settings'||v==='wish')?v:'order';
+ let t=(v==='profile'||v==='forgot'||v==='support'||v==='settings'||v==='wish')?v:'order';
  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===t));
 }
 let LOADING=true,lastKey='',SEARCHQ='';
@@ -585,6 +585,7 @@ function _render(){
    <label>كود دعوة (اختياري)</label><input id="aRef" dir="ltr" autocapitalize="characters" placeholder="AXXXXXXX" value="${esc(refFromUrl())}" style="text-align:center">`:''}
    <div class="err" id="eAuth"></div>
    <button class="cta" id="authBtn" data-c="${authMode==='signup'?'doSignup':'doLogin'}">${authMode==='signup'?'إنشاء الحساب':'دخول'}</button>
+   ${authMode==='login'?'<button class="forgot" data-c="goForgot">نسيت كلمة السر؟</button>':''}
    <button class="cta ghost" data-c="toggleAuth">${authMode==='signup'?'عندك حساب؟ سجل دخولك':'جديد عندنا؟ اعمل حساب'}</button>
    ${authMode==='signup'?`<div id="aCodeBox" style="display:none;margin-top:14px;border-top:1px solid #e5e7eb;padding-top:12px">
     <label>كود التأكيد</label>
@@ -608,6 +609,20 @@ function _render(){
   <div class="notecard">دوس على أي طلب عشان تتابع حالته.<br>طلباتك وبياناتك محفوظة على جهازك ده بس — مفيش حد يقدر يشوفها برقمك.</div>`
   :`<div class="empty">لسه مفيش طلبات من الجهاز ده 🌱<br><br><button class="addbtn" data-c="go" data-a1="home">ابدأ أول طلب</button></div>
   <div class="notecard">أول ما تطلب، طلباتك هتتحفظ هنا على جهازك بس — مش على السيرفر.</div>`}`:''}`;
+ }
+ else if(state.view==='forgot'){
+  app.innerHTML=`<button class="back" data-c="go" data-a1="profile">→ رجوع للدخول</button>
+  ${fpSent
+   ?`<div class="panel"><h2>${svgIcon('mail')} بص على إيميلك</h2>
+     <div class="sub">لو الإيميل ده مسجل عندنا، هتلاقي رسالة فيها لينك تعيّن بيه كلمة سر جديدة. اللينك صالح 30 دقيقة وبيتستخدم مرة واحدة.</div>
+     <div class="emhint">مش لاقي الرسالة؟ بص في مجلد الـ Spam، أو استنى شوية وجرّب تاني.</div>
+     <button class="cta" data-c="go" data-a1="home">ارجع للمتجر</button></div>`
+   :`<div class="panel"><h2>${svgIcon('lock')} نسيت كلمة السر</h2>
+     <div class="sub">اكتب الإيميل اللي مسجل بيه حسابك، وهنبعتلك لينك تعيّن بيه كلمة سر جديدة.</div>
+     <label>الإيميل</label><input id="fpEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com">
+     <div class="err" id="fpErr"></div>
+     <button class="cta" id="fpBtn" data-c="doForgot">ابعت اللينك</button>
+     <div class="emhint">اللينك بيبقى صالح 30 دقيقة وبيتستخدم مرة واحدة.</div></div>`}`;
  }
  else if(state.view==='wish'){
   const items=getWish().map(pid=>{const p=findProd(pid);return p?{s:{id:p.storeId,name:p.storeName},p}:null}).filter(Boolean);
@@ -784,9 +799,23 @@ async function sendSupport(){
 }
 // ===== حساب العميل (دخول برقم الموبايل وكلمة سر) =====
 let authMode='login';
+let fpSent=false;
 function getToken(){try{if(window.cookieMode&&window.cookieMode())return 'cookie';return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
 function saveSession(t,ph,n){try{localStorage.setItem('alexshop_token',t);localStorage.setItem('alexshop_phone',ph);if(n)localStorage.setItem('alexshop_name',n)}catch(e){}}
 function toggleAuth(){authMode=authMode==='login'?'signup':'login';render()}
+function goForgot(){fpSent=false;go('forgot')}
+async function doForgot(){
+ const inp=document.getElementById('fpEmail'),e=document.getElementById('fpErr'),btn=document.getElementById('fpBtn');
+ const em=(inp&&inp.value||'').trim();
+ if(e)e.classList.remove('show');
+ if(!em||!EMAIL_RE.test(em)){if(e){e.textContent='اكتب إيميل صحيح';e.classList.add('show')}return}
+ if(btn){btn.disabled=true;btn.textContent='بنبعت...'}
+ let ok=false;
+ try{const r=await fetch('/api/password/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em})});ok=r.ok}catch(_){}
+ if(btn){btn.disabled=false;btn.textContent='ابعت اللينك'}
+ if(!ok){if(e){e.textContent='حصلت مشكلة، جرّب تاني بعد شوية';e.classList.add('show')}return}
+ fpSent=true;render();
+}
 function doLogin(){authSubmit('login_customer')}
 
 // ---- أكواد الدعوة (خطوة 46) ----

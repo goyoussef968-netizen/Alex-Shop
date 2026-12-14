@@ -477,3 +477,7 @@ body.light .panel h2 .svg-ic,body.light .setrow .t .svg-ic{color:var(--pm-gold-c
 .ssrwrap .pgrid{margin-bottom:6px}
 .ssrwrap .ssr-note{font-size:.78rem;color:var(--muted);line-height:1.9;margin:10px 2px 0}
 .ssrwrap .ssr-note a{color:var(--gold2,#f1d77a);text-decoration:none}
+
+/* لينك «نسيت كلمة السر؟» تحت زرار الدخول */
+.forgot{display:block;width:100%;margin-top:10px;background:none;border:none;color:var(--gold2,#f0d675);font-family:inherit;font-size:.85rem;font-weight:700;padding:10px;cursor:pointer;text-align:center;min-height:44px}
+.forgot:active{opacity:.65}

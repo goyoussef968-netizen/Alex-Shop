@@ -493,7 +493,7 @@ async function adminGate(req, env) {
   });
 }
 
-const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
+const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html', '/reset', '/reset.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
 const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp";
@@ -905,6 +905,130 @@ async function handleHome(req, env) {
   return new Response(html, { status: 200, headers: h });
 }
 
+// ================= نسيت كلمة السر (للعملاء) =================
+// الجزء اللي بيلمس قاعدة البيانات مملوك لمراجعة الأمان: اسم الدالة وشكل المعاملات
+// جايين من عقدها. المكان الوحيد اللي بيعرفهم هو الثابتين دول، مفيش تخمين في أي حتة تانية.
+const PW_RESET_RPC = { request: '', confirm: '' };
+const PW_RESET = {
+  ttlMinutes: 30,        // اللينك صالح 30 دقيقة، ومرة واحدة
+  minResponseMs: 700,    // الرد بياخد نفس الوقت سواء الإيميل مسجل أو لأ
+  requestPerMinute: 5,   // لكل IP
+  resetPerMinute: 10
+};
+const pwReqHits = new Map();
+const pwResHits = new Map();
+function ipCapped(map, ip, max) {
+  const now = Date.now();
+  const arr = (map.get(ip) || []).filter(t => now - t < 60000);
+  if (arr.length >= max) { map.set(ip, arr); return true; }
+  arr.push(now);
+  map.set(ip, arr);
+  if (map.size > 5000) map.clear();
+  return false;
+}
+
+// ---- الإيميل: النقل وهوية المرسل في المكان ده بس، عشان دومين الإرسال (SPF/DKIM/DMARC)
+// يتقرر بعدين من غير ما نلمس مسار إعادة التعيين. ----
+const MAIL = {
+  transport: 'supabase',                 // 'supabase' | 'resend' | 'log'
+  supabaseFn: 'password-reset-email',    // الدالة اللي بتبعت الإيميل على Supabase
+  resendEndpoint: 'https://api.resend.com/emails',
+  fromName: 'أليكس شوب',
+  fromAddress: 'no-reply@alexshop.example', // TODO: العنوان الحقيقي لما الدومين يبقى موجود
+  subject: 'تعيين كلمة سر جديدة لحسابك في أليكس شوب'
+};
+function resetMailText(link, minutes) {
+  return 'طلب حد تعيين كلمة سر جديدة لحسابك في أليكس شوب.\n\n' +
+    'افتح اللينك ده عشان تكتب كلمة سر جديدة:\n' + link + '\n\n' +
+    'اللينك صالح ' + minutes + ' دقيقة، وبيتستخدم مرة واحدة بس.\n' +
+    'لو مش انت اللي طلبت ده، اتجاهل الرسالة وكلمة السر القديمة هتفضل زي ما هي.';
+}
+function resetMailHtml(link, minutes) {
+  const safe = esc(link);
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1"></head>' +
+    '<body style="margin:0;padding:0;background:#0d0d11">' +
+    '<div style="max-width:520px;margin:0 auto;padding:26px 18px;font-family:Cairo,Tahoma,Arial,sans-serif;color:#f3f3f6">' +
+    '<div style="font-size:20px;font-weight:800;color:#f0d675;margin-bottom:18px">أليكس شوب</div>' +
+    '<div style="background:#16161c;border:1px solid #2b2b35;border-radius:18px;padding:22px 18px">' +
+    '<div style="font-size:17px;font-weight:800;margin-bottom:10px">تعيين كلمة سر جديدة</div>' +
+    '<p style="font-size:14px;line-height:1.9;color:#c9c9d4;margin:0 0 18px">وصلنا طلب تعيين كلمة سر جديدة لحسابك. دوس على الزرار ده واكتب كلمة السر الجديدة.</p>' +
+    '<a href="' + safe + '" style="display:block;text-align:center;background:#d4af37;color:#231c05;text-decoration:none;font-weight:800;font-size:15px;padding:14px 18px;border-radius:12px">تعيين كلمة السر</a>' +
+    '<p style="font-size:12px;line-height:1.9;color:#8b8b99;margin:16px 0 0">اللينك صالح ' + minutes + ' دقيقة، وبيتستخدم مرة واحدة بس. لو مش انت اللي طلبت ده، اتجاهل الرسالة وكلمة السر القديمة هتفضل زي ما هي.</p>' +
+    '</div>' +
+    '<p style="font-size:11px;line-height:1.9;color:#6f6f7d;margin:16px 0 0;word-break:break-all">لو الزرار مش شغال، افتح الرابط ده:<br>' + safe + '</p>' +
+    '<p style="font-size:11px;color:#6f6f7d;margin:14px 0 0">أليكس شوب — توصيل بقالة ومحلات العجمي، الإسكندرية.</p>' +
+    '</div></body></html>';
+}
+async function deliverMail(env, mail) {
+  if (MAIL.transport === 'resend' && env && env.RESEND_API_KEY) {
+    const r = await fetch(MAIL.resendEndpoint, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: MAIL.fromName + ' <' + MAIL.fromAddress + '>', to: [mail.to], subject: MAIL.subject, html: mail.html, text: mail.text })
+    });
+    if (!r.ok) throw new Error('mail ' + r.status);
+    return;
+  }
+  if (MAIL.transport === 'supabase') {
+    const r = await fetch(SB + '/functions/v1/' + MAIL.supabaseFn, {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: mail.to, subject: MAIL.subject, html: mail.html, text: mail.text, from_name: MAIL.fromName, from_address: MAIL.fromAddress })
+    });
+    if (!r.ok) throw new Error('mail ' + r.status);
+    return;
+  }
+  // 'log': مفيش إرسال، للتجربة المحلية بس
+  console.log('mail skipped (transport=log): ' + mail.to);
+}
+
+async function handlePasswordRequest(req, env, ctx) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  const t0 = Date.now();
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  if (ipCapped(pwReqHits, ip, PW_RESET.requestPerMinute)) return outJson({ ok: false, error: 'slow_down' }, 429);
+  let body;
+  try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
+  const email = String((body && body.email) || '').trim().toLowerCase().slice(0, 160);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return outJson({ ok: false, error: 'invalid_email' });
+  let d = null;
+  if (PW_RESET_RPC.request) {
+    try { d = await rpcCall(PW_RESET_RPC.request, { p_email: email, p_ip: ip }); } catch (e) { d = null; }
+  }
+  const token = d && d.ok && typeof d.token === 'string' ? d.token : '';
+  if (token) {
+    const link = new URL(req.url).origin + '/reset?t=' + encodeURIComponent(token);
+    const mail = { to: email, html: resetMailHtml(link, PW_RESET.ttlMinutes), text: resetMailText(link, PW_RESET.ttlMinutes) };
+    const send = deliverMail(env, mail).catch(function () {});
+    // الإرسال مابيستناش الرد، والرد نفسه بياخد وقت ثابت، فالتوقيت مابيفرقش بين إيميل مسجل وغير مسجل
+    if (ctx && ctx.waitUntil) ctx.waitUntil(send);
+  }
+  const left = PW_RESET.minResponseMs - (Date.now() - t0);
+  if (left > 0) await new Promise(function (r) { setTimeout(r, left); });
+  // نفس الرد بالحرف في كل الحالات: مسجل، مش مسجل، أو الإرسال فشل
+  return outJson({ ok: true });
+}
+
+async function handlePasswordReset(req, env) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  if (ipCapped(pwResHits, ip, PW_RESET.resetPerMinute)) return outJson({ ok: false, error: 'slow_down' }, 429);
+  let body;
+  try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
+  const token = String((body && body.t) || '').trim().slice(0, 200);
+  const password = String((body && body.password) || '').slice(0, 200);
+  if (!token) return outJson({ ok: false, error: 'token_invalid' });
+  if (password.length < 8) return outJson({ ok: false, error: 'weak_password' });
+  if (!PW_RESET_RPC.confirm) return outJson({ ok: false, error: 'unavailable' }, 503);
+  let d;
+  try { d = await rpcCall(PW_RESET_RPC.confirm, { p_token: token, p_password: password, p_ip: ip }); }
+  catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  if (!d || !d.ok) return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' });
+  // تغيير كلمة السر بيخرج كل الأجهزة، فبنمسح الكوكي اللي المتصفح ده ممكن يكون شايله
+  return outJson({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+}
+
 async function handleSitemap(req, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
   let stores;
@@ -923,10 +1047,12 @@ async function handleSitemap(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url);
     try {
       if (u.pathname === '/api/csp-report') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      if (u.pathname === '/api/password/request') return await handlePasswordRequest(req, env, ctx);
+      if (u.pathname === '/api/password/reset') return await handlePasswordReset(req, env);
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
       if (u.pathname === '/api/session') return await handleSession(req, env);
       if (u.pathname === '/api/signup/start') return await handleSignupStart(req, env);
@@ -934,6 +1060,10 @@ export default {
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/' || u.pathname === '/index.html') return withReportTo(await withCharset(await handleHome(req, env)), u.origin);
+      if (u.pathname === '/favicon.ico') {
+        const ic = await env.ASSETS.fetch(new URL('/favicon-32.png', req.url).toString());
+        return new Response(ic.body, { status: ic.ok ? 200 : 404, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } });
+      }
       if (u.pathname === '/sitemap.xml') return await handleSitemap(req, env);
       const seoStore = /^\/s\/([A-Za-z0-9_-]{1,40})\/?$/.exec(u.pathname);
       if (seoStore) return withReportTo(await handleStorePage(req, env, seoStore[1]), u.origin);
