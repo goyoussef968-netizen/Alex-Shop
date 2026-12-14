@@ -471,3 +471,9 @@ body.light .panel h2 .svg-ic,body.light .setrow .t .svg-ic{color:var(--pm-gold-c
 .rc .rimg{display:flex;align-items:center;justify-content:center}
 .sr .addbtn .svg-ic,.addbtn .svg-ic{width:14px;height:14px}
 .confirm .check svg{width:34px;height:34px;stroke-width:2.2}
+
+/* الشريحة اللي بتترندر على السيرفر جوه الصفحة الرئيسية: بتظهر بس لو الجافاسكريبت مقفول */
+.ssrwrap a.prod{text-decoration:none;color:inherit;display:flex}
+.ssrwrap .pgrid{margin-bottom:6px}
+.ssrwrap .ssr-note{font-size:.78rem;color:var(--muted);line-height:1.9;margin:10px 2px 0}
+.ssrwrap .ssr-note a{color:var(--gold2,#f1d77a);text-decoration:none}

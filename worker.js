@@ -848,6 +848,63 @@ async function handleProductPage(req, env, sid, pid) {
   return seoPage({ title: title, desc: desc, canonical: absPath(prodPath(s, p)), body: productPageBody(s, p), jsonld: productJsonLd(s, p) });
 }
 
+// شريحة منتجات بتترندر على السيرفر جوه الصفحة الرئيسية، عشان الزوار اللي مش بيشغّلوا
+// جافاسكريبت (بوتات البحث والذكاء الاصطناعي وأدوات معاينة اللينك) يلاقوا منتجات حقيقية
+// بروابط بدل صفحة فاضية. الشريحة كلها جوه <noscript> وبتستخدم نفس كلاسات كروت المنتجات،
+// فالمستخدم اللي الجافاسكريبت شغال عنده مايشوفهاش خالص وشكل الصفحة على الموبايل مايتغيرش.
+function homeSliceHtml(stores) {
+  const picks = [];
+  const seen = {};
+  for (const s of stores) {
+    for (const p of s.products) {
+      if (p.oos) continue;
+      const k = s.id + '/' + p.id;
+      if (seen[k]) continue;
+      seen[k] = 1;
+      picks.push({ s: s, p: p, d: p.old ? Math.round((p.old - p.price) / p.old * 100) : 0 });
+    }
+  }
+  picks.sort((a, b) => (b.d - a.d) || (a.p.price - b.p.price));
+  const list = picks.slice(0, 8);
+  if (!list.length) return '';
+  let h = '<noscript><div class="ssrwrap">';
+  h += '<div class="sec"><h2>منتجات من محلات العجمي</h2></div>';
+  h += '<div class="pgrid">';
+  for (const it of list) {
+    const s = it.s, p = it.p;
+    h += '<a class="prod" href="' + esc(prodPath(s, p)) + '">' +
+      (p.img ? '<img class="pimg" src="/' + esc(p.img) + '" alt="' + esc(p.name + ' — ' + s.name) + '" loading="lazy" width="120" height="120">'
+        : '<div class="pimg ph" aria-hidden="true"></div>') +
+      '<div class="info"><div class="name">' + esc(p.name) + '</div>' +
+      '<div class="unit">' + esc(p.unit) + '</div>' +
+      '<div class="price">' + (p.old ? '<s class="oldp">' + fmtM(p.old) + ' ج</s> ' : '') + fmtM(p.price) + ' ج</div></div></a>';
+  }
+  h += '</div>';
+  h += '<p class="ssr-note">المحلات: ' + stores.map(s => '<a href="' + esc(storePath(s)) + '">' + esc(s.name) + '</a>').join(' · ') + '</p>';
+  h += '<p class="ssr-note">أليكس شوب بيوصّل بقالة ومحلات العجمي، الإسكندرية. الدفع كاش عند الاستلام أو فودافون كاش. <a href="/help">المساعدة</a> · <a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p>';
+  h += '</div></noscript>';
+  return h;
+}
+
+async function handleHome(req, env) {
+  const res = await env.ASSETS.fetch(req);
+  if (req.method !== 'GET') return res;
+  if (res.status !== 200) return res;
+  if (!/text\/html/i.test(res.headers.get('Content-Type') || '')) return res;
+  let slice = '';
+  try { slice = homeSliceHtml(await seoStores(req, env)); } catch (e) { slice = ''; }
+  if (!slice) return res;
+  const src = await res.text();
+  const at = src.indexOf('<main id="app">');
+  if (at < 0) return new Response(src, { status: 200, headers: res.headers });
+  const html = src.slice(0, at + 15) + slice + src.slice(at + 15);
+  const h = new Headers(res.headers);
+  h.delete('Content-Length');
+  h.set('Content-Type', 'text/html; charset=utf-8');
+  h.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  return new Response(html, { status: 200, headers: h });
+}
+
 async function handleSitemap(req, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
   let stores;
@@ -877,6 +934,7 @@ export default {
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
+      if (u.pathname === '/' || u.pathname === '/index.html') return withReportTo(await withCharset(await handleHome(req, env)), u.origin);
       if (u.pathname === '/sitemap.xml') return await handleSitemap(req, env);
       const seoStore = /^\/s\/([A-Za-z0-9_-]{1,40})\/?$/.exec(u.pathname);
       if (seoStore) return withReportTo(await handleStorePage(req, env, seoStore[1]), u.origin);
