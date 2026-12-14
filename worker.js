@@ -496,13 +496,29 @@ async function adminGate(req, env) {
 const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
-const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp";
 
 // ===== صفحات المحلات والمنتجات المولّدة على السيرفر (SEO) =====
 // جوجل مش بيفهرس تطبيق صفحة واحدة براوتينج بالهاش (#s=...)، فالوركر بيرسم هنا صفحة HTML عادية
 // لكل محل ولكل منتج، من نفس صفوف Supabase اللي الموقع بيقرا منها وقت الطلب نفسه.
 // الصفحات دي HTML و CSS بس، من غير أي سكربت، عشان الـ CSP الصارم يفضل زي ما هو.
 const SITE = 'https://alex-shop.alexeg.workers.dev';
+// مجموعة تقارير الـ CSP: العنوان المطلق بيتبني من أصل الطلب نفسه
+function reportToHeader(origin) {
+  try { return JSON.stringify({ group: 'csp', max_age: 10886400, endpoints: [{ url: origin + '/api/csp-report' }] }); }
+  catch (e) { return ''; }
+}
+function withReportTo(res, origin) {
+  try {
+    const ct = res.headers.get('Content-Type') || '';
+    if (!/text\/html/i.test(ct)) return res;
+    const v = reportToHeader(origin);
+    if (!v) return res;
+    const h = new Headers(res.headers);
+    h.set('Report-To', v);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) { return res; }
+}
 const TEXTY = /^(text\/|application\/(json|xml|javascript)|image\/svg\+xml)/i;
 // أي رد نصي لازم يقول الـ charset صريح، وإلا المتصفح ممكن يقرأ العربي غلط
 function withCharset(res) {
@@ -519,9 +535,10 @@ const SEO_SEC = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
+  'Cross-Origin-Opener-Policy': 'same-origin',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), payment=(), geolocation=(self)',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp"
 };
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const m2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -897,6 +914,7 @@ export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     try {
+      if (u.pathname === '/api/csp-report') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
       if (u.pathname === '/api/session') return await handleSession(req, env);
       if (u.pathname === '/api/signup/start') return await handleSignupStart(req, env);
@@ -906,9 +924,9 @@ export default {
       if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
       if (u.pathname === '/sitemap.xml') return await handleSitemap(req, env);
       const seoStore = /^\/s\/([A-Za-z0-9_-]{1,40})\/?$/.exec(u.pathname);
-      if (seoStore) return await handleStorePage(req, env, seoStore[1]);
+      if (seoStore) return withReportTo(await handleStorePage(req, env, seoStore[1]), u.origin);
       const seoProd = /^\/p\/([A-Za-z0-9_-]{1,40})\/([A-Za-z0-9_-]{1,60})\/?$/.exec(u.pathname);
-      if (seoProd) return await handleProductPage(req, env, seoProd[1], seoProd[2]);
+      if (seoProd) return withReportTo(await handleProductPage(req, env, seoProd[1], seoProd[2]), u.origin);
       if (ADMIN_GATE && ADMIN_PATHS.has(u.pathname)) {
         const denied = await adminGate(req, env);
         if (denied) return denied;
@@ -920,9 +938,9 @@ export default {
         h.set('Cache-Control', 'no-store, private');
         h.set('Pragma', 'no-cache');
         if (INLINE_PAGES.has(u.pathname)) h.set('Content-Security-Policy', INLINE_CSP);
-        return withCharset(new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }));
+        return withReportTo(await withCharset(new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })), u.origin);
       }
-      return withCharset(res);
+      return withReportTo(await withCharset(res), u.origin);
     } catch (e) {
       // never hand a raw database or runtime error back to the browser
       if (u.pathname.startsWith('/api/')) return json({ ok: false, error: 'server' }, 502);
