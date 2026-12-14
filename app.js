@@ -939,7 +939,7 @@ async function authSubmit(fn){
   // cookie session first (VULN-05); if that endpoint is missing we fall back to the old RPC
   let r=null,d=null,usedCookie=false;
   try{
-   r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:fn==='signup_customer'?'signup':'login',phone:ph,password:pw,name:fn==='signup_customer'?nm:''})});
+   r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',phone:ph,password:pw})});
    d=await r.json().catch(()=>null);
    if(d&&d.cookie===true)usedCookie=true;
   }catch(_){d=null}
@@ -956,8 +956,6 @@ async function authSubmit(fn){
   try{const oldPh=localStorage.getItem('alexshop_phone');if(oldPh&&oldPh!==d.phone){localStorage.removeItem('alexshop_orders');localStorage.removeItem('alexshop_last_order')}}catch(_){}
   if(usedCookie){if(window.cookieSessionSave)window.cookieSessionSave(d.phone,d.name||nm)}else{saveSession(d.token,d.phone,d.name||nm)}
   const tok=usedCookie?'cookie':d.token;
-  if(fn==='signup_customer'&&em){try{await saveEmail(tok,em,mk);sendMail(tok,'')}catch(_){}}
-  if(fn==='signup_customer'){const rf=document.getElementById('aRef');const rc=rf?rf.value.trim():'';if(rc){try{await fetch(SUPABASE_URL+'/rest/v1/rpc/apply_referral',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:tok,p_code:rc})})}catch(_){}}}
   authMode='login';render();
  }catch(x){
   btn.disabled=false;btn.textContent=fn==='signup_customer'?'إنشاء الحساب':'دخول';

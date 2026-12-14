@@ -272,16 +272,15 @@ async function handleSession(req, env) {
     } catch (e) {}
     return outJson({ ok: true });
   }
-  if (action !== 'login' && action !== 'signup') return outJson({ ok: false, error: 'bad_request' }, 400);
+  // creating an account has exactly one door now: /api/signup/verify with the emailed code.
+  // the old unverified signup that lived here is gone on purpose; signup_customer is being revoked too.
+  if (action !== 'login') return outJson({ ok: false, error: 'bad_request' }, 400);
   const phone = String((body && body.phone) || '').trim().slice(0, 24);
   const password = String((body && body.password) || '').slice(0, 200);
-  const name = String((body && body.name) || '').slice(0, 100);
   if (!phone || !password) return outJson({ ok: false, error: 'bad_request' }, 400);
-  const fn = action === 'signup' ? 'signup_customer' : 'login_customer';
-  const payload = action === 'signup'
-    ? { p_phone: phone, p_password: password, p_name: name }
-    // the real visitor IP travels with the login so the database locks the visitor, not the Worker's egress
-    : { p_phone: phone, p_password: password, p_ip: ip };
+  const fn = 'login_customer';
+  // the real visitor IP travels with the login so the database locks the visitor, not the Worker's egress
+  const payload = { p_phone: phone, p_password: password, p_ip: ip };
   let d;
   try { d = await rpcCall(fn, payload); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
