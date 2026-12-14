@@ -26,7 +26,7 @@
     clearFail();
     var a = $('pw1').value, b = $('pw2').value;
     if (a.length < 8) return fail('كلمة السر لازم 8 حروف أو أرقام على الأقل');
-    if (a !== b) return fail('كلمتين السر مش زي بعض');
+    if (a !== b) return fail('كلمتين السر مختلفين');
     busy = true; btn.disabled = true; btn.textContent = 'بنحفظ...';
     fetch('/api/password/reset', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
