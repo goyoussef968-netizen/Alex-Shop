@@ -24,7 +24,7 @@ function suggestFrom(){const t=SEARCHQ;go('suggest');setTimeout(()=>{const g=doc
 function shareStore(id){const s=getStores().find(x=>x.id===id);if(!s)return;const u=location.origin+'/#s='+encodeURIComponent(id);const t='أليكس شوب: '+s.name+' 🛒 اطلب توصيل لحد باب البيت\n'+u;if(navigator.share){navigator.share({title:'أليكس شوب',text:t}).catch(()=>{})}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
 function shareProd(pid){const p=findProd(pid);if(!p)return;const t='شوف '+p.name+' من '+p.storeName+' على أليكس شوب بـ '+fmtM(p.price)+' ج\n'+location.origin+'/#s='+encodeURIComponent(p.storeId);window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
 function addRecent(sid){try{let r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]');r=[sid].concat(r.filter(x=>x!==sid)).slice(0,5);localStorage.setItem('alexshop_recent',JSON.stringify(r))}catch(e){}}
-function recentHtml(){try{const r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]').map(id=>getStores().find(x=>x.id===id)).filter(Boolean);if(!r.length)return'';return '<h3 class="sech" style="margin:14px 0 8px;font-size:.95rem">👀 شفتهم قريب</h3><div class="rvrow">'+r.map(s=>`<div class="rv" data-c="go" data-a1="store" data-a2="${s.id}">${esc(s.name)}<small>${esc(s.cat)}</small></div>`).join('')+'</div>'}catch(e){return''}}
+function recentHtml(){try{const r=JSON.parse(localStorage.getItem('alexshop_recent')||'[]').map(id=>getStores().find(x=>x.id===id)).filter(Boolean);if(!r.length)return'';return '<h3 class="sech" style="margin:14px 0 8px;font-size:.95rem">'+svgIcon('clock')+' شفتهم قريب</h3><div class="rvrow">'+r.map(s=>`<div class="rv" data-c="go" data-a1="store" data-a2="${s.id}">${esc(s.name)}<small>${esc(s.cat)}</small></div>`).join('')+'</div>'}catch(e){return''}}
 function haptic(n){try{navigator.vibrate&&navigator.vibrate(n||10)}catch(e){}}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const cv=document.createElement('canvas');cv.id='cfx';document.body.appendChild(cv);const W=cv.width=innerWidth,H=cv.height=innerHeight,x=cv.getContext('2d');const cols=['#d4af37','#f0d675','#ffffff','#4ade80','#f4506e'];const P=Array.from({length:70},()=>({x:W/2+(Math.random()-.5)*80,y:H*.35,vx:(Math.random()-.5)*9,vy:-Math.random()*9-3,r:Math.random()*5+3,c:cols[Math.random()*5|0],a:Math.random()*6}));let f=0;(function t(){x.clearRect(0,0,W,H);P.forEach(p=>{p.vy+=.28;p.x+=p.vx;p.y+=p.vy;p.a+=.2;x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-f/90);x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()});if(++f<90)requestAnimationFrame(t);else cv.remove()})()}
 // تثبيت التطبيق
@@ -323,7 +323,7 @@ function trustStrip(){
 }
 function welcomeBanner(){
  try{if(getOrders().length||getToken())return''}catch(e){return''}
- return '<div class="wbanner">🎁 <b>عميل جديد؟</b> اطلب أول طلب، وبعد ما يوصلك هتلاقي كود خصم <b>100 ج</b> جاهز لطلبك الجاي (لطلبات 350 ج أو أكتر).</div>'}
+ return '<div class="wbanner">'+svgIcon('gift')+' <b>عميل جديد؟</b> اطلب أول طلب، وبعد ما يوصلك هتلاقي كود خصم <b>100 ج</b> جاهز لطلبك الجاي (لطلبات 350 ج أو أكتر).</div>'}
 function skelStores(){return [1,2,3].map(()=>'<div class="skcard"><div class="sk c"></div><div style="flex:1"><div class="sk l" style="width:60%"></div><div class="sk l" style="width:35%"></div></div></div>').join('')}
 
 async function loadStores(){
@@ -488,7 +488,7 @@ function _render(){
    ${cartIssuesHtml()}
    <div class="totalrow" style="margin-top:10px"><span>المجموع</span><span>${fmtM(sub)} ج</span></div>
    <div class="totalrow"><span>رسوم التوصيل</span><span>${fmtM(fee())} ج</span></div>
-   ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a data-c="rmDisc" style="color:var(--red);cursor:pointer">✕</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
+   ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a data-c="rmDisc" style="color:var(--red);cursor:pointer">${svgIcon('close')}</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
    <div class="totalrow grand"><span>الإجمالي</span><span>${fmtM(tot)} ج</span></div>
    <button class="cta" ${cartIssues().length?'disabled':''} data-c="go" data-a1="checkout">${cartIssues().length?'راجع التنبيهات فوق':'كمّل الطلب'}</button>`
   :'<div class="emptyst"><div class="big">'+svgIcon('cart')+'</div><h3>السلة فاضية</h3><p>لسه مضفتش حاجة. اختار محل وابدأ اطلب.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" data-c="go" data-a1="home">اتفرج على المحلات</button></div>'}
@@ -558,10 +558,10 @@ function _render(){
   const phone=tok?(()=>{try{return localStorage.getItem('alexshop_phone')||''}catch(e){return ''}})():'';
   const total=m2(orders.reduce((a,o)=>a+(o.total||0),0));
   const since=orders.length?new Date(orders[orders.length-1].ts).toLocaleDateString('ar-EG',{month:'long',year:'numeric'}):'—';
-  const initial=name?name.trim()[0]:'👤';
+  const initial=name?esc(name.trim()[0]):svgIcon('user');
   app.innerHTML=`
   <div class="ptop">
-   <div class="avatar">${esc(initial)}</div>
+   <div class="avatar">${initial}</div>
    <div><div class="nm">${name?esc(name):'ضيفنا العزيز'}</div><div class="ph" dir="ltr">${phone?esc(phone):'—'}</div>
     <span class="tier">${tierOf(orders.length)}</span></div>
   </div>
@@ -632,9 +632,9 @@ function _render(){
    <div class="err" id="eSupp"></div>
    <button class="cta" id="suppBtn" data-c="sendSupport">ابعت الرسالة</button>
   </div>
-  ${waNum?`<a class="bigbtn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">💬</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
+  ${waNum?`<a class="bigbtn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ic">${svgIcon('chat')}</span><span><div class="t">واتساب الدعم</div><div class="d">أسرع رد — ابعت رسالتك وهنرد عليك</div></span></a>
   <a class="bigbtn" href="tel:${telLocal}"><span class="ic">${svgIcon('phone')}</span><span><div class="t">اتصال مباشر</div><div class="d" dir="ltr">${telLocal}</div></span></a>`:''}
-  <a class="bigbtn" data-c="go" data-a1="suggest"><span class="ic">💡</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها</div></span></a>
+  <a class="bigbtn" data-c="go" data-a1="suggest"><span class="ic">${svgIcon('bulb')}</span><span><div class="t">اقترح منتج</div><div class="d">مش لاقي حاجة؟ قولنا عليها</div></span></a>
   <a class="bigbtn" href="track.html"><span class="ic">${svgIcon('box')}</span><span><div class="t">مشكلة في طلب؟</div><div class="d">تابع حالة طلبك الأول من صفحة المتابعة</div></span></a>
   `;
  }
@@ -726,7 +726,7 @@ async function loadWelcome(){
   if(!box||!w||w.state!=='ready')return;
   const cur=getDisc();
   if(cur&&cur.code===String(w.code).toUpperCase())return;
-  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدم الكود</button></div>';
+  box.innerHTML='<div class="notecard" style="margin:8px 0">'+svgIcon('gift')+' عندك كود خصم '+fmtM(w.value)+' ج لطلبك الجاي (لطلبات '+fmtM(w.min)+' ج أو أكتر) <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدم الكود</button></div>';
  }catch(e){}
 }
 function useWelcome(c){const i=document.getElementById('fDisc');if(i){i.value=c;applyDiscount()}}
@@ -801,7 +801,7 @@ async function loadReferral(){
   const d=await r.json();if(!d||!d.ok){return}
   const link=location.origin+'/?ref='+d.code;
   const msg='جرّب أليكس شوب، توصيل من محلات العجمي لباب بيتك 🛍\nسجّل بكود دعوتي '+d.code+' وسجّل من هنا: '+link;
-  box.innerHTML=`<h2 style="margin-bottom:6px">🎁 ادعي صحابك واكسب خصم ${d.pct}%</h2>
+  box.innerHTML=`<h2 style="margin-bottom:6px">${svgIcon('gift')} ادعي صحابك واكسب خصم ${d.pct}%</h2>
    <div class="d" style="font-size:.78rem;color:var(--muted);margin-bottom:10px;line-height:1.8">لما حد يسجّل بكودك وأول طلب ليه يتسلّم، بتاخد خصم ${d.pct}% على طلبك الجاي.</div>
    <div class="notecard" style="margin:0 0 10px;font-size:1.1rem;font-weight:800;letter-spacing:2px;color:var(--gold2)" dir="ltr">${esc(d.code)}</div>
    <a class="gbtn" style="display:block;text-align:center;text-decoration:none;padding:11px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">📲 ابعت الدعوة على واتساب</a>
@@ -818,7 +818,7 @@ async function loadRefReward(){
   if(!box||!d||!d.ok)return;
   const w=(d.rewards||[]).find(x=>!x.used);if(!w)return;
   const cur=getDisc();if(cur&&cur.code===String(w.code).toUpperCase())return;
-  box.innerHTML='<div class="notecard" style="margin:8px 0">🎁 عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدمه</button></div>';
+  box.innerHTML='<div class="notecard" style="margin:8px 0">'+svgIcon('gift')+' عندك خصم '+w.pct+'% (لحد '+fmtM(w.cap)+' ج) على الطلب ده، مكافأة دعوتك <button class="addbtn" style="margin-top:6px" data-c="useWelcome" data-a1="'+String(w.code).replace(/[^A-Za-z0-9-]/g,'')+'">استخدمه</button></div>';
  }catch(e){}
 }
 let pendingSignup=null,resendTimer=null;
