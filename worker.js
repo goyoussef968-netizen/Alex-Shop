@@ -134,7 +134,7 @@ function digitsOk(reply, items, q, orders) {
 async function askAI(env, items, q, ctx, history) {
   const lines = items.map(i => i.pid + '|' + i.name + '|' + i.price).join('\n');
   const sys = [
-    'انت مساعد أليكس شوب، محل بقالة وتوصيل أكل في العجمي، الإسكندرية. بتكلم العميل بالمصري، زي واحد شغال في المحل وبيساعده بذوق.',
+    'انت مساعد أليكس شوب، محل بقالة وتوصيل في العجمي، الإسكندرية. بتكلم العميل بالمصري، زي واحد شغال في المحل وبيساعده بذوق.',
     'قواعد:',
     '- ردك قصير: سطرين تلاتة بالكتير، من غير نقاط ولا قوايم طويلة، عشان يتقرأ على الموبايل.',
     '- اسأل سؤال توضيح واحد بس لما الطلب يبقى عام من غير أي اتجاه (زي "عايز حاجة" أو "محتاج أطلب"). لو الطلب فيه اتجاه واضح - فطار، غدا، عشاء، حلو، مشروبات، ضيوف، مناسبة - اختار منتجات على طول ومتسألش.',
@@ -485,13 +485,24 @@ async function adminGate(req, env) {
 const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
-const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
 // ===== صفحات المحلات والمنتجات المولّدة على السيرفر (SEO) =====
 // جوجل مش بيفهرس تطبيق صفحة واحدة براوتينج بالهاش (#s=...)، فالوركر بيرسم هنا صفحة HTML عادية
 // لكل محل ولكل منتج، من نفس صفوف Supabase اللي الموقع بيقرا منها وقت الطلب نفسه.
 // الصفحات دي HTML و CSS بس، من غير أي سكربت، عشان الـ CSP الصارم يفضل زي ما هو.
 const SITE = 'https://alex-shop.alexeg.workers.dev';
+const TEXTY = /^(text\/|application\/(json|xml|javascript)|image\/svg\+xml)/i;
+// أي رد نصي لازم يقول الـ charset صريح، وإلا المتصفح ممكن يقرأ العربي غلط
+function withCharset(res) {
+  try {
+    const ct = res.headers.get('Content-Type');
+    if (!ct || /charset=/i.test(ct) || !TEXTY.test(ct)) return res;
+    const h = new Headers(res.headers);
+    h.set('Content-Type', ct + '; charset=utf-8');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) { return res; }
+}
 const PAGE_CACHE = 'public, max-age=300, stale-while-revalidate=600';
 const SEO_SEC = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
@@ -499,7 +510,7 @@ const SEO_SEC = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), payment=(), geolocation=(self)',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 };
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const m2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -898,9 +909,9 @@ export default {
         h.set('Cache-Control', 'no-store, private');
         h.set('Pragma', 'no-cache');
         if (INLINE_PAGES.has(u.pathname)) h.set('Content-Security-Policy', INLINE_CSP);
-        return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+        return withCharset(new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }));
       }
-      return res;
+      return withCharset(res);
     } catch (e) {
       // never hand a raw database or runtime error back to the browser
       if (u.pathname.startsWith('/api/')) return json({ ok: false, error: 'server' }, 502);

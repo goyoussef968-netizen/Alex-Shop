@@ -408,7 +408,7 @@ function _render(){
   <div class="hero">
    <div class="kicker">ALEX SHOP · العجمي</div>
    <h1>كل اللي تحتاجه من محلات منطقتك<br>يوصلك لباب البيت</h1>
-   <p>تشكيلة مختارة من أجود المحلات — أكل، بقالة، وحاجات البيت كلها.<br>اطلب في دقيقة، والتوصيل علينا.</p>
+   <p>تشكيلة مختارة من أجود المحلات — بقالة وحاجات البيت كلها.<br>اطلب في دقيقة، والتوصيل علينا.</p>
    ${stores.length?`<div class="chips"><span>🏪 ${stores.length} محلات</span><span>🛍 ${stores.reduce((a,x)=>a+x.products.length,0)} منتج</span><span>💵 كاش أو فودافون كاش</span></div>`:''}
    <div class="orn">تجربة تسوّق تليق بيك</div>
   </div>
