@@ -421,3 +421,30 @@ body.light .confirm .num{color:var(--pm-gold-c)}
   background-repeat:no-repeat;background-position:center;background-size:30px 30px;
 }
 .prod .pimg.ph,.rc .rimg:not(img){background-image:none}
+
+/* ---------- اسأل أليكس: شريط متثبت فوق التبويبات، مش بالونة فوق المحتوى ---------- */
+.aifab{
+  position:fixed;left:0;right:0;bottom:57px;top:auto;
+  max-width:none;margin:0;width:auto;height:auto;
+  padding:9px 16px;border-radius:0;
+  border:0;border-top:1px solid var(--pm-line-2);border-bottom:1px solid var(--pm-line);
+  background:color-mix(in srgb,var(--bg) 94%,transparent);
+  backdrop-filter:blur(18px) saturate(1.2);
+  color:var(--pm-gold-a);
+  font-size:.82rem;font-weight:800;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 -14px 30px -26px rgba(0,0,0,.95);
+  z-index:39;
+}
+body.light .aifab{color:var(--pm-gold-c);background:color-mix(in srgb,#fff 88%,transparent)}
+/* تلاشي ناعم فوق الشريط عشان المحتوى يبان بيتلاشى تحت الكروم بدل ما يتقطع */
+.aifab::before{
+  content:"";position:absolute;left:0;right:0;top:-26px;height:26px;pointer-events:none;
+  background:linear-gradient(to top,color-mix(in srgb,var(--bg) 94%,transparent),transparent);
+}
+body.light .aifab::before{background:linear-gradient(to top,color-mix(in srgb,#fff 92%,transparent),transparent)}
+main{padding-bottom:200px}
+body.hasmini main{padding-bottom:250px}
+#miniCart{bottom:108px}
+#instBar{bottom:108px}
+#toast{bottom:172px}
