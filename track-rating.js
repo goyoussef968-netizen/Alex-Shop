@@ -92,7 +92,8 @@ async function initRating(o,ident){
  RATE_IDENT=ident||null;
  if(!o||o.status!=='اتسلّم'){box.innerHTML='';return}
  if(RATE_IDENT&&RATE_PHONE)RATE_IDENT.phone=RATE_PHONE;
- if(!RATE_IDENT||!RATE_IDENT.phone){rateAsk();return}
+ // التوكن اللي في لينك الإيميل بيثبت الطلب لوحده، فمش بنسأل على موبايل في الحالة دي
+ if(!RATE_IDENT||(!RATE_IDENT.token&&!RATE_IDENT.phone)){rateAsk();return}
  box.innerHTML='<div class="ratebox"><p class="rsub" style="margin:0">جاري تحميل التقييم...</p></div>';
  await loadRating();
 }
