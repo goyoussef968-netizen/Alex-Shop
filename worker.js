@@ -496,7 +496,7 @@ async function adminGate(req, env) {
 const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
-const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp";
+const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp";
 
 // ===== صفحات المحلات والمنتجات المولّدة على السيرفر (SEO) =====
 // جوجل مش بيفهرس تطبيق صفحة واحدة براوتينج بالهاش (#s=...)، فالوركر بيرسم هنا صفحة HTML عادية
@@ -538,7 +538,7 @@ const SEO_SEC = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), payment=(), geolocation=(self)',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp"
 };
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const m2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -546,51 +546,6 @@ const fmtM = n => String(m2(n));
 const price2 = n => m2(n).toFixed(2);
 const ldTag = o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
 
-const SEO_CSS = `
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Cairo',system-ui,sans-serif}
-:root{--bg:#0b0b0d;--card:#15151b;--card2:#0d0d10;--text:#f7f2e8;--muted:#a09a8c;--gold:#d8b45a;--gold2:#f6e5b4;--gold3:#bd963a;--golddk:#1b1508;--border:rgba(216,180,90,.15);--border2:rgba(216,180,90,.36);--imgbg:#f5f0e5}
-body{background:var(--bg);background-image:radial-gradient(120% 55% at 100% -10%,rgba(216,180,90,.14),transparent 62%);background-repeat:no-repeat;color:var(--text);line-height:1.85;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-header{position:sticky;top:0;z-index:5;background:rgba(11,11,13,.86);backdrop-filter:blur(18px) saturate(1.3);border-bottom:1px solid var(--border)}
-header .w{max-width:720px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px}
-.brand{font-family:'El Messiri',serif;font-weight:700;font-size:1.12rem;background:linear-gradient(135deg,var(--gold2),var(--gold) 60%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
-header .hbtn{background:linear-gradient(160deg,var(--gold2),var(--gold) 60%,var(--gold3));color:var(--golddk);border-radius:999px;padding:0 16px;height:38px;font-weight:800;font-size:.8rem;display:inline-flex;align-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 22px -14px rgba(216,180,90,.75)}
-main{max-width:720px;margin:0 auto;padding:16px 16px 60px}
-.bc{font-size:.74rem;color:var(--muted);margin-bottom:14px;line-height:1.9}
-.bc a{color:var(--gold)}
-.shead{border:1px solid var(--border);border-radius:24px;padding:20px 18px;margin-bottom:14px;background:radial-gradient(110% 100% at 90% -20%,rgba(216,180,90,.14),transparent 60%),linear-gradient(168deg,var(--card),var(--card2) 85%);box-shadow:0 24px 44px -34px #000,inset 0 1px 0 rgba(255,255,255,.05)}
-h1{font-family:'El Messiri',serif;font-size:1.4rem;line-height:1.5;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-h1 img{width:52px;height:52px;border-radius:16px;object-fit:cover;border:1px solid var(--border2);background:var(--imgbg);flex:none}
-.sub{color:var(--muted);font-size:.82rem;margin-top:8px;line-height:1.9}
-.sub .mi{white-space:nowrap}
-.cta{display:block;text-align:center;background:linear-gradient(160deg,var(--gold2),var(--gold) 58%,var(--gold3));color:var(--golddk);font-weight:800;border-radius:16px;padding:15px 18px;margin:14px 0 4px;font-size:.94rem;min-height:52px;line-height:1.5;box-shadow:0 16px 32px -18px rgba(216,180,90,.6),inset 0 1px 0 rgba(255,255,255,.45)}
-h2{font-family:'El Messiri',serif;font-size:1rem;color:var(--text);margin:24px 2px 12px;display:flex;align-items:center;gap:8px}
-h2::before{content:"";width:6px;height:6px;border-radius:50%;background:linear-gradient(160deg,var(--gold2),var(--gold3));flex:none;box-shadow:0 0 12px rgba(216,180,90,.7)}
-h2 small{font-family:'Cairo';font-size:.72rem;color:var(--muted);font-weight:400}
-ul.prods{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:9px}
-ul.prods a{display:flex;flex-direction:column;align-items:stretch;gap:7px;background:linear-gradient(176deg,var(--card),var(--card2));border:1px solid var(--border);border-radius:20px;padding:10px;box-shadow:0 22px 45px -34px #000}
-ul.prods img{width:100%;height:88px;border-radius:14px;object-fit:contain;background-color:var(--imgbg);padding:4px;flex:none;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c9a53f%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6.5%208h11l-1.1%2011.2a1%201%200%200%201-1%20.8H8.6a1%201%200%200%201-1-.8L6.5%208z%27%2F%3E%3Cpath%20d%3D%27M9.2%208V6.4a2.8%202.8%200%200%201%205.6%200V8%27%2F%3E%3C%2Fsvg%3E");background-repeat:no-repeat;background-position:center;background-size:26px 26px}
-.ph{width:100%;height:88px;border-radius:14px;background:#101014;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.7rem;opacity:.6;flex:none}
-.n{font-weight:700;font-size:.82rem;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.u{font-size:.68rem;color:var(--muted);display:block}
-.pr{margin-inline-start:0;text-align:start;margin-top:auto;padding-top:2px;display:flex;align-items:baseline;gap:6px;flex:none}
-.pr b{color:var(--gold2);font-size:.95rem;display:block;white-space:nowrap}
-.pr s{color:var(--muted);font-size:.72rem;display:block;white-space:nowrap}
-.oos{opacity:.6}
-.oosb{color:#ff96a6;font-size:.68rem;font-weight:700;display:block}
-.pdet{background:linear-gradient(176deg,var(--card),var(--card2));border:1px solid var(--border);border-radius:24px;padding:18px;text-align:center;box-shadow:0 24px 44px -34px #000}
-.pdet img{width:100%;max-width:280px;height:auto;border-radius:18px;margin:0 auto 14px;display:block;background:var(--imgbg);padding:10px}
-.pdet .price{font-size:1.32rem;color:var(--gold2);font-weight:800;margin:10px 0}
-.pdet .price s{font-size:.88rem;color:var(--muted);font-weight:400;margin-inline-start:8px}
-.pdet .st{color:var(--muted);font-size:.82rem;line-height:1.9}
-.chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:14px 0 0}
-.chips span{font-size:.7rem;font-weight:700;color:var(--gold2);border:1px solid var(--border);background:rgba(216,180,90,.06);border-radius:10px;padding:6px 11px}
-.note{color:var(--muted);font-size:.76rem;margin-top:20px;line-height:1.95}
-.extbox{background:linear-gradient(176deg,var(--card),var(--card2));border:1px solid var(--border2);border-radius:20px;padding:15px;margin:14px 0;font-size:.84rem;line-height:1.95}
-.extbox b{color:var(--gold2);display:block;margin-bottom:5px}
-footer{border-top:1px solid var(--border);margin-top:28px;padding:18px 16px;text-align:center;color:var(--muted);font-size:.76rem;line-height:2}
-footer a{color:var(--gold);margin:0 6px}
-a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}`;
 
 // ---- بيانات المحلات والمنتجات: نفس المصدر اللي الموقع بيقرا منه، بيتقرا وقت كل طلب ----
 async function seoStores(req, env) {
@@ -689,7 +644,7 @@ function seoShell(o) {
     '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">\n' +
     '<meta name="theme-color" content="#0e0f12">\n' +
     '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet">\n' +
-    '<style>' + SEO_CSS + '</style>\n' + (o.jsonld || []).map(ldTag).join('\n') + '\n</head>\n<body>\n' + o.body + '\n</body>\n</html>\n';
+    '<link rel="stylesheet" href="/seo.css">\n' + (o.jsonld || []).map(ldTag).join('\n') + '\n</head>\n<body>\n' + o.body + '\n</body>\n</html>\n';
 }
 function seoHead(cta) {
   return '<header><div class="w"><a class="brand" href="/">أليكس شوب</a><a class="hbtn" href="' + esc(cta) + '">اطلب من الموقع</a></div></header>';
