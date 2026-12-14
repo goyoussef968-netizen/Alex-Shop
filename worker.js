@@ -911,8 +911,8 @@ async function handleHome(req, env) {
 const PW_RESET_RPC = { request: 'password_reset_request', confirm: 'password_reset_consume' };
 const PW_RESET = {
   ttlMinutes: 20,        // اللينك صالح 20 دقيقة، ومرة واحدة (الدالة نفسها بتفرض ده)
-  minResponseMs: 1200,   // الرد بياخد نفس الوقت سواء الإيميل مسجل أو لأ: الأرضية دي واسعة
-                         // عشان تستوعب وقت إرسال الإيميل نفسه، فالفرق مايبانش في التوقيت
+  minResponseMs: 3000,   // الرد بياخد نفس الوقت سواء الإيميل مسجل أو لأ: الأرضية دي واسعة
+                         // كفاية إنها تستوعب إرسال الإيميل نفسه (حوالي ١.٧ ثانية)، فالفرق مايبانش
   requestPerMinute: 5,   // لكل IP
   resetPerMinute: 10
 };
