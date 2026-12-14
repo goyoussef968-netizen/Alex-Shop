@@ -960,7 +960,9 @@ function resetMailHtml(link, minutes) {
     '<p style="font-size:11px;color:#6f6f7d;margin:14px 0 0">أليكس شوب — توصيل بقالة ومحلات العجمي، الإسكندرية.</p>' +
     '</div></body></html>';
 }
+// بترجع حالة الإرسال كنص بدل ما ترمي استثناء، عشان الفشل يبان في اللوج مش يختفي
 async function deliverMail(env, mail) {
+  try {
   if (MAIL.transport === 'resend' && env && env.RESEND_API_KEY) {
     const r = await fetch(MAIL.resendEndpoint, {
       method: 'POST',
@@ -968,8 +970,7 @@ async function deliverMail(env, mail) {
       body: JSON.stringify({ from: MAIL.fromName + ' <' + MAIL.fromAddress + '>', to: [mail.to], subject: MAIL.subject, html: mail.html, text: mail.text })
     });
     console.log('reset mail via resend: ' + r.status);
-    if (!r.ok) throw new Error('mail ' + r.status);
-    return;
+    return 'resend ' + r.status;
   }
   if (MAIL.transport === 'supabase') {
     const r = await fetch(SB + '/functions/v1/' + MAIL.supabaseFn, {
@@ -979,11 +980,15 @@ async function deliverMail(env, mail) {
     });
     // الحالة بس في اللوج، من غير أي توكن أو بيانات، عشان نقدر نتأكد إن الرسالة اتبعتت
     console.log('reset mail via ' + MAIL.supabaseFn + ': ' + r.status);
-    if (!r.ok) throw new Error('mail ' + r.status);
-    return;
+    return MAIL.supabaseFn + ' ' + r.status;
   }
   // 'log': مفيش إرسال، للتجربة المحلية بس
   console.log('mail skipped (transport=log): ' + mail.to);
+  return 'log';
+  } catch (e) {
+    console.log('reset mail threw: ' + (e && e.message ? e.message : 'error'));
+    return 'error';
+  }
 }
 
 async function handlePasswordRequest(req, env, ctx) {
@@ -1004,13 +1009,19 @@ async function handlePasswordRequest(req, env, ctx) {
   // العميل بيشوف ok بس. الباقي (send/token/email) للـ Worker عشان يبعت الرسالة.
   const token = d && d.ok && d.send === true && typeof d.token === 'string' ? d.token : '';
   const to = d && d.send === true && typeof d.email === 'string' && d.email ? d.email : email;
+  let mailStatus = 'none';
   if (token) {
     const link = new URL(req.url).origin + '/reset?t=' + encodeURIComponent(token);
     const mail = { to: to, html: resetMailHtml(link, PW_RESET.ttlMinutes), text: resetMailText(link, PW_RESET.ttlMinutes) };
-    const send = deliverMail(env, mail).catch(function () {});
-    // الإرسال مابيستناش الرد، والرد نفسه بياخد وقت ثابت، فالتوقيت مابيفرقش بين إيميل مسجل وغير مسجل
-    if (ctx && ctx.waitUntil) ctx.waitUntil(send);
+    // بنستنى الإرسال عشان نعرف نتيجته. لو المزوّد اتأخر أكتر من 4 ثواني بنكمّل من غيره.
+    mailStatus = await Promise.race([
+      deliverMail(env, mail),
+      new Promise(function (r) { setTimeout(function () { r('timeout'); }, 4000); })
+    ]);
   }
+  // نتيجة الإرسال بتتكتب في اللوج بس. رد العميل ثابت {"ok":true} في كل الحالات،
+  // عشان مايبقاش فيه أي إشارة تفرّق بين إيميل مسجل وغير مسجل.
+  console.log('password reset request: mail=' + mailStatus);
   const left = PW_RESET.minResponseMs - (Date.now() - t0);
   if (left > 0) await new Promise(function (r) { setTimeout(r, left); });
   // نفس الرد بالحرف في كل الحالات: مسجل، مش مسجل، أو الإرسال فشل
