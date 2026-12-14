@@ -1013,18 +1013,9 @@ function useMyLocation(){
   },
   {enableHighAccuracy:true,timeout:12000,maximumAge:0});
 }
-async function enhanceConfirmTrack(orderId, phone){
- try{
-  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/order_tracking_token',{method:'POST',
-   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({p_id:orderId,p_phone:phone})});
-  if(!r.ok)return;
-  const tok=await r.json();
-  if(!tok)return;
-  const b=document.getElementById('cfTrackBtn');
-  if(b){b.setAttribute('data-c','goHref');b.setAttribute('data-a1','track.html?t='+tok)}
- }catch(e){}
-}
+// the tracking link with its token comes from the order email; the confirm screen links the
+// plain tracking page, which answers status only
+
 // ===== v30: عناوين محفوظة على الجهاز + مواعيد التوصيل =====
 const K_ADDRS='alexshop_addrs';
 function addrList(){try{const a=JSON.parse(localStorage.getItem(K_ADDRS)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.a==='string'&&x.a.length>=5).slice(0,6):[]}catch(e){return []}}
@@ -1132,7 +1123,6 @@ async function placeOrder(){
    saveOrderRec({id:'AX-'+newId,ts:Date.now(),total:total,items:items.reduce((s,i)=>s+i.qty,0),stores:[...new Set(items.map(i=>i.store))],lines:c.map(i=>({id:i.id,qty:i.qty}))});
   }catch(e){}
   go('confirm',{id:'AX-'+newId,name:n,total:total,payment:pay,discount:disc,slot:slotTxt,slotFail:slotFail});
-  enhanceConfirmTrack(newId,ph);
  }catch(e){
   btn.disabled=false;btn.textContent='أكّد الطلب';
   alert('حصلت مشكلة في إرسال الطلب. اتأكد من الإنترنت وجرب تاني.');

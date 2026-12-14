@@ -1,4 +1,4 @@
-// Alex Shop Worker: /api/assist (AI helper), /api/track and /api/track-token (rate-limited order tracking); everything else is static assets.
+// Alex Shop Worker: /api/assist (AI helper) and /api/track (rate-limited order tracking by order number + phone); everything else is static assets.
 const SB = 'https://uwovnuhwayekvcwkulgx.supabase.co';
 const KEY = 'sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct'];
@@ -933,7 +933,6 @@ export default {
       if (u.pathname === '/api/signup/verify') return await handleSignupVerify(req, env);
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
       if (u.pathname === '/api/track') return await handleTrack(req, env, { rpc: 'get_order_status', strip: true });
-      if (u.pathname === '/api/track-token') return await handleTrack(req, env, { rpc: 'order_tracking_token', strip: false, count: false });
       if (u.pathname === '/' || u.pathname === '/index.html') return withReportTo(await withCharset(await handleHome(req, env)), u.origin);
       if (u.pathname === '/sitemap.xml') return await handleSitemap(req, env);
       const seoStore = /^\/s\/([A-Za-z0-9_-]{1,40})\/?$/.exec(u.pathname);
