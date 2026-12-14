@@ -67,7 +67,7 @@ async function loadByToken(first){
   const o=await fetchByToken(window.__tok);
   if(!o){
    const lp=document.getElementById('lookupPanel');if(lp)lp.style.display='';
-   res.innerHTML='<div class="panel" style="text-align:center"><div class="cancelled">الرابط ده مش شغال أو الطلب مش موجود. جرّب برقم الطلب والموبايل من النموذج.</div></div>';
+   res.innerHTML='<div class="panel" style="text-align:center"><div class="cancelled">الرابط ده مش شغال أو الطلب مش موجود. جرّب برقم الطلب من النموذج، أو سجل دخولك بنفس الحساب اللي طلبت بيه.</div></div>';
    return;
   }
   renderTokenOrder(o);window.__st=o.status;
