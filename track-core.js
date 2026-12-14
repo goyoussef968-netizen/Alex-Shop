@@ -91,7 +91,7 @@ function renderOrder(o){
  html+='<div id="rateBox"></div>';
  html+='</div>';
  document.getElementById('result').innerHTML=html;
- initRating(o,{token:sessionToken()});
+ initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value),phone:(document.getElementById('fPhone')||{}).value||''});
  loadApproval(o.id);
 }
 // لو جاي من صفحة التأكيد، عبّي رقم الطلب والموبايل لوحدهم

@@ -407,7 +407,11 @@ async function handleTrack(req, env, opts) {
   if (!id) return json(null);
   const bodyTok = String((body && body.p_token) || '').trim();
   const token = cookieValue(req, COOKIE_NAME) || (bodyTok && bodyTok !== 'cookie' ? bodyTok.slice(0, 200) : '');
-  if (!token) return json({ ok: false, error: 'login_required', message: LOGIN_MSG }, 401);
+  if (!token) {
+    // عميل قديم لسه بيبعت موبايل: نفس الرد الفاضي اللي كان بياخده زمان، مش خطأ
+    if (!bodyTok && String((body && body.p_phone) || '').trim()) return json(null);
+    return json({ ok: false, error: 'login_required', message: LOGIN_MSG }, 401);
+  }
   const now = Date.now();
   if (recent(trackIp, ip, now).length >= TRACK_IP_MAX)
     return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
