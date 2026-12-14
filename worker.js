@@ -967,6 +967,7 @@ async function deliverMail(env, mail) {
       headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: MAIL.fromName + ' <' + MAIL.fromAddress + '>', to: [mail.to], subject: MAIL.subject, html: mail.html, text: mail.text })
     });
+    console.log('reset mail via resend: ' + r.status);
     if (!r.ok) throw new Error('mail ' + r.status);
     return;
   }
@@ -976,6 +977,8 @@ async function deliverMail(env, mail) {
       headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ to: mail.to, subject: MAIL.subject, html: mail.html, text: mail.text, from_name: MAIL.fromName, from_address: MAIL.fromAddress })
     });
+    // الحالة بس في اللوج، من غير أي توكن أو بيانات، عشان نقدر نتأكد إن الرسالة اتبعتت
+    console.log('reset mail via ' + MAIL.supabaseFn + ': ' + r.status);
     if (!r.ok) throw new Error('mail ' + r.status);
     return;
   }
