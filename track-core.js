@@ -12,17 +12,28 @@ function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
 function orderNum(v){v=String(v).trim().toUpperCase().replace(/^AX[-\s]?/,'').replace(/\D/g,'');return v?parseInt(v,10):null}
 function waNum(p){let d=String(p).replace(/\D/g,'');if(d.startsWith('0'))d='2'+d;return d}
+function sessionToken(){
+ try{
+  if(window.cookieMode&&window.cookieMode())return 'cookie';
+  return localStorage.getItem('alexshop_token')||'';
+ }catch(e){return ''}
+}
+const LOGIN_MSG='سجل دخولك الأول عشان تشوف حالة طلبك — بنعرض الطلب لصاحبه بس.';
 async function track(){
  const id=orderNum(document.getElementById('fOrder').value);
- const ph=document.getElementById('fPhone').value.trim();
  const err=document.getElementById('errMsg');err.classList.remove('show');
  document.getElementById('result').innerHTML='';
- if(!id||ph.replace(/\D/g,'').length<10){err.classList.add('show');return}
+ if(!id){err.textContent='اكتب رقم الطلب.';err.classList.add('show');return}
+ const tok=sessionToken();
+ if(!tok){err.textContent=LOGIN_MSG;err.classList.add('show');return}
  const btn=document.getElementById('trackBtn');btn.disabled=true;btn.textContent='بنبحث...';
  try{
   const r=await fetch('/api/track',{method:'POST',
    headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({p_id:id,p_phone:ph})});
+   body:JSON.stringify(tok==='cookie'?{p_id:id}:{p_id:id,p_token:tok})});
+  if(r.status===401){
+   err.textContent=LOGIN_MSG;err.classList.add('show');btn.disabled=false;btn.textContent='شوف الحالة';return;
+  }
   if(r.status===429){
    let e=null;try{e=await r.json()}catch(_){}
    err.textContent=(e&&e.message)||'محاولات كتير في وقت قصير. استنى شوية وجرب تاني.';
@@ -31,7 +42,7 @@ async function track(){
   if(!r.ok)throw 0;
   const o=await r.json();
   if(!o){err.classList.add('show');return}
-  try{localStorage.setItem('alexshop_last_order',String(o.id));localStorage.setItem('alexshop_phone',ph)}catch(e){}
+  try{localStorage.setItem('alexshop_last_order',String(o.id))}catch(e){}
   renderOrder(o);
  }catch(e){
   err.textContent='حصلت مشكلة في الاتصال. اتأكد من الإنترنت وجرب تاني.';
@@ -80,7 +91,7 @@ function renderOrder(o){
  html+='<div id="rateBox"></div>';
  html+='</div>';
  document.getElementById('result').innerHTML=html;
- initRating(o,{id:orderNum((document.getElementById('fOrder')||{}).value),phone:(document.getElementById('fPhone')||{}).value||''});
+ initRating(o,{token:sessionToken()});
  loadApproval(o.id);
 }
 // لو جاي من صفحة التأكيد، عبّي رقم الطلب والموبايل لوحدهم
@@ -88,9 +99,7 @@ try{
  const q=new URLSearchParams(location.search);
  const o=q.get('o');
  if(o)document.getElementById('fOrder').value=o;
- const savedPhone=localStorage.getItem('alexshop_phone');
- if(savedPhone&&!document.getElementById('fPhone').value)document.getElementById('fPhone').value=savedPhone;
- if(o&&document.getElementById('fPhone').value)track();
+ if(o){ if(sessionToken())track(); else {const e=document.getElementById('errMsg');if(e){e.textContent=LOGIN_MSG;e.classList.add('show')}} }
 }catch(e){}
 // زرار الدعم العائم (بيظهر لو رقم الدعم متسجل فوق)
 if(SUPPORT_WA){

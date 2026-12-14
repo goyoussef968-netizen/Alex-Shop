@@ -158,13 +158,19 @@ function reorder(i){
 }
 let STRIPC=null;
 async function loadStrip(){
- if(!document.getElementById('ostrip'))return;
- let id,ph;try{id=localStorage.getItem('alexshop_last_order');ph=localStorage.getItem('alexshop_phone')}catch(e){return}
- if(!id||!ph||!/^\d+$/.test(id))return;
+ const box0=document.getElementById('ostrip');if(!box0)return;
+ let id;try{id=localStorage.getItem('alexshop_last_order')}catch(e){return}
+ if(!id||!/^\d+$/.test(id))return;
+ // حالة الطلب بقت بتتقرأ بالجلسة مش برقم الموبايل
+ const tok=getToken();
+ if(!tok){
+  box0.innerHTML='<div class="ostrip" data-c="go" data-a1="profile"><div class="ot"><b>طلبك السابق</b><span>سجل دخولك عشان تتابع حالة طلبك</span></div></div>';
+  return;
+ }
  let o=(STRIPC&&STRIPC.id===id&&Date.now()-STRIPC.t<60000)?STRIPC.o:null;
  if(!o){
   try{
-   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_order_status',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:parseInt(id,10),p_phone:ph})});
+   const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(tok==='cookie'?{p_id:parseInt(id,10)}:{p_id:parseInt(id,10),p_token:tok})});
    if(!r.ok)return;o=await r.json();STRIPC={id,t:Date.now(),o};
   }catch(e){return}
  }

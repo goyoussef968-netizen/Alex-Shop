@@ -115,3 +115,6 @@ html[dir=ltr] [style*="text-align:left"]{text-align:right!important}
 
 html[dir=ltr] body{font-family:'Cairo',system-ui,sans-serif}
 #langBtn{font-family:inherit;font-weight:800;min-height:40px;min-width:48px}
+
+/* سطر توضيحي تحت العنوان في صفحة التتبع */
+.emhint{font-size:.8rem;color:#a8a496;line-height:1.8;margin:4px 0 12px;text-align:center}

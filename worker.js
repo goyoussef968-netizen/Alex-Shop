@@ -365,6 +365,7 @@ const TRACK_PHONE_MAX = 10;            // failed lookups per phone per window
 const trackIp = new Map(), trackPhone = new Map();
 const phoneKey = s => String(s || '').replace(/\D/g, '');
 const SLOW_MSG = 'محاولات كتير في وقت قصير. استنى ١٠ دقايق وجرب تاني، أو افتح لينك الطلب اللي وصلك.';
+const LOGIN_MSG = 'سجل دخولك الأول عشان تشوف حالة طلبك — بنعرض الطلب لصاحبه بس.';
 
 function recent(map, key, now) {
   const arr = (map.get(key) || []).filter(t => now - t < TRACK_WINDOW);
@@ -403,21 +404,21 @@ async function handleTrack(req, env, opts) {
   const ip = req.headers.get('CF-Connecting-IP') || 'x';
   let body; try { body = await req.json(); } catch (e) { return json({ ok: false, error: 'bad_request' }, 400); }
   const id = Number(body && body.p_id) || 0;
-  const raw = String((body && body.p_phone) || '').trim().slice(0, 24);
-  const ph = phoneKey(raw);
-  if (!id || ph.length < 8) return json(null);
+  if (!id) return json(null);
+  const bodyTok = String((body && body.p_token) || '').trim();
+  const token = cookieValue(req, COOKIE_NAME) || (bodyTok && bodyTok !== 'cookie' ? bodyTok.slice(0, 200) : '');
+  if (!token) return json({ ok: false, error: 'login_required', message: LOGIN_MSG }, 401);
   const now = Date.now();
-  if (recent(trackIp, ip, now).length >= TRACK_IP_MAX || recent(trackPhone, ph, now).length >= TRACK_PHONE_MAX)
+  if (recent(trackIp, ip, now).length >= TRACK_IP_MAX)
     return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
   let out;
-  try { out = await rpcCall(opts.rpc, { p_id: id, p_phone: raw }); }
+  try { out = await rpcCall(opts.rpc, { p_id: id, p_token: token }); }
   catch (e) {
     if (/slow_down/.test(String(e && e.message))) return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
     return json({ ok: false, error: 'server' }, 502);
   }
-  if (out) { trackPhone.delete(ph); return json(opts.strip ? stripDriver(out) : out); }
+  if (out) return json(opts.strip ? stripDriver(out) : out);
   count(trackIp, ip, now);
-  count(trackPhone, ph, now);
   return json(null);
 }
 
