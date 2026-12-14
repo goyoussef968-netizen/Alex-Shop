@@ -492,6 +492,17 @@ const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style
 // لكل محل ولكل منتج، من نفس صفوف Supabase اللي الموقع بيقرا منها وقت الطلب نفسه.
 // الصفحات دي HTML و CSS بس، من غير أي سكربت، عشان الـ CSP الصارم يفضل زي ما هو.
 const SITE = 'https://alex-shop.alexeg.workers.dev';
+const TEXTY = /^(text\/|application\/(json|xml|javascript)|image\/svg\+xml)/i;
+// أي رد نصي لازم يقول الـ charset صريح، وإلا المتصفح ممكن يقرأ العربي غلط
+function withCharset(res) {
+  try {
+    const ct = res.headers.get('Content-Type');
+    if (!ct || /charset=/i.test(ct) || !TEXTY.test(ct)) return res;
+    const h = new Headers(res.headers);
+    h.set('Content-Type', ct + '; charset=utf-8');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) { return res; }
+}
 const PAGE_CACHE = 'public, max-age=300, stale-while-revalidate=600';
 const SEO_SEC = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
@@ -893,9 +904,9 @@ export default {
         h.set('Cache-Control', 'no-store, private');
         h.set('Pragma', 'no-cache');
         if (INLINE_PAGES.has(u.pathname)) h.set('Content-Security-Policy', INLINE_CSP);
-        return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+        return withCharset(new Response(res.body, { status: res.status, statusText: res.statusText, headers: h }));
       }
-      return res;
+      return withCharset(res);
     } catch (e) {
       // never hand a raw database or runtime error back to the browser
       if (u.pathname.startsWith('/api/')) return json({ ok: false, error: 'server' }, 502);
