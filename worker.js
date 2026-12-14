@@ -278,7 +278,10 @@ async function handleSession(req, env) {
   const name = String((body && body.name) || '').slice(0, 100);
   if (!phone || !password) return outJson({ ok: false, error: 'bad_request' }, 400);
   const fn = action === 'signup' ? 'signup_customer' : 'login_customer';
-  const payload = action === 'signup' ? { p_phone: phone, p_password: password, p_name: name } : { p_phone: phone, p_password: password };
+  const payload = action === 'signup'
+    ? { p_phone: phone, p_password: password, p_name: name }
+    // the real visitor IP travels with the login so the database locks the visitor, not the Worker's egress
+    : { p_phone: phone, p_password: password, p_ip: ip };
   let d;
   try { d = await rpcCall(fn, payload); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }

@@ -129,7 +129,7 @@ function bestHtml(){
  const rows=[];
  for(const b of (POP.products||[])){
   const st=getStores().find(x=>x.name===b.store);const p=st&&st.products.find(x=>x.name===b.name);
-  if(p)rows.push({s:st,p,pid:st.id+'/'+p.id,why:'🏆 اتباع '+Number(b.qty)+' قطعة آخر 30 يوم'});
+  if(p)rows.push({s:st,p,pid:st.id+'/'+p.id,why:'🏆 من الأكثر مبيعاً عندنا'});
  }
  return strip('🏆 الأكثر مبيعاً',rows.slice(0,8));
 }
