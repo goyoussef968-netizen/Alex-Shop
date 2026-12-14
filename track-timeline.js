@@ -85,21 +85,3 @@ try{
   loadByToken(true);
  }
 }catch(e){}
-// ترقية وضع (رقم الطلب + الموبايل): بعد النجاح، هات الـ Timeline من التوكن
-const __origTrack=track;
-track=async function(){
- await __origTrack();
- try{
-  const id=orderNum(document.getElementById('fOrder').value);
-  const ph=document.getElementById('fPhone').value.trim();
-  if(!id||!ph)return;
-  const r=await fetch('/api/track-token',{method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({p_id:id,p_phone:ph})});
-  if(!r.ok)return;
-  const tok=await r.json();
-  if(!tok)return;
-  const o=await fetchByToken(tok);
-  if(o&&o.history)renderTokenOrder(o);
- }catch(e){}
-};

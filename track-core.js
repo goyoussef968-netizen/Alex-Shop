@@ -67,10 +67,15 @@ function renderOrder(o){
   }
   html+='</div>';
  }
- html+='<div style="text-align:right;margin-top:14px"><b>الأصناف:</b>';
- html+='<div class="items">'+(o.items||[]).map(x=>esc(x.name)+' × '+x.qty+' ('+fmtM(x.price*x.qty)+' ج) — '+esc(x.store||'')).join('<br>')+'</div>';
- html+='<div class="tot">الإجمالي: '+fmtM(o.total)+' ج</div>';
- html+='<div class="meta">شامل توصيل '+fmtM(o.fee||0)+' ج'+(o.discount>0?' + خصم −'+fmtM(o.discount)+' ج':'')+'</div></div>';
+ // رقم الطلب + الموبايل بيرجعوا حالة الطلب بس. تفاصيل السلة بتيجي من لينك التوكن.
+ if(Array.isArray(o.items)&&o.items.length){
+  html+='<div style="text-align:right;margin-top:14px"><b>الأصناف:</b>';
+  html+='<div class="items">'+o.items.map(x=>esc(x.name)+' × '+x.qty+' ('+fmtM(x.price*x.qty)+' ج) — '+esc(x.store||'')).join('<br>')+'</div>';
+  html+='<div class="tot">الإجمالي: '+fmtM(o.total)+' ج</div>';
+  html+='<div class="meta">شامل توصيل '+fmtM(o.fee||0)+' ج'+(o.discount>0?' + خصم −'+fmtM(o.discount)+' ج':'')+'</div></div>';
+ }else{
+  html+='<div class="meta" style="margin-top:14px">تفاصيل الطلب والأصناف في لينك التتبع اللي وصلك بعد الطلب. لو مش لاقيه كلمنا.</div>';
+ }
  html+='<button class="cta" data-c="track">🔄 تحديث الحالة</button>';
  html+='<div id="rateBox"></div>';
  html+='</div>';
