@@ -417,11 +417,11 @@ function _render(){
   ${stores.length?searchBox():''}
   ${offersHtml()}
   <div class="sec"><h2>المحلات</h2></div>
-  ${stores.map(s=>`<div class="store${(!isExtStore(s)&&!storeOpenNow(s))?' isclosed':''}" data-c="go" data-a1="store" data-a2="${s.id}">
+  <div class="storelist">${stores.map(s=>`<div class="store${(!isExtStore(s)&&!storeOpenNow(s))?' isclosed':''}" data-c="go" data-a1="store" data-a2="${s.id}">
    <div class="icon">${iconHtml(s)}</div>
    <div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.cat)}</div>
    <div class="meta">${isExtStore(s)?`<span class="badge">🛒 الطلب من موقع ${esc(s.name)}</span>`:`${hoursBadge(s)}<span class="badge">⏱ ${esc(s.time)}</span><span class="badge">حد أدنى ${fmtM(s.min)} ج</span>${s.dfee!==null&&s.dfee!==undefined?'<span class="badge">توصيل '+(s.dfee?fmtM(s.dfee)+' ج':'مجاني')+'</span>':''}`}<span class="badge">${s.products.length} منتج</span>${POP.stores&&POP.stores[0]&&POP.stores[0].store===s.name?'<span class="badge">🔥 الأكثر طلباً</span>':''}</div></div>
-  </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}
+  </div>`).join('')||(LOADING?skelStores():'<div class="empty">مفيش محلات لسه</div>')}</div>
   ${recentHtml()}
   ${bestHtml()}
   ${newHtml()}
@@ -440,14 +440,14 @@ function _render(){
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ رجوع للمحلات</button>
   <div class="panel"><h2>${iconHtml(s,1)} ${esc(s.name)}</h2>
-  <div class="sub"><bdi>${esc(s.cat)}</bdi>${isExtStore(s)?'':` · ⏱ <bdi>${esc(s.time)}</bdi> · حد أدنى ${fmtM(s.min)} ج · توصيل ${fmtM(storeFee(s))} ج`}</div>
+  <div class="sub">${[`<bdi>${esc(s.cat)}</bdi>`,isExtStore(s)?'':`⏱ <bdi>${esc(s.time)}</bdi>`,isExtStore(s)?'':`حد أدنى ${fmtM(s.min)} ج`,isExtStore(s)?'':`توصيل ${fmtM(storeFee(s))} ج`].filter(Boolean).map(x=>`<span class="mi">${x}</span>`).join('')}</div>
   ${isExtStore(s)?'':`<div>${hoursBadge(s)}</div>`}<button class="shbtn" data-c="shareStore" data-a1="${s.id}">📤 شارك المحل على واتساب</button></div>
   ${isExtStore(s)?extBoxHtml(s)+extCtaHtml(s):''}
   ${searchBox()}
   <div class="sortbar"><span class="lbl">ترتيب:</span>${[['','الافتراضي'],['asc','الأرخص'],['desc','الأغلى'],['off','العروض أولاً']].map(a=>`<button class="ctab${so===a[0]?' on':''}" data-c="setSort" data-a1="${s.id}" data-a2="${a[0]}">${a[1]}</button>`).join('')}</div>
   <div class="sortbar"><span class="lbl">السعر:</span>${PRICE_BUCKETS.map(a=>`<button class="ctab${(STOREPRICE[s.id]||'')===a[0]?' on':''}" data-c="setPrice" data-a1="${s.id}" data-a2="${a[0]}">${a[1]}</button>`).join('')}</div>
   ${cats.length?`<div class="cattabs"><button class="ctab${cur?'':' on'}" data-c="setCat" data-a1="${s.id}" data-a2="">الكل</button>${cats.map(c=>`<button class="ctab${cur===c?' on':''}" data-c="setCat" data-a1="${s.id}" data-a2="${c}">${esc(c)}</button>`).join('')}</div>`:''}
-  ${plist.length?plist.map(p=>prodCard(s,p)).join(''):'<div class="notecard">مفيش منتجات في النطاق ده. جرّب سعر تاني.</div>'}`;
+  ${plist.length?'<div class="pgrid">'+plist.map(p=>prodCard(s,p)).join('')+'</div>':'<div class="notecard">مفيش منتجات في النطاق ده. جرّب سعر تاني.</div>'}`;
  }
  else if(state.view==='product'){
   const p=findProd(state.arg);if(!p)return go('home');
@@ -461,7 +461,7 @@ function _render(){
   <div class="price" style="font-size:1.3rem;margin:10px 0">${p.old?`<s class="oldp">${fmtM(p.old)}</s> `:''}${fmtM(p.price)} ج</div>
   ${isExtStore(st)?extCtaHtml(st):(q===0&&p.oos?'<button class="addbtn oosb" style="width:100%" disabled>نفد</button>':q===0?`<button class="addbtn" style="width:100%" data-c="addToCart" data-a1="${pid}">ضيف للسلة</button>`:`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`)}
   </div>
-  ${sim.length?`<h3 class="sech">منتجات شبه ده</h3>${sim.map(x=>prodCard(st,x)).join('')}`:''}`;
+  ${sim.length?`<h3 class="sech">منتجات شبه ده</h3><div class="pgrid">${sim.map(x=>prodCard(st,x)).join('')}</div>`:''}`;
  }
  else if(state.view==='cart'){
   const c=getCart();let sub=0;
