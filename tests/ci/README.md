@@ -1,21 +1,20 @@
-# بوابة GitHub Actions (جاهزة، محتاجة صلاحية توكن)
+# بوابة الدمج على main
 
-الملف `tests.yml.template` هو الـ workflow اللي بيمنع دمج أي PR لـ main قبل ما الاختبارات تعدي.
+الـ workflow شغال ومتركّب على `main` في `.github/workflows/tests.yml` (رفعه صاحب الموقع بنفسه).
+النسخة اللي في `tests/ci/tests.yml.template` هي نفس الملف بالظبط، محفوظة هنا كمرجع.
 
-هو مش في مكانه (`.github/workflows/tests.yml`) لأن توكن جيت هاب اللي في الساندبوكس مش معاه صلاحية
-`workflow`، وجيت هاب بيرفض رفع أي ملف تحت `.github/workflows` من غير الصلاحية دي.
+بيشتغل في حالتين: على كل PR لـ main، ولما تطلبه بنفسك من تبويب Actions.
 
-لتفعيله، واحد من اتنين:
+## تفعيل الحماية (مرة واحدة)
 
-1. تضيف صلاحية `workflow` للتوكن، وبعدها:
-   `mkdir -p .github/workflows && cp tests/ci/tests.yml.template .github/workflows/tests.yml`
-2. أو ترفع الملف بنفسك من حساب جيت هاب بنفس المسار.
+Settings → Branches → Add branch protection rule:
 
-بعد ما الملف يوصل `main`:
+- Branch name pattern: `main`
+- فعّل "Require status checks to pass before merging"
+- دوّر على `smoke` واختاره (بيظهر بعد أول تشغيل للـ workflow)
+- Save
 
-- كل PR لـ main هيشغّل الاختبارات على الـ preview تلقائيًا.
-- فعّل الحماية: Settings → Branches → main → Require status checks → اختار `smoke`.
-- لو عايز تغيّر عنوان الـ preview: Settings → Variables → `PREVIEW_URL`.
+بعد كده أي PR لـ main مش هيتدمج قبل ما الاختبارات تعدي.
 
-لحد ما ده يحصل، البوابة الشغالة دلوقتي هي `tests/gate.sh`: بتشغّل نفس الاختبارات، ولو فشلت
-بترفض الدمج والدفع لـ main.
+لو عايز تغيّر عنوان الـ preview اللي الاختبارات بتشتغل عليه: Settings → Variables → `PREVIEW_URL`.
+من غير المتغير ده، الاختبارات بتشتغل على الـ preview الافتراضي المكتوب في الملف.

@@ -35,6 +35,12 @@ const BASE = arg('base', PREVIEW).replace(/\/$/, '');
 const ALLOW_PROD = process.argv.includes('--allow-production');
 const ONLY = arg('only', '');
 
+if (typeof WebSocket === 'undefined') {
+  console.error('وقفت: الاختبارات محتاجة Node 22 أو أحدث (النسخة اللي شغالة دلوقتي ' + process.version + ').');
+  console.error('نسخة أقدم من 22 مفيهاش WebSocket، وبدونه مش هنقدر نكلّم المتصفح.');
+  process.exit(3);
+}
+
 if (/alexeg\.workers\.dev/.test(BASE) && !ALLOW_PROD) {
   console.error('وقفت: ' + BASE + ' هو الإنتاج. الاختبارات بتشتغل على الـ preview. لو متأكد زوّد --allow-production');
   process.exit(2);
@@ -362,8 +368,18 @@ async function testTrackToken(b) {
 async function testRating(b) {
   const p = await b.page(stubToken('{ok:true,rated:false,rating:null}'));
   try {
-    await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 1500);
-    await p.waitFor("document.querySelectorAll('#rateBox .stars').length>0");
+    await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 2500);
+    let drewOrder = true;
+    try { await p.waitFor("!!document.querySelector('.onum')", 15000); } catch (e) { drewOrder = false; }
+    let drewStars = true;
+    try { await p.waitFor("document.querySelectorAll('#rateBox .stars').length>0", 15000); } catch (e) { drewStars = false; }
+    if (!drewStars) {
+      const box = await p.js(`(document.getElementById('rateBox')||{innerText:'(مفيش صندوق تقييم أصلًا)'}).innerText`);
+      const errs = p.log.errors.slice(0, 2).join(' | ');
+      throw new Error('التقييم مش فتح. اللي في صندوق التقييم: "' + String(box).replace(/\s+/g, ' ').slice(0, 140) + '"'
+        + (drewOrder ? '' : ' | والطلب نفسه مش ظاهر على الصفحة')
+        + (errs ? ' | أخطاء: ' + errs : ''));
+    }
     const open = await p.js(`({
       stars: document.querySelectorAll('#rateBox .stars').length,
       phone: !!document.querySelector('#rateBox #ratePhone'),
