@@ -256,6 +256,47 @@ async function testHome(b) {
   } finally { await p.close(); }
 }
 
+// ---------- 3b) نفس التلات صفحات، بس بطلب HTTP من غير متصفح (ده اللي بيشتغل على GitHub) ----------
+async function httpGet(pathname) {
+  const r = await fetch(BASE + pathname, { headers: { 'User-Agent': 'AlexShopTests/1.0' } });
+  return { status: r.status, html: await r.text() };
+}
+async function testHomeHttp() {
+  const { status, html } = await httpGet('/');
+  if (status !== 200) throw new Error('/ بيرد ' + status);
+  if (!/id="app"/.test(html)) throw new Error('الصفحة من غير هيكل التطبيق (main id=app)');
+  if (!/<noscript/i.test(html)) throw new Error('مفيش المحتوى اللي بيظهر لمحركات البحث (noscript)');
+  if (!/class="store"|href="\/s\//.test(html)) throw new Error('مفيش محلات في HTML الصفحة الرئيسية');
+  const app = await (await fetch(BASE + '/app.js')).text();
+  if (!/id="fEmail"/.test(app)) throw new Error('حقل الإيميل مش موجود في app.js');
+  if (!/data-c="addToCart"/.test(app)) throw new Error('زرار الإضافة للسلة مش موجود');
+  return 'الرئيسية بترد 200 وفيها المحلات وحقل الإيميل وزرار السلة';
+}
+async function testStoreHttp() {
+  const sm = await (await fetch(BASE + '/sitemap.xml')).text();
+  const loc = (sm.match(/<loc>([^<]*\/s\/[^<]+)<\/loc>/) || [])[1];
+  if (!loc) throw new Error('مفيش متجر في الـ sitemap');
+  const r = await fetch(loc);
+  const html = await r.text();
+  if (r.status !== 200) throw new Error(loc + ' بيرد ' + r.status);
+  const prices = (html.match(/\d+(\.\d+)?\s*ج/g) || []).length;
+  if (!prices) throw new Error('صفحة المتجر من غير أسعار');
+  if (!/href="\/p\//.test(html)) throw new Error('صفحة المتجر من غير روابط منتجات');
+  return 'صفحة المتجر فيها ' + prices + ' سعر وروابط منتجات';
+}
+async function testProductHttp() {
+  const sm = await (await fetch(BASE + '/sitemap.xml')).text();
+  const loc = (sm.match(/<loc>([^<]*\/p\/[^<]+)<\/loc>/) || [])[1];
+  if (!loc) throw new Error('مفيش منتج في الـ sitemap');
+  const r = await fetch(loc);
+  const html = await r.text();
+  if (r.status !== 200) throw new Error(loc + ' بيرد ' + r.status);
+  if (!/<h1[^>]*>[^<]+/.test(html)) throw new Error('صفحة المنتج من غير اسم');
+  if (!/\d+(\.\d+)?\s*ج/.test(html)) throw new Error('صفحة المنتج من غير سعر');
+  if (!/class="cta"/.test(html)) throw new Error('صفحة المنتج من غير زرار');
+  return 'صفحة المنتج فيها الاسم والسعر والزرار';
+}
+
 // ---------- 4) صفحة المتجر ----------
 async function testStore(b) {
   const stores = await (await fetch(BASE + '/sitemap.xml')).text();
@@ -471,11 +512,24 @@ const browserTests = [
     if (ONLY && !name.includes(ONLY)) continue;
     try { record(name, true, await fn()); } catch (e) { record(name, false, e.message); }
   }
-  const todo = browserTests.filter(([n]) => (!ONLY || n.includes(ONLY)) && (!DETERMINISTIC || !INTERACTIVE.includes(n)));
-  if (DETERMINISTIC && !ONLY) {
-    console.log('  (الاختبارات التفاعلية الأربعة مش بتشتغل هنا عن قصد — بتشتغل في البوابة المحلية: sh tests/gate.sh)');
-    console.log('  (هي: السلة، الدفع، التتبع بالتوكن، التقييم. السبب إن إقلاع الصفحة على آلة GitHub بيتغير من مرة لمرة.)\n');
+  const httpTests = [
+    ['الرئيسية (HTTP)', testHomeHttp],
+    ['صفحة المتجر (HTTP)', testStoreHttp],
+    ['صفحة المنتج (HTTP)', testProductHttp]
+  ];
+  if (DETERMINISTIC) {
+    console.log('  (على GitHub بنفحص الصفحات بطلب HTTP من غير متصفح: مفيش كروم على آلة الـ runner، ومش عايزين البوابة تفشل عشان كده.)');
+    console.log('  (الاختبارات التفاعلية الأربعة — السلة، الدفع، التتبع بالتوكن، التقييم — بتشتغل في البوابة المحلية: sh tests/gate.sh)\n');
+    for (const [name, fn] of httpTests) {
+      if (ONLY && !name.includes(ONLY)) continue;
+      try { record(name, true, await fn()); } catch (e) { record(name, false, e.message); }
+    }
+    const failedHttp = results.filter((r) => !r.ok);
+    console.log('\n' + (results.length - failedHttp.length) + ' نجحوا، ' + failedHttp.length + ' فشلوا، من ' + results.length);
+    if (failedHttp.length) { console.log('\nاللي فشل:'); for (const f of failedHttp) console.log('  - ' + f.name + ': ' + f.detail); }
+    process.exit(failedHttp.length ? 1 : 0);
   }
+  const todo = browserTests.filter(([n]) => !ONLY || n.includes(ONLY));
   if (todo.length) {
     // تسخين بسيط: أول طلب من آلة جديدة بياخد DNS و TLS، ولو سبناه للاختبار الأول بيتحسب عليه
     try { await fetch(BASE + '/', { headers: { 'User-Agent': 'AlexShopTests/1.0' } }); } catch (e) {}
