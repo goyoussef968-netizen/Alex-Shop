@@ -35,6 +35,12 @@ const BASE = arg('base', PREVIEW).replace(/\/$/, '');
 const ALLOW_PROD = process.argv.includes('--allow-production');
 const ONLY = arg('only', '');
 
+if (typeof WebSocket === 'undefined') {
+  console.error('وقفت: الاختبارات محتاجة Node 22 أو أحدث (النسخة اللي شغالة دلوقتي ' + process.version + ').');
+  console.error('نسخة أقدم من 22 مفيهاش WebSocket، وبدونه مش هنقدر نكلّم المتصفح.');
+  process.exit(3);
+}
+
 if (/alexeg\.workers\.dev/.test(BASE) && !ALLOW_PROD) {
   console.error('وقفت: ' + BASE + ' هو الإنتاج. الاختبارات بتشتغل على الـ preview. لو متأكد زوّد --allow-production');
   process.exit(2);
