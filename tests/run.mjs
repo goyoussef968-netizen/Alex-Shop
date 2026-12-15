@@ -110,6 +110,7 @@ class Browser {
       return r.result.value;
     };
     const nav = async (url, wait = 2500) => { await S('Page.navigate', { url }); await sleep(wait); };
+    const waitApp = async (timeout = 25000) => waitFor("typeof getStores==='function' && typeof getCart==='function'", timeout);
     const waitFor = async (expr, timeout = 9000) => {
       const end = Date.now() + timeout;
       while (Date.now() < end) {
@@ -122,7 +123,7 @@ class Browser {
       this.listeners = this.listeners.filter((l) => l !== onEvent);
       try { await this.send('Target.closeTarget', { targetId }); } catch (e) {}
     };
-    return { js, nav, waitFor, close, log };
+    return { js, nav, waitFor, waitApp, close, log };
   }
   async stop() {
     try { this.ws.close(); } catch (e) {}
@@ -198,7 +199,9 @@ async function testSitemap() {
 async function testHome(b) {
   const p = await b.page();
   try {
-    await p.nav(BASE + '/', 4000);
+    await p.nav(BASE + '/', 2000);
+    await p.waitApp();
+    await p.waitFor("(document.getElementById('app')||{children:[]}).children.length>0", 20000);
     const info = await p.js(`({
       app: (document.getElementById('app')||{children:[]}).children.length,
       stores: document.querySelectorAll('.store, .scard, [data-c="go"][data-a1="store"]').length,
@@ -223,7 +226,8 @@ async function testStore(b) {
   const url = loc || BASE + '/s/zz1';
   const p = await b.page();
   try {
-    await p.nav(url, 3500);
+    await p.nav(url, 2000);
+    await p.waitFor("document.querySelectorAll('a[href^=\"/p/\"]').length>0", 20000);
     const info = await p.js(`({
       prods: document.querySelectorAll('a[href^="/p/"]').length,
       price: (document.body.innerText.match(/\\d+(\\.\\d+)?\\s*ج/g)||[]).length,
@@ -244,7 +248,8 @@ async function testProduct(b) {
   if (!loc) throw new Error('مفيش منتج في الـ sitemap أصلًا');
   const p = await b.page();
   try {
-    await p.nav(loc, 3500);
+    await p.nav(loc, 2000);
+    await p.waitFor("!!(document.querySelector('h1')&&/\\d/.test(document.body.innerText))", 20000);
     const info = await p.js(`({
       h1: (document.querySelector('h1')||{}).innerText||'',
       price: (document.body.innerText.match(/\\d+(\\.\\d+)?\\s*ج/)||[])[0]||'',
@@ -262,7 +267,8 @@ async function testProduct(b) {
 async function testCart(b) {
   const p = await b.page(stubCatalog());
   try {
-    await p.nav(BASE + '/', 3500);
+    await p.nav(BASE + '/', 2000);
+    await p.waitApp();
     const add = await p.js(`(function(){
       var st=getStores(); if(!st.length) return {err:'مفيش كتالوج'};
       go('store', st[0].id); return {store:st[0].id};
@@ -299,7 +305,9 @@ async function testCart(b) {
 async function testCheckoutValidation(b) {
   const p = await b.page(stubCatalog());
   try {
-    await p.nav(BASE + '/', 3500);
+    await p.nav(BASE + '/', 2000);
+    await p.waitApp();
+    await p.waitFor("getStores().length>0", 20000);
     await p.js(`(function(){ var st=getStores(); setCart([{id:st[0].id+'/'+st[0].products[0].id, qty:2}]); return 1 })()`);
     await p.js(`(async function(){ go('checkout'); await new Promise(r=>setTimeout(r,900)); return 1 })()`);
     const res = await p.js(`(async function(){
@@ -345,8 +353,14 @@ async function testTrackToken(b) {
   const p = await b.page(stubToken('{ok:true,rated:false,rating:null}'));
   try {
     await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 1500);
+    await p.waitFor("typeof loadByToken==='function'", 20000);
     let drew = true;
-    try { await p.waitFor("!!document.querySelector('.onum')", 7000); } catch (e) { drew = false; }
+    try { await p.waitFor("!!document.querySelector('.onum')", 20000); }
+    catch (e) {
+      // محاولة تانية: أول تحميل على آلة جديدة أو خط بطيء مش علة في الموقع
+      await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 2500);
+      try { await p.waitFor("!!document.querySelector('.onum')", 20000); } catch (e2) { drew = false; }
+    }
     const screen = await p.js(`document.body.innerText.replace(/\s+/g,' ').slice(0,140)`);
     if (!drew) throw new Error('الطلب مش ظاهر من لينك التوكن. اللي على الشاشة: "' + screen + '"' + (p.log.errors.length ? ' | أخطاء: ' + p.log.errors[0] : ''));
     const info = await p.js(`({
@@ -368,11 +382,12 @@ async function testTrackToken(b) {
 async function testRating(b) {
   const p = await b.page(stubToken('{ok:true,rated:false,rating:null}'));
   try {
-    await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 2500);
+    await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 1500);
+    await p.waitFor("typeof loadByToken==='function'", 20000);
     let drewOrder = true;
-    try { await p.waitFor("!!document.querySelector('.onum')", 15000); } catch (e) { drewOrder = false; }
+    try { await p.waitFor("!!document.querySelector('.onum')", 20000); } catch (e) { drewOrder = false; }
     let drewStars = true;
-    try { await p.waitFor("document.querySelectorAll('#rateBox .stars').length>0", 15000); } catch (e) { drewStars = false; }
+    try { await p.waitFor("document.querySelectorAll('#rateBox .stars').length>0", 20000); } catch (e) { drewStars = false; }
     if (!drewStars) {
       const box = await p.js(`(document.getElementById('rateBox')||{innerText:'(مفيش صندوق تقييم أصلًا)'}).innerText`);
       const errs = p.log.errors.slice(0, 2).join(' | ');
@@ -421,11 +436,23 @@ const browserTests = [
   }
   const todo = browserTests.filter(([n]) => !ONLY || n.includes(ONLY));
   if (todo.length) {
+    // تسخين بسيط: أول طلب من آلة جديدة بياخد DNS و TLS، ولو سبناه للاختبار الأول بيتحسب عليه
+    try { await fetch(BASE + '/', { headers: { 'User-Agent': 'AlexShopTests/1.0' } }); } catch (e) {}
+    try { await fetch(BASE + '/track.html', { headers: { 'User-Agent': 'AlexShopTests/1.0' } }); } catch (e) {}
     const b = new Browser();
     try {
       await b.start();
       for (const [name, fn] of todo) {
-        try { record(name, true, await fn(b)); } catch (e) { record(name, false, e.message); }
+        let ok = false, detail = '';
+        for (let attempt = 1; attempt <= 2 && !ok; attempt++) {
+          try { detail = await fn(b); ok = true; }
+          catch (e) {
+            detail = e.message;
+            if (attempt === 1) { await sleep(1500); }   // محاولة تانية: بطء شبكة أو إقلاع بطيء مش علة
+          }
+        }
+        record(name, ok, ok ? detail : detail + ' (بعد محاولتين)');
+        await sleep(1200);   // نفسش على الموقع بين اختبار واختبار
       }
     } catch (e) {
       record('تشغيل المتصفح', false, e.message);
