@@ -807,6 +807,28 @@ async function sendSupport(){
 let authMode='login';
 let fpSent=false;
 function getToken(){try{if(window.cookieMode&&window.cookieMode())return 'cookie';return localStorage.getItem('alexshop_token')||''}catch(e){return ''}}
+// ===== مفتاح الطلب المكرر (idempotency) =====
+// نفس السلة ونفس طريقة الدفع ونفس كود الخصم = نفس المفتاح، فأي إعادة إرسال بعد رد ضايع
+// بتوصل لنفس الطلب بدل ما تعمل طلب تاني. أي تغيير في السلة بيغيّر التوقيع فيبقى مفتاح جديد.
+const IDEM_PARAM = 'p_idem_key';   // آخر معامل في place_order: نص 8..100 حرف، وإلا بيتجاهله
+const IDEM_READY = true;           // الدالة في الداتابيز بقت بتستقبله
+function cartSig(items,pay,code){
+ return JSON.stringify({p:pay||'',c:code||'',i:(items||[]).map(x=>[String(x.id),Number(x.qty)||0]).sort()});
+}
+function newKey(){
+ try{ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
+ return 'k-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+}
+function idemKey(sig){
+ try{
+  const cur=JSON.parse(localStorage.getItem('alexshop_idem')||'null');
+  if(cur&&cur.sig===sig&&cur.key) return cur.key;
+  const key=newKey();
+  localStorage.setItem('alexshop_idem',JSON.stringify({sig:sig,key:key}));
+  return key;
+ }catch(e){ return newKey(); }
+}
+function clearIdem(){ try{ localStorage.removeItem('alexshop_idem'); }catch(e){} }
 function saveSession(t,ph,n){try{localStorage.setItem('alexshop_token',t);localStorage.setItem('alexshop_phone',ph);if(n)localStorage.setItem('alexshop_name',n)}catch(e){}}
 function toggleAuth(){authMode=authMode==='login'?'signup':'login';render()}
 function goForgot(){fpSent=false;go('forgot')}
@@ -1116,9 +1138,12 @@ async function placeOrder(){
  const total=m2(Math.max(0,sub+fee()-disc));
  let svd=null;
   if(emV!==getEmail()||(emV&&mkV!==getMk())){try{svd=await Promise.race([saveEmail(tk,emV,emV&&mkV),new Promise(z=>setTimeout(()=>z(null),4000))])}catch(e){}}
+  const idem=idemKey(cartSig(items,pay,d?d.code:null));
+  const orderBody={p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng};
+  if(IDEM_READY&&idem&&idem.length>=8&&idem.length<=100)orderBody[IDEM_PARAM]=idem;
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng})});
+   body:JSON.stringify(orderBody)});
    if(!r.ok){
     const e=await r.json().catch(()=>null);
     const em=String((e&&e.message)||''),ed=String((e&&e.details)||'');
@@ -1137,6 +1162,7 @@ async function placeOrder(){
     throw 0
    }
   const newId=await r.json();
+  clearIdem();
   let slotTxt='',slotFail=false;
   if(slc){
    try{
