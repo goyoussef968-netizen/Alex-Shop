@@ -8,8 +8,10 @@ echo "1/2 الاختبارات على $BASE"
 node tests/run.mjs --base "$BASE"
 if [ "$1" = "--check" ]; then echo "الفحص عدّى. مفيش دفع."; exit 0; fi
 echo "2/2 الاختبارات عدّت — بندمج main-fixes في main"
+git fetch origin
 git checkout main
-git merge --ff-only main-fixes
+git merge --ff-only origin/main || git merge --no-edit origin/main
+git merge --no-edit main-fixes
 git push origin main
 git checkout main-fixes
 echo "خلص: main اتنشر."
