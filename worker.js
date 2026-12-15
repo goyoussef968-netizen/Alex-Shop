@@ -534,7 +534,7 @@ function withCharset(res) {
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
   } catch (e) { return res; }
 }
-const PAGE_CACHE = 'public, max-age=300, stale-while-revalidate=600';
+const PAGE_CACHE = 'public, max-age=60, stale-while-revalidate=300';
 const SEO_SEC = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Frame-Options': 'DENY',
@@ -552,13 +552,40 @@ const ldTag = o => '<script type="application/ld+json">' + JSON.stringify(o).rep
 
 
 // ---- بيانات المحلات والمنتجات: نفس المصدر اللي الموقع بيقرا منه، بيتقرا وقت كل طلب ----
+// ---- render cache: takes the per-request cost off the server-rendered pages ----
+// Prices, stock and the cart that a customer acts on come from the browser's own live reads of
+// Supabase, never from here. These rendered pages serve crawlers and no-JS visitors, so the worst
+// case for a price or stock change to show up on one is PAGE_TTL + CATALOG_TTL seconds.
+const PAGE_TTL = 60;      // seconds a rendered page is reused
+const CATALOG_TTL = 15;   // seconds the catalog JSON is reused inside a rendered page
+const OFFERS_TTL = 30;    // seconds the offers RPC is reused
+async function renderCached(req, build) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return build();
+  const u = new URL(req.url);
+  const key = new Request(u.origin + u.pathname, { method: 'GET' });
+  try { const hit = await caches.default.match(key); if (hit) return hit; } catch (e) {}
+  const res = await build();
+  try {
+    const ct = (res && res.headers.get('Content-Type')) || '';
+    if (res && res.status === 200 && /text\/html/i.test(ct)) {
+      const h = new Headers(res.headers);
+      h.set('Cache-Control', 'public, max-age=' + PAGE_TTL + ', stale-while-revalidate=300');
+      h.delete('Set-Cookie');
+      const body = await res.clone().text();
+      await caches.default.put(key, new Response(body, { status: 200, headers: h }));
+      return new Response(body, { status: 200, headers: h });
+    }
+  } catch (e) {}
+  return res;
+}
 async function seoStores(req, env) {
   const [sr, or] = await Promise.all([
     fetch(SB + '/rest/v1/stores?select=id,name,cat,icon,delivery_time,min_order,open_from,open_to,delivery_fee,external_url,products&order=name', {
-      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cf: { cacheTtl: 60, cacheEverything: true }
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, cf: { cacheTtl: CATALOG_TTL, cacheEverything: true }
     }),
     fetch(SB + '/rest/v1/rpc/get_offers', {
-      method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: '{}'
+      method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: '{}',
+      cf: { cacheTtl: OFFERS_TTL, cacheEverything: true }
     }).catch(() => null)
   ]);
   if (!sr.ok) throw new Error('catalog');
@@ -822,6 +849,9 @@ function productJsonLd(s, p) {
 
 async function handleStorePage(req, env, id) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
+  return renderCached(req, () => buildStorePage(req, env, id));
+}
+async function buildStorePage(req, env, id) {
   let stores;
   try { stores = await seoStores(req, env); } catch (e) { return seoError(); }
   const s = stores.filter(x => x.id === id)[0];
@@ -839,6 +869,9 @@ async function handleStorePage(req, env, id) {
 
 async function handleProductPage(req, env, sid, pid) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: SEO_SEC });
+  return renderCached(req, () => buildProductPage(req, env, sid, pid));
+}
+async function buildProductPage(req, env, sid, pid) {
   let stores;
   try { stores = await seoStores(req, env); } catch (e) { return seoError(); }
   const s = stores.filter(x => x.id === sid)[0];
@@ -891,6 +924,9 @@ function homeSliceHtml(stores) {
 }
 
 async function handleHome(req, env) {
+  return renderCached(req, () => buildHome(req, env));
+}
+async function buildHome(req, env) {
   const res = await env.ASSETS.fetch(req);
   if (req.method !== 'GET') return res;
   if (res.status !== 200) return res;
