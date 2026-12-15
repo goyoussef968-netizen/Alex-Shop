@@ -24,7 +24,16 @@ const PREVIEW = 'https://alex-shop-csp-test.goyoussef968.workers.dev';
 const CHROME = (() => {
   const i = process.argv.indexOf('--chrome');
   if (i > 0 && process.argv[i + 1]) return process.argv[i + 1];
-  return process.env.CHROME_PATH || '/usr/bin/google-chrome';
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'chrome'];
+  const fixed = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+    '/usr/bin/chromium-browser', '/opt/google/chrome/chrome', '/snap/bin/chromium'];
+  for (const f of fixed) { try { if (fs.existsSync(f)) return f; } catch (e) {} }
+  for (const d of String(process.env.PATH || '').split(':')) {
+    if (!d) continue;
+    for (const n of names) { const f = path.join(d, n); try { if (fs.existsSync(f)) return f; } catch (e) {} }
+  }
+  return 'google-chrome';   // آخر محاولة: نسيبه للـ PATH
 })();
 
 function arg(name, dflt) {
@@ -57,19 +66,42 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class Browser {
   constructor() { this.port = 0; this.proc = null; this.ws = null; this.id = 0; this.pending = new Map(); this.listeners = []; }
   async start() {
-    this.port = 9200 + Math.floor(Math.random() * 300);
-    const profile = '/tmp/alexshop-tests-' + this.port;
-    this.proc = spawn(CHROME, [
-      '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
-      '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
-      '--user-data-dir=' + profile, '--remote-debugging-port=' + this.port, 'about:blank'
-    ], { stdio: 'ignore' });
-    let ver = null;
-    for (let i = 0; i < 120; i++) {
-      try { ver = await (await fetch('http://127.0.0.1:' + this.port + '/json/version')).json(); break; }
-      catch (e) { await sleep(100); }
+    if (!fs.existsSync(CHROME) && CHROME.includes('/')) {
+      throw new Error('مفيش ملف كروم على المسار ' + CHROME + ' — حدد المسار بـ --chrome أو CHROME_PATH');
     }
-    if (!ver) throw new Error('مش قادر أشغّل كروم من المسار ' + CHROME);
+    let lastErr = '';
+    for (let attempt = 1; attempt <= 2 && !this.ws; attempt++) {
+      this.port = 9200 + Math.floor(Math.random() * 400);
+      const profile = '/tmp/alexshop-tests-' + this.port + '-' + attempt;
+      const errFile = '/tmp/alexshop-chrome-' + this.port + '.log';
+      const errFd = fs.openSync(errFile, 'w');
+      this.proc = spawn(CHROME, [
+        '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
+        '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+        '--user-data-dir=' + profile, '--remote-debugging-port=' + this.port, 'about:blank'
+      ], { stdio: ['ignore', errFd, errFd] });
+      let ver = null;
+      const deadline = Date.now() + 45000;   // آلة الـ runner بطيئة، و45 ثانية مش كتير
+      while (Date.now() < deadline) {
+        try { ver = await (await fetch('http://127.0.0.1:' + this.port + '/json/version')).json(); break; }
+        catch (e) { await sleep(200); }
+      }
+      if (!ver) {
+        try { fs.closeSync(errFd); } catch (e) {}
+        try { this.proc.kill('SIGKILL'); } catch (e) {}
+        let tail = '';
+        try { tail = fs.readFileSync(errFile, 'utf8').split('\n').filter(Boolean).slice(-3).join(' / ').slice(0, 300); } catch (e) {}
+        lastErr = 'كروم (' + CHROME + ') ما فتحش منفذ التشخيص في 45 ثانية'
+          + (tail ? ' — آخر اللي كتبه: ' + tail : ' — ومكتبش أي خطأ')
+          + ' [محاولة ' + attempt + ' من 2]';
+        continue;
+      }
+      try { fs.closeSync(errFd); } catch (e) {}
+      await this.attach(ver);
+    }
+    if (!this.ws) throw new Error(lastErr || 'مش قادر أشغّل كروم');
+  }
+  async attach(ver) {
     this.ws = new WebSocket(ver.webSocketDebuggerUrl);
     await new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
     this.ws.onmessage = (ev) => {
