@@ -1,0 +1,32 @@
+name: tests
+
+# البوابة: مفيش حاجة توصل لـ main من غير ما الاختبارات تعدي.
+# الاختبارات بتشتغل على النسخة التجريبية (preview)، مش على الإنتاج.
+# قبل ما تفتح PR من main-fixes: انشر الـ preview من نفس الفرع، عشان الاختبارات تختبر الكود اللي بتراجعه.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: الاختبارات اللي مش محتاجة متصفح
+        run: node tests/assist-fallback.mjs
+
+      - name: اختبارات الموقع على الـ preview
+        env:
+          PREVIEW_URL: ${{ vars.PREVIEW_URL }}
+        run: |
+          BASE="${PREVIEW_URL:-https://alex-shop-csp-test.goyoussef968.workers.dev}"
+          echo "الاختبارات على: $BASE"
+          node tests/run.mjs --base "$BASE"

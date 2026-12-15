@@ -1,0 +1,8 @@
+{
+  "name": "alex-shop",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "test:prod": "node tests/run.mjs --base https://alex-shop.alexeg.workers.dev --allow-production"
+  }
+}
