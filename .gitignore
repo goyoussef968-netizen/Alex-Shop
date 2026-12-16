@@ -1,0 +1,17 @@
+# Never commit secrets or local-only files.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+secrets/
+*.secret
+
+# Local tooling
+node_modules/
+.venv/
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db
