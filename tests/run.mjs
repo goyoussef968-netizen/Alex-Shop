@@ -505,6 +505,63 @@ async function testRating(b) {
   } finally { await p2.close(); }
 }
 
+
+// ---------- 9) الجوايز: كارت كشط بعد التسليم + تحدي أسبوعي ----------
+const REWARD_STATE = `{ok:true,enabled:true,week_start:'2026-12-12',
+  cap:{weekly_cap:25,used:1,remaining:24},pending_cards:1,
+  cards:[{id:7,order_id:87,scratched:false,prize:null,coupon_code:null}],
+  challenge:{enabled:true,target:3,count:2,reward_label:'توصيل مجاني',claimed:false,can_claim:false,coupon_code:null},
+  coupon_expiry_days:14}`;
+const stubRewards = (stateBody, session) => `
+window.__calls=[];
+try{ localStorage.clear(); }catch(e){}
+try{ window.cookieMode=function(){ return false; }; }catch(e){}
+${session ? "try{ localStorage.setItem('alexshop_token','"+session+"'); }catch(e){}" : ''}
+window.alert=function(m){ window.__alert=m; };
+const __rf=window.fetch.bind(window);
+window.fetch=function(u,o){
+  const url=typeof u==='string'?u:(u&&u.url)||'';
+  const ok=b=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'Content-Type':'application/json'}}));
+  if(url.indexOf('/rpc/get_reward_state')>=0){
+    var st=${stateBody};
+    if(window.__scratched&&st&&st.cards){ st.cards[0].scratched=true; st.cards[0].prize={label:'خصم 25 جنيه'}; st.cards[0].coupon_code='RW-TEST1234'; st.pending_cards=0; }
+    return ok(st);
+  }
+  if(url.indexOf('/rpc/scratch_reward_card')>=0){ window.__scratch=o&&o.body; window.__scratched=true;
+    return ok({ok:true,already:false,prize:{label:'خصم 25 جنيه',kind:'amount',value:25},coupon_code:'RW-TEST1234'}); }
+  if(url.indexOf('/rpc/claim_challenge_reward')>=0){ window.__claim=o&&o.body;
+    return ok({ok:true,already:false,coupon_code:'RW-CLAIM99'}); }
+  return __rf(u,o);
+};`;
+
+async function testRewards(b) {
+  const SESSION = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  // 1) بجلسة: كارت مستني الكشط + شريط التحدي + الكشط بيرجع كوبون حقيقي
+  const p1 = await b.page(stubRewards(REWARD_STATE, SESSION));
+  try {
+    await p1.nav(BASE + '/track.html?rewards=1', 1500);
+    await p1.waitFor("!!document.querySelector('#rewardsPanel .rwcard')", 20000);
+    const bar = await p1.js("(document.querySelector('#rewardsPanel .rwhead span')||{}).textContent||''");
+    if (String(bar).indexOf('2 / 3') < 0) throw new Error('شريط التحدي مش بيوضح 2 من 3: "' + bar + '"');
+    await p1.js("document.querySelector('#rewardsPanel [data-c=\"rwScratch\"]').click()");
+    await p1.waitFor("((document.querySelector('#rewardsPanel .rwcode')||{}).textContent||'')==='RW-TEST1234'", 20000);
+    const body = JSON.parse(await p1.js("window.__scratch||''"));
+    if (body.p_card_id !== 7) throw new Error('الكشط اتبعت من غير رقم الكارت');
+    if (body.p_session !== SESSION) throw new Error('الكشط اتبعت من غير جلسة العميل');
+    if (body.p_phone) throw new Error('الكشط لسه بيبعت رقم موبايل');
+  } finally { await p1.close(); }
+
+  // 2) من غير جلسة: بيطلب تسجيل دخول ومفيش كارت
+  const p2 = await b.page(stubRewards(`{ok:false,error:'login_required'}`));
+  try {
+    await p2.nav(BASE + '/track.html?rewards=1', 1500);
+    await p2.waitFor("!!document.getElementById('rwPhone') && !!document.getElementById('rwPass')", 20000);
+    const cards = await p2.js("document.querySelectorAll('#rewardsPanel .rwscratch').length");
+    if (cards > 0) throw new Error('كارت الكشط ظهر من غير تسجيل دخول');
+    return 'بجلسة: الكارت بيتكشط والكوبون بيظهر والطلب بيتبعت بالجلسة. من غير جلسة: بيطلب تسجيل دخول ومفيش كارت.';
+  } finally { await p2.close(); }
+}
+
 // ---------- التشغيل ----------
 const browserTests = [
   ['الرئيسية بترسم وفيها المحلات وحقل الإيميل', testHome],
@@ -513,7 +570,8 @@ const browserTests = [
   ['الإضافة للسلة والدفع مش مقفول', testCart],
   ['الدفع بيرفض البيانات الناقصة', testCheckoutValidation],
   ['التتبع بلينك التوكن من غير حساب', testTrackToken],
-  ['التقييم محتاج تسجيل دخول', testRating]
+  ['التقييم محتاج تسجيل دخول', testRating],
+  ['الجوايز: كارت كشط وتحدي أسبوعي', testRewards]
 ];
 
 (async () => {

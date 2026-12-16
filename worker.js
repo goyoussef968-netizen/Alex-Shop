@@ -229,13 +229,15 @@ const OPS_COOKIE = 'as_ops';
 const OPS_MAX_AGE = 60 * 60 * 12;          // 12 ساعة، وبعدها لازم يفتح اللينك أو يسجل دخول تاني
 const OPS_GATED = new Set(['/prep', '/prep.html', '/driver', '/driver.html']);
 // only these may be called through the cookie proxy; anything else is refused
-const RATING_RPCS = new Set(['get_order_rating', 'submit_order_rating']);
+const RATING_RPCS = new Set(['get_order_rating', 'submit_order_rating',
+  'get_reward_state', 'scratch_reward_card', 'claim_challenge_reward']);
 const SESSION_RPCS = new Set([
   'get_session', 'my_order_actions', 'customer_answer', 'my_referral', 'my_welcome_code',
   'update_my_name', 'change_my_password', 'logout_other_devices', 'place_order',
   'set_order_slot', 'set_my_email', 'apply_referral', 'submit_support_message',
   'submit_product_suggestion', 'request_data_deletion', 'get_my_orders',
-  'get_order_rating', 'submit_order_rating'
+  'get_order_rating', 'submit_order_rating',
+  'get_reward_state', 'scratch_reward_card', 'claim_challenge_reward'
 ]);
 const sessHits = new Map();
 function cookieValue(req, name) {

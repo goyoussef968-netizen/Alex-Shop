@@ -30,6 +30,7 @@
   <button id="tOrders" class="on" onclick="tab('orders')">الطلبات</button>
   <button id="tStores" onclick="tab('stores')">المتاجر والمنتجات</button>
   <button id="tCodes" onclick="tab('codes')">أكواد الخصم</button>
+  <button id="tRewards" onclick="tab('rewards')">🎁 الجوائز</button>
   <button id="tOffers" onclick="tab('offers')">🔥 العروض</button>
   <button id="tMail" onclick="tab('mail')">✉️ الإيميلات</button>
   <button id="tRatings" onclick="tab('ratings')">⭐ التقييمات</button>
@@ -143,7 +144,7 @@ async function togglePause(){
 async function showPanel(){
  document.getElementById('gate').style.display='none';
  document.getElementById('panel').style.display='block';
- await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadSugg(),loadOffers(),loadEmails(),loadStaff()]);
+ await Promise.all([loadOrders(),loadStores(),loadCodes(),loadDrivers(),loadSupport(),loadSugg(),loadOffers(),loadEmails(),loadStaff(),loadRewards()]);
  render();
  loadPause();
 }
@@ -152,6 +153,7 @@ function tab(t){
  document.getElementById('tOrders').className=t==='orders'?'on':'';
  document.getElementById('tStores').className=t==='stores'?'on':'';
  document.getElementById('tCodes').className=t==='codes'?'on':'';
+ document.getElementById('tRewards').className=t==='rewards'?'on':'';
  document.getElementById('tOffers').className=t==='offers'?'on':'';
  document.getElementById('tMail').className=t==='mail'?'on':'';
  document.getElementById('tRatings').className=t==='ratings'?'on':'';
@@ -199,7 +201,7 @@ async function loadDrivers(){
  }catch(e){}
  if(cur==='drivers')render();
 }
-function render(){cur==='alerts'?renderAlerts():cur==='stats'?renderStats():cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
+function render(){cur==='alerts'?renderAlerts():cur==='stats'?renderStats():cur==='staff'?renderStaff():cur==='refs'?renderRefs():cur==='orders'?renderOrders():cur==='offers'?renderOffers():cur==='mail'?renderMail():cur==='stores'?renderStores():cur==='drivers'?renderDrivers():cur==='support'?renderSupport():cur==='rewards'?renderRewards():cur==='ratings'?renderRatings():cur==='sugg'?renderSugg():renderCodes()}
 
 // ---- التجهيز: حسابات المتاجر (خطوة 47) ----
 let STAFF=null,STAFFERR=false,STAFFLOADING=false;
@@ -479,6 +481,124 @@ async function toggleDriver(id,on){
   await loadDrivers();
  }catch(e){alert('حصلت مشكلة في تحديث المندوب')}
 }
+// ---- الجوائز: كارت الكشط والتحدي الأسبوعي ----
+let RWS=null, RWDRAFT=null, RWERR=false;
+async function loadRewards(){
+ try{
+  const r=await api('/rest/v1/rpc/admin_get_reward_settings',{method:'POST',headers:hdrs(true),body:'{}',signal:AbortSignal.timeout(15000)});
+  const d=r.ok?await r.json():null;
+  if(d&&d.ok){RWS=d;RWDRAFT=JSON.parse(JSON.stringify(d.settings||{}))}else{RWS=null;RWERR=true}
+ }catch(e){RWS=null;RWERR=true}
+ if(cur==='rewards')render();
+}
+function rwKinds(){return [['amount','خصم بمبلغ'],['free_delivery','توصيل مجاني'],['gift','هدية']]}
+function rwCollect(){
+ if(!RWDRAFT)return null;
+ const rows=[];
+ document.querySelectorAll('#rwPrizes tr[data-i]').forEach(tr=>{
+  const g=n=>tr.querySelector('[data-f="'+n+'"]');
+  rows.push({label:((g('label')||{}).value||'').trim(),
+             kind:(g('kind')||{}).value||'amount',
+             value:Number((g('value')||{}).value||0),
+             weight:Number((g('weight')||{}).value||0)});
+ });
+ RWDRAFT.prizes=rows;
+ RWDRAFT.weekly_cap=Number((document.getElementById('rwCap')||{}).value||25);
+ RWDRAFT.coupon_expiry_days=Number((document.getElementById('rwDays')||{}).value||14);
+ RWDRAFT.enabled=!!(document.getElementById('rwOn')||{}).checked;
+ const ch=RWDRAFT.challenge||{};
+ ch.enabled=!!(document.getElementById('rwChOn')||{}).checked;
+ ch.target=Number((document.getElementById('rwChTarget')||{}).value||0);
+ ch.reward=ch.reward||{};
+ ch.reward.label=((document.getElementById('rwChLabel')||{}).value||'').trim();
+ ch.reward.kind=(document.getElementById('rwChKind')||{}).value||'free_delivery';
+ ch.reward.value=Number((document.getElementById('rwChVal')||{}).value||0);
+ RWDRAFT.challenge=ch;
+ return RWDRAFT;
+}
+function rwAddPrize(){ rwCollect(); RWDRAFT.prizes=RWDRAFT.prizes.concat([{label:'',kind:'amount',value:10,weight:10}]); renderRewards(); }
+function rwDelPrize(i){ rwCollect(); RWDRAFT.prizes=RWDRAFT.prizes.filter((_,k)=>k!==i); renderRewards(); }
+async function rwSave(){
+ const d=rwCollect();
+ const btn=document.getElementById('rwSave');
+ if(btn){btn.disabled=true;btn.textContent='بنحفظ...'}
+ try{
+  const r=await api('/rest/v1/rpc/admin_set_reward_settings',{method:'POST',headers:hdrs(true),
+   body:JSON.stringify({p_settings:d}),signal:AbortSignal.timeout(15000)});
+  const out=r.ok?await r.json():null;
+  if(!out||!out.ok){alert('مش اتحفظ: '+(out&&out.error?rwErr(out.error):'خطأ في السيرفر'))}
+  else{ RWS=out; RWDRAFT=JSON.parse(JSON.stringify(out.settings)); alert('اتحفظ ✓'); render(); }
+ }catch(e){ alert('مش اتحفظ — جرّب تاني') }
+ if(btn){btn.disabled=false;btn.textContent='حفظ الإعدادات'}
+}
+function rwErr(e){
+ const m={prize_label_required:'كل جايزة لازم يكون ليها اسم',prize_kind_invalid:'نوع الجايزة غلط',
+  prize_weight_invalid:'احتمال الجايزة لازم يكون أكبر من صفر',prize_value_invalid:'قيمة الجايزة لازم تكون أكبر من صفر',
+  cap_invalid:'الحد الأسبوعي لازم بين 1 و500',expiry_invalid:'مدة صلاحية الكوبون بين 1 و90 يوم',
+  target_invalid:'عدد طلبات التحدي لازم بين 1 و30',challenge_reward_required:'اكتب اسم جايزة التحدي',
+  too_many_prizes:'أقصى عدد جوايز 12',bad_prizes:'لازم جايزة واحدة على الأقل'};
+ return m[e]||e;
+}
+function renderRewards(){
+ if(!RWS){ app.innerHTML='<div class="panel"><div class="empty">'+(RWERR?'مش قادرين نجيب إعدادات الجوايز — جرّب تحديث':'بنحمّل...')+'</div></div>'; return; }
+ const s=RWDRAFT||RWS.settings||{};
+ const st=RWS.stats||{};
+ const prizes=s.prizes||[];
+ const tot=prizes.reduce((a,p)=>a+Math.max(Number(p.weight)||0,0),0)||1;
+ const ch=s.challenge||{};
+ const chReward=ch.reward||{};
+ app.innerHTML=`<div class="panel">
+ <div class="refreshbar"><h2>🎁 الجوائز</h2>
+  <button class="btn sm gray" onclick="loadRewards()">🔄 تحديث</button></div>
+ <div class="grid2" style="margin-bottom:10px">
+  <div><label>جوائز الأسبوع اللي اتوزّعت</label><div dir="ltr" style="text-align:right"><b>${st.issued_this_week||0}</b> / ${st.cap||s.weekly_cap||0}</div></div>
+  <div><label>كروت اتكشطت الأسبوع ده</label><div><b>${st.cards_scratched_this_week||0}</b></div></div>
+ </div>
+ <div class="grid2">
+  <div><label>الجوايز شغالة؟</label><div><input type="checkbox" id="rwOn" ${s.enabled?'checked':''} style="width:auto;min-height:auto"> <span style="font-size:.85rem">اقفلها في أي وقت من غير ما تشيل حاجة</span></div></div>
+  <div><label>الحد الأسبوعي للجوايز (كوبونات)</label><input id="rwCap" type="number" min="1" max="500" value="${s.weekly_cap||25}"></div>
+ </div>
+ <div class="grid2">
+  <div><label>صلاحية كوبون الجايزة (أيام)</label><input id="rwDays" type="number" min="1" max="90" value="${s.coupon_expiry_days||14}"></div>
+  <div><label>ملاحظة</label><div style="font-size:.85rem;color:#6b7280">كل كوبون بيتصدر لصاحبه بس، مرة واحدة، وبيوقف بعد تاريخ الانتهاء.</div></div>
+ </div>
+ <h3 style="margin:16px 0 6px">جوائز كارت الكشط</h3>
+ <div style="font-size:.85rem;color:#6b7280;margin-bottom:6px">الاحتمال بيتحسب من الوزن: الوزن ÷ مجموع الأوزان. غيّر الأرقام زي ما تحب.</div>
+ <table id="rwPrizes"><tr><th>اسم الجايزة</th><th>النوع</th><th>القيمة (جنيه)</th><th>الوزن</th><th>الاحتمال</th><th></th></tr>
+ ${prizes.map((p,i)=>`<tr data-i="${i}">
+  <td><input data-f="label" value="${esc(p.label||'')}" placeholder="خصم 10 جنيه"></td>
+  <td><select data-f="kind">${rwKinds().map(k=>`<option value="${k[0]}" ${p.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></td>
+  <td><input data-f="value" type="number" min="0" step="1" value="${Number(p.value)||0}" style="width:90px"></td>
+  <td><input data-f="weight" type="number" min="1" step="1" value="${Number(p.weight)||0}" style="width:90px"></td>
+  <td>${Math.round((Number(p.weight)||0)*100/tot)}%</td>
+  <td><button class="btn sm red" onclick="rwDelPrize(${i})">حذف</button></td></tr>`).join('')}
+ </table>
+ <button class="btn sm gray" style="margin-top:8px" onclick="rwAddPrize()">➕ ضيف جايزة</button>
+
+ <h3 style="margin:18px 0 6px">🏆 التحدي الأسبوعي</h3>
+ <div class="grid2">
+  <div><label>التحدي شغال؟</label><div><input type="checkbox" id="rwChOn" ${ch.enabled?'checked':''} style="width:auto;min-height:auto"> <span style="font-size:.85rem">الأسبوع من السبت للجمعة</span></div></div>
+  <div><label>عدد الطلبات المطلوبة</label><input id="rwChTarget" type="number" min="1" max="30" value="${ch.target||3}"></div>
+ </div>
+ <div class="grid2">
+  <div><label>اسم جايزة التحدي</label><input id="rwChLabel" value="${esc(chReward.label||'توصيل مجاني')}"></div>
+  <div><label>نوع جايزة التحدي</label><select id="rwChKind">${rwKinds().map(k=>`<option value="${k[0]}" ${chReward.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></div>
+ </div>
+ <div class="grid2">
+  <div><label>قيمة جايزة التحدي (جنيه)</label><input id="rwChVal" type="number" min="0" step="1" value="${Number(chReward.value)||0}"></div>
+  <div></div>
+ </div>
+ <button class="btn" id="rwSave" style="margin-top:14px" onclick="rwSave()">حفظ الإعدادات</button>
+
+ <h3 style="margin:18px 0 6px">آخر الجوايز اللي اتوزّعت</h3>
+ ${(RWS.recent&&RWS.recent.length)?`<table><tr><th>الكود</th><th>الرقم</th><th>النوع</th><th>الجايزة</th><th>استُخدم؟</th><th>التاريخ</th></tr>
+ ${RWS.recent.map(x=>`<tr><td dir="ltr"><b>${esc(x.code)}</b></td><td dir="ltr">${esc(x.phone)}</td>
+  <td>${x.source==='challenge'?'تحدي':'كارت كشط'}</td><td>${esc(x.label||'')}</td>
+  <td>${x.used?'✅':'—'}</td><td>${new Date(x.created_at).toLocaleString('ar-EG')}</td></tr>`).join('')}</table>`
+  :'<div class="empty">لسه مفيش جوايز اتوزّعت.</div>'}
+ </div>`;
+}
+
 function renderCodes(){
  app.innerHTML=`<div class="panel">
  <div class="refreshbar"><h2>🎟 أكواد الخصم (${CODES.length})</h2>
