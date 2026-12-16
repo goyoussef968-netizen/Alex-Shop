@@ -224,6 +224,10 @@ export async function handleAssist(req, env) {
 const COOKIE_SESSION = true;
 const COOKIE_NAME = 'as_sess';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+// صفحات التحضير والمندوب: بوابة على السيرفر، الكوكي بيتعمل بعد التحقق من الجلسة في قاعدة البيانات.
+const OPS_COOKIE = 'as_ops';
+const OPS_MAX_AGE = 60 * 60 * 12;          // 12 ساعة، وبعدها لازم يفتح اللينك أو يسجل دخول تاني
+const OPS_GATED = new Set(['/prep', '/prep.html', '/driver', '/driver.html']);
 // only these may be called through the cookie proxy; anything else is refused
 const SESSION_RPCS = new Set([
   'get_session', 'my_order_actions', 'customer_answer', 'my_referral', 'my_welcome_code',
@@ -243,6 +247,102 @@ function cookieValue(req, name) {
 }
 function sessionCookie(token, maxAge) {
   return COOKIE_NAME + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
+}
+// ===== بوابة صفحات التحضير والمندوب =====
+// الكوكي موقّع بـ HMAC بمفتاح في أسرار الووركر. القيمة نفسها بتحمل الدور والتوكن،
+// وكل استخدام بيتحقق من التوكن في قاعدة البيانات كمان، فإلغاء الجلسة بيبطّل الكوكي فوراً.
+function b64url(str) {
+  let out = '';
+  try { out = btoa(unescape(encodeURIComponent(str))); } catch (e) { out = btoa(str); }
+  return out.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function opsSig(secret, payload) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+  let bin = '';
+  const bytes = new Uint8Array(sig);
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function opsMint(env, role, token) {
+  const exp = Math.floor(Date.now() / 1000) + OPS_MAX_AGE;
+  const payload = role + '.' + b64url(token) + '.' + exp;
+  const sig = await opsSig(env.OPS_COOKIE_KEY, payload);
+  return payload + '.' + sig;
+}
+async function opsRead(req, env, role) {
+  if (!env || !env.OPS_COOKIE_KEY) return null;
+  const raw = cookieValue(req, OPS_COOKIE);
+  if (!raw) return null;
+  const parts = raw.split('.');
+  if (parts.length !== 4) return null;
+  if (parts[0] !== role) return null;
+  if (!(Number(parts[2]) * 1000 > Date.now())) return null;
+  const want = await opsSig(env.OPS_COOKIE_KEY, parts[0] + '.' + parts[1] + '.' + parts[2]);
+  if (!safeEq(parts[3], want)) return null;
+  let token = '';
+  try { token = decodeURIComponent(escape(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { token = ''; }
+  if (!token) return null;
+  let who = null;
+  try { who = await rpcCall('ops_who', { p_kind: role, p_token: token }); } catch (e) { who = null; }
+  if (!who || !who.ok) return null;
+  who.token = token;
+  return who;
+}
+function opsCookieHeader(value, maxAge) {
+  return OPS_COOKIE + '=' + value + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + maxAge;
+}
+function opsPage(title, body) {
+  return new Response('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
+    '<title>' + title + '</title><style>' +
+    'body{margin:0;background:#0f1115;color:#e8e8ee;font-family:Cairo,Tahoma,Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh}' +
+    '.b{background:#171a21;border:1px solid #2b3040;border-radius:18px;padding:26px 22px;max-width:360px;width:100%;margin:16px}' +
+    'h1{font-size:1.1rem;margin:0 0 6px}p{color:#a9aec0;font-size:.92rem;line-height:1.8;margin:0 0 16px}' +
+    'input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #2b3040;background:#0f1115;color:#fff;font-size:1rem;margin-bottom:10px}' +
+    'button{width:100%;padding:13px;border:0;border-radius:12px;background:#d4af37;color:#1b1503;font-weight:800;font-size:1rem}' +
+    '.e{color:#ff8a8a;font-size:.9rem;min-height:20px;margin:8px 0 0}' +
+    '</style></head><body><div class="b">' + body + '</div></body></html>',
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
+}
+function opsLoginPage() {
+  return opsPage('دخول التحضير', '<h1>دخول فريق التحضير</h1><p>سجّل دخولك بنفس رقم الموبايل وكلمة السر بتاعتك.</p>' +
+    '<input id="ph" inputmode="numeric" placeholder="رقم الموبايل" dir="ltr"><input id="pw" type="password" placeholder="كلمة السر">' +
+    '<button id="go">دخول</button><div class="e" id="err"></div>' +
+    '<script>var b=document.getElementById("go");b.onclick=async function(){var e=document.getElementById("err");e.textContent="";' +
+    'b.disabled=true;b.textContent="جاري الدخول...";' +
+    'try{var r=await fetch("/api/staff/login",{method:"POST",headers:{"Content-Type":"application/json"},' +
+    'body:JSON.stringify({phone:document.getElementById("ph").value.trim(),password:document.getElementById("pw").value})});' +
+    'var d=await r.json();if(d&&d.ok){location.replace("/prep");return}' +
+    'e.textContent=(d&&d.error==="too_many_attempts")?"محاولات كتير — استنى شوية":"الرقم أو كلمة السر غلط"}catch(x){e.textContent="حصلت مشكلة — جرّب تاني"}' +
+    'b.disabled=false;b.textContent="دخول"};document.getElementById("pw").addEventListener("keydown",function(k){if(k.key==="Enter")b.click()});</script>');
+}
+function opsDeniedPage() {
+  return opsPage('رابط المندوب', '<h1>افتح اللينك بتاعك</h1><p>صفحة المندوب بتتفتح من اللينك الشخصي اللي وصلك. لو اللينك ضاع، كلّم المتجر يجيبلك واحد جديد.</p>');
+}
+async function handleStaffLogin(req, env) {
+  if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  let body;
+  try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
+  const phone = String((body && body.phone) || '').trim().slice(0, 20);
+  const password = String((body && body.password) || '').slice(0, 200);
+  if (!/^01[0-9]{9}$/.test(phone) || !password) return outJson({ ok: false, error: 'wrong_credentials' });
+  let d = null;
+  try { d = await rpcCall('staff_login', { p_phone: phone, p_password: password, p_ip: req.headers.get('CF-Connecting-IP') || '' }); }
+  catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  if (!d || !d.ok || !d.token) return outJson({ ok: false, error: (d && d.error) || 'wrong_credentials' });
+  const cookie = opsCookieHeader(await opsMint(env, 'staff', d.token), OPS_MAX_AGE);
+  return outJson({ ok: true, name: d.name || '', store_id: d.store_id || '' }, 200, { 'Set-Cookie': cookie });
+}
+async function handleStaffWho(req, env) {
+  const who = await opsRead(req, env, 'staff');
+  if (!who) return outJson({ ok: false }, 401);
+  return outJson({ ok: true, token: who.token, name: who.name || '', store_id: who.store_id || '', store_name: who.store_name || '' });
+}
+async function handleDriverWho(req, env) {
+  const who = await opsRead(req, env, 'driver');
+  if (!who) return outJson({ ok: false }, 401);
+  return outJson({ ok: true, token: who.token, name: who.name || '' });
 }
 function outJson(obj, status, extra) {
   const h = Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extra || {});
@@ -1114,6 +1214,9 @@ export default {
       if (u.pathname === '/api/password/reset') return await handlePasswordReset(req, env);
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
       if (u.pathname === '/api/session') return await handleSession(req, env);
+      if (u.pathname === '/api/staff/login') return await handleStaffLogin(req, env);
+      if (u.pathname === '/api/staff/whoami') return await handleStaffWho(req, env);
+      if (u.pathname === '/api/driver/whoami') return await handleDriverWho(req, env);
       if (u.pathname === '/api/signup/start') return await handleSignupStart(req, env);
       if (u.pathname === '/api/signup/verify') return await handleSignupVerify(req, env);
       if (u.pathname.indexOf('/api/rpc/') === 0) return await handleRpc(req, env, u.pathname.slice(9));
@@ -1132,6 +1235,23 @@ export default {
         const denied = await adminGate(req, env);
         if (denied) return denied;
       }
+      let opsSetCookie = null;
+      if (OPS_GATED.has(u.pathname) && req.method === 'GET') {
+        const role = u.pathname.indexOf('/driver') === 0 ? 'driver' : 'staff';
+        let who = await opsRead(req, env, role);
+        if (!who && role === 'driver') {
+          const t = String(u.searchParams.get('t') || '');
+          if (t) {
+            let d = null;
+            try { d = await rpcCall('ops_who', { p_kind: 'driver', p_token: t }); } catch (e) { d = null; }
+            if (d && d.ok) { opsSetCookie = opsCookieHeader(await opsMint(env, 'driver', t), OPS_MAX_AGE); who = d; }
+          }
+        }
+        // لو المفتاح مش متظبط على الووركر، البوابة بتفضل زي ما هي بدل ما تقفل على الفريق
+        if (!who && env && env.OPS_COOKIE_KEY) {
+          return role === 'driver' ? opsDeniedPage() : opsLoginPage();
+        }
+      }
       const res = await env.ASSETS.fetch(req);
       if (OPS_PATHS.has(u.pathname)) {
         const h = new Headers(res.headers);
@@ -1139,6 +1259,7 @@ export default {
         h.set('Cache-Control', 'no-store, private');
         h.set('Pragma', 'no-cache');
         if (INLINE_PAGES.has(u.pathname)) h.set('Content-Security-Policy', INLINE_CSP);
+        if (opsSetCookie) h.append('Set-Cookie', opsSetCookie);
         return withReportTo(await withCharset(new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })), u.origin);
       }
       return withReportTo(await withCharset(res), u.origin);

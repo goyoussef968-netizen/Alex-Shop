@@ -316,12 +316,15 @@ async function markReady(id,btn){
 document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
 (function(){
  TOK=getTok();
- if(TOK){
-  rpc('staff_orders',{p_token:TOK}).then(d=>{
+ function go(){rpc('staff_orders',{p_token:TOK}).then(d=>{
    if(d&&d.ok){STAFF=d.staff;start();}
    else{setTok('');}
-  }).catch(()=>{});
- }
+  }).catch(()=>{});}
+ if(TOK){go();return;}
+ // الجلسة بقت في كوكي HttpOnly من الووركر؛ بناخد التوكن منها مرة واحدة عشان الصفحة تشتغل زي ما هي
+ fetch('/api/staff/whoami',{headers:{'Accept':'application/json'}}).then(r=>r.json()).then(d=>{
+  if(d&&d.ok&&d.token){TOK=d.token;setTok(TOK);go();}
+ }).catch(()=>{});
 })();
 </script>
 </body>
