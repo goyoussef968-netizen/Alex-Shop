@@ -349,6 +349,16 @@ function waMsg(o,k){
   late:hi+'بنعتذر، طلبك رقم '+id+' هيتأخر شوية عن الميعاد'+(o.delivery_slot?' ('+o.delivery_slot+')':'')+'. شكراً على صبرك 🙏'}[k];
  return 'https://wa.me/'+waNum(o.phone)+'?text='+encodeURIComponent(t);
 }
+async function setPaidAdmin(id,paid,btn){
+ if(btn){btn.disabled=true;btn.textContent='...'}
+ try{
+  const r=await api('/rest/v1/rpc/admin_set_paid',{method:'POST',headers:hdrs(true),body:JSON.stringify({p_order_id:id,p_paid:!!paid})});
+  const d=await r.json().catch(()=>null);
+  if(!d||!d.ok){alert(d&&d.error==='forbidden'?'مش مسموح':'حصلت مشكلة — جرّب تاني')}
+  await loadOrders();
+ }catch(e){alert('حصلت مشكلة — جرّب تاني')}
+ if(btn){btn.disabled=false}
+}
 function renderOrders(){
  app.innerHTML=`<div class="panel">
  <div class="refreshbar"><h2>📦 الطلبات (${ORDERS.length})</h2>
@@ -359,6 +369,8 @@ function renderOrders(){
    <select class="st" onchange="setStatus(${o.id},this.value)">
    ${STATUSES.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></div>
   <div class="meta">👤 ${esc(o.customer_name)} · 📞 ${esc(o.phone)} · 💳 ${esc(o.payment)}</div>
+  <div class="meta">💰 ${o.paid_at?('مدفوع — '+esc(o.paid_by||'')+' · '+new Date(o.paid_at).toLocaleString('ar-EG')):'مش مدفوع'}
+   <button class="btn sm ${o.paid_at?'gray':''}" style="margin-inline-start:8px" onclick="setPaidAdmin(${o.id},${o.paid_at?'false':'true'},this)">${o.paid_at?'إلغاء التحصيل':'تم التحصيل'}</button></div>
   <div class="meta">📍 ${esc(o.address)}</div>
   ${o.location_lat!=null&&o.location_lng!=null?`<div class="meta">🗺 <a href="https://maps.google.com/?q=${o.location_lat},${o.location_lng}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:700">افتح موقع العميل على الخريطة</a></div>`:''}
   <div class="meta">🕐 ${new Date(o.created_at).toLocaleString('ar-EG')}</div>

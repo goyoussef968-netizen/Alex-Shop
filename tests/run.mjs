@@ -411,10 +411,12 @@ async function testCheckoutValidation(b) {
 // ---------- 8) التتبع بلينك التوكن من غير تسجيل دخول ----------
 const ORDER_STUB = `{id:87,status:'اتسلّم',created_at:'2026-12-05T16:10:57.094315+00:00',total:275,fee:20,discount:20,delivery_slot:'في أقرب وقت',
   items:[{name:'ارز بلبن ساده',qty:2,price:35,store:'ب لبن'},{name:'ارز بلبن لوتس',qty:1,price:75,store:'ب لبن'}],history:[]}`;
-const stubToken = (ratingBody) => `
+const stubToken = (ratingBody, session) => `
 window.__calls=[];
 try{ localStorage.clear(); }catch(e){}
+${'' }
 try{ window.cookieMode=function(){ return false; }; }catch(e){}
+${session ? "try{ localStorage.setItem('alexshop_token','"+session+"'); localStorage.setItem('alexshop_phone','01202255463'); }catch(e){}" : ''}
 window.alert=function(m){};
 const __rf=window.fetch.bind(window);
 window.fetch=function(u,o){
@@ -458,41 +460,49 @@ async function testTrackToken(b) {
 
 // ---------- 9) التقييم على نفس اللينك ----------
 async function testRating(b) {
-  const p = await b.page(stubToken('{ok:true,rated:false,rating:null}'));
+  // 1) بجلسة عميل: التقييم بيفتح وبيتبعت بالجلسة
+  const SESSION = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const p1 = await b.page(stubToken('{ok:true,rated:false,rating:null}', SESSION));
   try {
-    await p.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 1500);
-    await p.waitFor("typeof loadByToken==='function'", 20000);
-    let drewOrder = true;
-    try { await p.waitFor("!!document.querySelector('.onum')", 20000); } catch (e) { drewOrder = false; }
-    let drewStars = true;
-    try { await p.waitFor("document.querySelectorAll('#rateBox .stars').length>0", 20000); } catch (e) { drewStars = false; }
-    if (!drewStars) {
-      const box = await p.js(`(document.getElementById('rateBox')||{innerText:'(مفيش صندوق تقييم أصلًا)'}).innerText`);
-      const errs = p.log.errors.slice(0, 2).join(' | ');
-      throw new Error('التقييم مش فتح. اللي في صندوق التقييم: "' + String(box).replace(/\s+/g, ' ').slice(0, 140) + '"'
-        + (drewOrder ? '' : ' | والطلب نفسه مش ظاهر على الصفحة')
-        + (errs ? ' | أخطاء: ' + errs : ''));
+    await p1.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 1500);
+    await p1.waitFor("typeof loadByToken==='function'", 20000);
+    let drew=false;
+    try { await p1.waitFor("!!document.querySelector('.onum')", 20000); drew=true; } catch(e) {}
+    try { await p1.waitFor("document.querySelectorAll('#rateBox .stars').length>0", 20000); }
+    catch(e){
+      const box=await p1.js(`(document.getElementById('rateBox')||{innerText:'(مفيش صندوق)'}).innerText`);
+      const tok=await p1.js("localStorage.getItem('alexshop_token')||''");
+      throw new Error('مفيش نجوم مع جلسة. الطلب ظاهر: '+drew+' | التوكن في المتصفح: '+(tok?'موجود':'مفقود')+' | الصندوق: "'+String(box).replace(/\s+/g,' ').slice(0,120)+'"');
     }
-    const open = await p.js(`({
-      stars: document.querySelectorAll('#rateBox .stars').length,
-      phone: !!document.querySelector('#rateBox #ratePhone'),
-      send: !!document.getElementById('rateSend')
-    })`);
-    if (!open.stars) throw new Error('صندوق التقييم مش فتح لطلب متسلّم');
-    if (open.phone) throw new Error('بيطلب رقم موبايل رغم إن التوكن بيثبت الطلب');
-    const done = await p.js(`(async function(){
+    const done = await p1.js(`(async function(){
       document.querySelectorAll('#rateBox .stars').forEach(function(g){ var b=g.querySelector('button[data-n="5"]'); if(b) b.click(); });
       document.getElementById('rateSend').click();
       await new Promise(r=>setTimeout(r,900));
       return { body: window.__submitted||'', thanks: (document.getElementById('rateBox')||{}).textContent.indexOf('شكرًا')>=0 };
     })()`);
-    if (!done.body) throw new Error('التقييم ما اتبعتش');
+    if (!done.body) throw new Error('التقييم ما اتبعتش بجلسة العميل');
     const body = JSON.parse(done.body);
-    if (!body.p_token) throw new Error('التقييم اتبعت من غير التوكن');
-    if (body.p_phone) throw new Error('التقييم اتبعت برقم موبايل بدل التوكن');
+    if (body.p_session !== SESSION) throw new Error('التقييم اتبعت من غير جلسة العميل');
+    if (body.p_phone) throw new Error('التقييم لسه بيبعت رقم موبايل');
+    if (body.p_id !== 87) throw new Error('التقييم اتبعت من غير رقم الطلب');
     if (!done.thanks) throw new Error('مفيش رسالة شكر بعد الإرسال');
-    return open.stars + ' فئة ظهرت، والتقييم اتبعت بالتوكن وظهرت رسالة الشكر';
-  } finally { await p.close(); }
+  } finally { await p1.close(); }
+
+  // 2) من غير جلسة: بيطلب تسجيل دخول، ومش بيقبل رقم موبايل لوحده
+  const p2 = await b.page(stubToken('{ok:true,rated:false,rating:null}'));
+  try {
+    await p2.nav(BASE + '/track.html?t=11111111-2222-3333-4444-555555555555', 1500);
+    await p2.waitFor("typeof loadByToken==='function'", 20000);
+    let prompt = true;
+    try { await p2.waitFor("!!document.getElementById('ratePhone') && !!document.getElementById('ratePass')", 20000); } catch (e) { prompt = false; }
+    if (!prompt) {
+      const box = await p2.js(`(document.getElementById('rateBox')||{innerText:'(مفيش صندوق تقييم)'}).innerText`);
+      throw new Error('من غير جلسة المفروض يطلب تسجيل دخول. اللي ظاهر: "' + String(box).replace(/\s+/g,' ').slice(0,140) + '"');
+    }
+    const stars = await p2.js("document.querySelectorAll('#rateBox .stars').length");
+    if (stars > 0) throw new Error('التقييم فتح من غير جلسة — دي الثغرة اللي اتقفلت');
+    return 'بجلسة: اتقيّم واتبعث بالجلسة ورقم الطلب. من غير جلسة: بيطلب تسجيل دخول ومفيش نجوم.';
+  } finally { await p2.close(); }
 }
 
 // ---------- التشغيل ----------
@@ -503,7 +513,7 @@ const browserTests = [
   ['الإضافة للسلة والدفع مش مقفول', testCart],
   ['الدفع بيرفض البيانات الناقصة', testCheckoutValidation],
   ['التتبع بلينك التوكن من غير حساب', testTrackToken],
-  ['التقييم بلينك التوكن', testRating]
+  ['التقييم محتاج تسجيل دخول', testRating]
 ];
 
 (async () => {

@@ -181,10 +181,20 @@ function card(o){
  return `<div class="order${(!st?' new':'')}${(st==='prep'&&o.prep_ends_at&&Date.now()>new Date(o.prep_ends_at).getTime())?' late':''}" data-ends="${o.prep_ends_at||''}">
   <div class="top"><span class="id">AX-${o.id}</span>${badge}</div>
   <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🕐 ${when} · 💳 ${fmtM(o.total)} ج</div>
+  <div class="meta">💰 ${o.paid_at?('مدفوع — '+esc(o.paid_by||'')+' · '+new Date(o.paid_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'مش مدفوع'}
+   <button class="btn" style="margin-inline-start:8px;padding:4px 10px;font-size:.8rem" onclick="setPaid(${o.id},${o.paid_at?'false':'true'},this)">${o.paid_at?'إلغاء التحصيل':'تم التحصيل'}</button></div>
   <div class="meta" style="color:var(--gold2);font-weight:700">🏪 ${esc(orderStores(o).join(' · ')||'—')}</div>
   <div class="meta">⏰ موعد التوصيل: <b>${o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت'}</b></div>
   <div class="items">${items}</div>
   <div class="row">${actions}</div></div>`;
+}
+async function setPaid(id,paid,btn){
+ if(btn){btn.disabled=true;btn.textContent='...'}
+ try{
+  const d=await rpc('staff_set_paid',{p_token:TOK,p_order_id:id,p_paid:!!paid});
+  if(!d||!d.ok){toast(d&&d.error==='not_your_order'?'الطلب ده مش لمتجرك':'حصلت مشكلة — جرّب تاني');if(btn){btn.disabled=false}return}
+  await load();
+ }catch(e){if(btn){btn.disabled=false}toast('حصلت مشكلة — جرّب تاني')}
 }
 function tickTimers(){
  for(const o of ORDERS){

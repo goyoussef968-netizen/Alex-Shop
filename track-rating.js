@@ -12,9 +12,14 @@ async function rateRpc(fn,body){
   body:JSON.stringify(body)});
  if(!r.ok)throw 0; return r.json();
 }
+function custSession(){
+ try{ if(window.sessionToken) return window.sessionToken(); }catch(e){}
+ try{ if(window.cookieMode&&window.cookieMode())return 'cookie'; }catch(e){}
+ try{ return localStorage.getItem('alexshop_token')||''; }catch(e){ return ''; }
+}
 function rateIdentBody(){
- return RATE_IDENT&&RATE_IDENT.token?{p_token:RATE_IDENT.token,p_id:null,p_phone:null}
-  :{p_token:null,p_id:RATE_IDENT?RATE_IDENT.id:null,p_phone:RATE_IDENT?RATE_IDENT.phone:null};
+ // الجلسة هي الدليل على مين بيقيّم. رقم الموبايل لوحده مابقاش يفتح تقييم.
+ return {p_session:custSession(), p_id:RATE_IDENT?RATE_IDENT.id:null};
 }
 function starsText(v){if(v==null)return '—';const f=Math.round(v);return '★★★★★'.slice(0,f)+'☆☆☆☆☆'.slice(0,5-f)}
 function rateFormHTML(rating){
@@ -49,10 +54,12 @@ function ratedHTML(r){
 let RATE_LAST=null,RATE_PHONE='';
 function rateAskHTML(){
  return '<div class="ratebox"><h3>⭐ قيّم تجربتك</h3>'
-  +'<p class="rsub">اكتب رقم الموبايل اللي طلبت بيه عشان نفتح تقييم الطلب</p>'
-  +'<label for="ratePhone">رقم الموبايل (للتقييم بس)</label>'
+  +'<p class="rsub">سجّل دخولك برقم الموبايل وكلمة السر بتاعتك، والتقييم هيفتح على طول.</p>'
+  +'<label for="ratePhone">رقم الموبايل</label>'
   +'<input id="ratePhone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr" style="text-align:center">'
-  +'<button class="cta" id="rateOpen" data-c="rateOpen">كمّل التقييم</button>'
+  +'<label for="ratePass">كلمة السر</label>'
+  +'<input id="ratePass" type="password" placeholder="كلمة السر" style="text-align:center">'
+  +'<button class="cta" id="rateOpen" data-c="rateOpen">سجّل دخولك وكمّل التقييم</button>'
   +'<div class="rmsg" id="rateMsg"></div></div>';
 }
 function rateAsk(msg){
@@ -61,15 +68,31 @@ function rateAsk(msg){
  if(msg){const m=document.getElementById('rateMsg');if(m){m.style.color='#b91c1c';m.textContent=msg}}
 }
 async function rateOpen(){
- const el=document.getElementById('ratePhone');
+ const el=document.getElementById('ratePhone'), pel=document.getElementById('ratePass');
  const ph=String((el||{}).value||'').replace(/\D/g,'');
+ const pw=String((pel||{}).value||'');
  const msg=document.getElementById('rateMsg');
- if(ph.length<10||ph.length>15){if(msg){msg.style.color='#b91c1c';msg.textContent='اكتب رقم موبايل صحيح.'}return}
- const btn=document.getElementById('rateOpen'); if(btn){btn.disabled=true;btn.textContent='بنجهّز...'}
- RATE_PHONE=ph;
- if(RATE_IDENT)RATE_IDENT.phone=ph;
- const ok=await loadRating();
- if(!ok&&btn){btn.disabled=false;btn.textContent='كمّل التقييم'}
+ if(!/^01[0-9]{9}$/.test(ph)){if(msg){msg.style.color='#b91c1c';msg.textContent='اكتب رقم موبايل صحيح.'}return}
+ if(!pw){if(msg){msg.style.color='#b91c1c';msg.textContent='اكتب كلمة السر.'}return}
+ const btn=document.getElementById('rateOpen'); if(btn){btn.disabled=true;btn.textContent='بنسجّل دخولك...'}
+ try{
+  const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'login',phone:ph,password:pw})});
+  const d=await r.json().catch(()=>null);
+  if(!d||!d.ok){
+   if(msg){msg.style.color='#b91c1c';msg.textContent=(d&&d.error==='too_many_attempts')?'محاولات كتير — استنى شوية':'الرقم أو كلمة السر غلط'}
+   if(btn){btn.disabled=false;btn.textContent='سجّل دخولك وكمّل التقييم'}
+   return;
+  }
+  if(d.cookie){ if(window.cookieSessionSave) window.cookieSessionSave(d.phone,d.name||''); }
+  else if(d.token){ try{localStorage.setItem('alexshop_token',d.token);localStorage.setItem('alexshop_phone',d.phone||ph)}catch(e){} }
+  const box=document.getElementById('rateBox');
+  if(box)box.innerHTML='<div class="ratebox"><p class="rsub" style="margin:0">جاري تحميل التقييم...</p></div>';
+  await loadRating();
+ }catch(e){
+  if(msg){msg.style.color='#b91c1c';msg.textContent='حصلت مشكلة في الاتصال — جرّب تاني'}
+  if(btn){btn.disabled=false;btn.textContent='سجّل دخولك وكمّل التقييم'}
+ }
 }
 async function loadRating(){
  const box=document.getElementById('rateBox'); if(!box)return false;
@@ -91,9 +114,9 @@ async function initRating(o,ident){
  if(!box)return;
  RATE_IDENT=ident||null;
  if(!o||o.status!=='اتسلّم'){box.innerHTML='';return}
- if(RATE_IDENT&&RATE_PHONE)RATE_IDENT.phone=RATE_PHONE;
- // التوكن اللي في لينك الإيميل بيثبت الطلب لوحده، فمش بنسأل على موبايل في الحالة دي
- if(!RATE_IDENT||(!RATE_IDENT.token&&!RATE_IDENT.phone)){rateAsk();return}
+ RATE_IDENT=RATE_IDENT||{};
+ RATE_IDENT.id=o.id;                       // الطلب نفسه معروف من الصفحة، والدليل هو الجلسة
+ if(!custSession()){rateAsk();return}
  box.innerHTML='<div class="ratebox"><p class="rsub" style="margin:0">جاري تحميل التقييم...</p></div>';
  await loadRating();
 }
