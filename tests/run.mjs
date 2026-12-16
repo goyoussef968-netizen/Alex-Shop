@@ -541,7 +541,7 @@ async function testRewards(b) {
   try {
     await p1.nav(BASE + '/track.html?rewards=1', 1500);
     await p1.waitFor("!!document.querySelector('#rewardsPanel .rwcard')", 20000);
-    const bar = await p1.js("(document.querySelector('#rewardsPanel .rwhead span')||{}).textContent||''");
+    const bar = await p1.js("(document.querySelector('#rewardsPanel .rwcount')||{}).textContent||''");
     if (String(bar).indexOf('2 / 3') < 0) throw new Error('شريط التحدي مش بيوضح 2 من 3: "' + bar + '"');
     await p1.js("document.querySelector('#rewardsPanel [data-c=\"rwScratch\"]').click()");
     await p1.waitFor("((document.querySelector('#rewardsPanel .rwcode')||{}).textContent||'')==='RW-TEST1234'", 20000);

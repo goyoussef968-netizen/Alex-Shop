@@ -46,7 +46,7 @@ function rwProgressHTML(ch){
           ? '<div class="rwsub">وصلت للتارجت — الجايزة هتتفتح أول ما يسمح الحد الأسبوعي.</div>'
           : '<div class="rwsub">فاضل '+(ch.target-ch.count)+' طلب وتاخد '+esc(ch.reward_label||'')+'</div>'));
  return '<div class="rwchal"><div class="rwhead"><b>'+rwIco('trophy')+' تحدي الأسبوع</b>'
-  +'<span dir="ltr">'+ch.count+' / '+ch.target+'</span></div>'
+  +'<span class="rwcount" dir="ltr">'+ch.count+' / '+ch.target+'</span></div>'
   +'<div class="rwbar"><i style="width:'+pct+'%"></i></div>'
   +'<div class="rwsub">اطلب '+ch.target+' مرات الأسبوع ده (من السبت للجمعة) وخد '+esc(ch.reward_label||'')+'.</div>'
   +label+'</div>';
