@@ -548,7 +548,7 @@ function safeEq(a, b) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
-const ADMIN_PATHS = new Set(['/admin', '/admin.html']);
+const ADMIN_PATHS = new Set(['/admin-old', '/admin-old.html']);
 function adminTooMany(req) {
   const ip = req.headers.get('CF-Connecting-IP') || 'x';
   const now = Date.now();
@@ -603,9 +603,9 @@ async function adminGate(req, env) {
   });
 }
 
-const OPS_PATHS = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html', '/reset', '/reset.html']);
+const OPS_PATHS = new Set(['/admin', '/admin.html', '/admin-old', '/admin-old.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html', '/reset', '/reset.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
-const INLINE_PAGES = new Set(['/admin', '/admin.html', '/prep', '/prep.html', '/driver', '/driver.html']);
+const INLINE_PAGES = new Set(['/admin', '/admin.html', '/admin-old', '/admin-old.html', '/prep', '/prep.html', '/driver', '/driver.html']);
 const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp";
 
 // ===== صفحات المحلات والمنتجات المولّدة على السيرفر (SEO) =====
