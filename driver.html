@@ -14,9 +14,9 @@
 </head>
 <body>
 <header><div class="wrap">
- <div class="logo">🛵 طلبات التوصيل<small id="drvName">أليكس شوب</small></div>
- <button class="rbtn" id="dutyBtn" onclick="toggleDuty()">🟢 متاح</button>
- <button class="rbtn" onclick="load()">🔄 تحديث</button>
+ <div class="logo"> طلبات التوصيل<small id="drvName">أليكس شوب</small></div>
+ <button class="rbtn" id="dutyBtn" onclick="toggleDuty()"> متاح</button>
+ <button class="rbtn" onclick="load()"> تحديث</button>
 </div></header>
 <main>
  <div class="msg" id="msg"></div>
@@ -33,9 +33,9 @@ const TOKEN_PARAM=(function(){
  // التوكن بيتشال من شريط العنوان ويتحفظ في الجلسة، فالتحديث بيفضل شغال ومحدش بيشوفه في الهيستوري
  var t='';try{t=new URLSearchParams(location.search).get('t')||''}catch(e){}
  if(t){
-  try{sessionStorage.setItem('alexshop_driver_t',t)}catch(e){}
-  try{var u=new URL(location.href);u.searchParams.delete('t');history.replaceState(null,'',u.pathname+(u.search||'')+(u.hash||''))}catch(e){}
-  return t;
+ try{sessionStorage.setItem('alexshop_driver_t',t)}catch(e){}
+ try{var u=new URL(location.href);u.searchParams.delete('t');history.replaceState(null,'',u.pathname+(u.search||'')+(u.hash||''))}catch(e){}
+ return t;
  }
  try{return sessionStorage.getItem('alexshop_driver_t')||''}catch(e){return ''}
 })();
@@ -45,9 +45,9 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','
 function waNum(p){let d=String(p).replace(/\D/g,'');if(d.startsWith('0'))d='2'+d;return d}
 async function rpc(fn,body){
  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{
-  method:'POST',
-  headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
-  body:JSON.stringify(body)});
+ method:'POST',
+ headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
+ body:JSON.stringify(body)});
  if(!r.ok)throw 0;
  return r.json();
 }
@@ -61,65 +61,65 @@ function showOk(t){
 }
 function renderDuty(){
  const b=document.getElementById('dutyBtn');
- b.textContent=DUTY?'🟢 متاح':'🔴 مش متاح';b.style.opacity=DUTY?'1':'.75';
+ b.textContent=DUTY?' متاح':' مش متاح';b.style.opacity=DUTY?'1':'.75';
 }
 async function toggleDuty(){
  const b=document.getElementById('dutyBtn');b.disabled=true;
  try{
-  const d=await rpc('driver_set_duty',{p_token:TOKEN_PARAM,p_on_duty:!DUTY});
-  if(!d||!d.ok)throw 0;
-  DUTY=d.on_duty;renderDuty();
-  showOk(DUTY?'تمام ✅ انت متاح دلوقتي — الطلبات الجاهزة هتوصلك أوتوماتيك':'تمام ⏸ انت مش متاح — مش هيتعيّنلك طلبات جديدة');
+ const d=await rpc('driver_set_duty',{p_token:TOKEN_PARAM,p_on_duty:!DUTY});
+ if(!d||!d.ok)throw 0;
+ DUTY=d.on_duty;renderDuty();
+ showOk(DUTY?'تمام ✓ انت متاح دلوقتي — الطلبات الجاهزة هتوصلك أوتوماتيك':'تمام انت مش متاح — مش هيتعيّنلك طلبات جديدة');
  }catch(e){showMsg('حصلت مشكلة — جرّب تاني')}
  b.disabled=false;
 }
 async function load(){
- if(!TOKEN_PARAM){app.innerHTML='<div class="errbox"><h2>⚠️ اللينك ناقص</h2><p>افتح اللينك اللي وصلك كامل، فيه كود في آخره.</p></div>';return}
+ if(!TOKEN_PARAM){app.innerHTML='<div class="errbox"><h2> اللينك ناقص</h2><p>افتح اللينك اللي وصلك كامل، فيه كود في آخره.</p></div>';return}
  try{
-  const d=await rpc('get_driver_orders',{p_token:TOKEN_PARAM});
-  if(!d||!d.ok){app.innerHTML='<div class="errbox"><h2>🔒 اللينك ده مش شغال</h2><p>ممكن يكون اتلغى أو اتبدل. كلم صاحب المتجر يبعتلك اللينك الجديد.</p></div>';return}
-  DRIVER=d.driver||'';
-  DUTY=d.on_duty!==false;
-  renderDuty();
-  document.getElementById('drvName').textContent='أهلاً '+DRIVER+' 👋';
-  render(d.orders||[]);
-  loadDriverRating();
+ const d=await rpc('get_driver_orders',{p_token:TOKEN_PARAM});
+ if(!d||!d.ok){app.innerHTML='<div class="errbox"><h2> اللينك ده مش شغال</h2><p>ممكن يكون اتلغى أو اتبدل. كلم صاحب المتجر يبعتلك اللينك الجديد.</p></div>';return}
+ DRIVER=d.driver||'';
+ DUTY=d.on_duty!==false;
+ renderDuty();
+ document.getElementById('drvName').textContent='أهلاً '+DRIVER+' ';
+ render(d.orders||[]);
+ loadDriverRating();
  }catch(e){
-  app.innerHTML='<div class="spin">حصلت مشكلة في الاتصال — <a href="" style="color:#15803d;font-weight:700">جرّب تاني</a></div>';
+ app.innerHTML='<div class="spin">حصلت مشكلة في الاتصال — <a href="" style="color:#15803d;font-weight:700">جرّب تاني</a></div>';
  }
 }
 function render(orders){
  if(!orders.length){
-  app.innerHTML='<div class="empty">🎉 مفيش طلبات عليك دلوقتي<br><small style="font-size:.8rem;color:#9ca3af">أول ما صاحب المتجر يعيّنلك طلب هيظهر هنا</small></div>';
-  return;
+ app.innerHTML='<div class="empty"> مفيش طلبات عليك دلوقتي<br><small style="font-size:.8rem;color:#9ca3af">أول ما صاحب المتجر يعيّنلك طلب هيظهر هنا</small></div>';
+ return;
  }
  app.innerHTML=orders.map(o=>{
-  const out=o.status==='خرج للتوصيل';
-  return `<div class="order">
-  <div class="top"><span class="id">AX-${o.id}</span>
-   <span class="badge ${out?'b2':'b1'}">${out?'🛵 خرج للتوصيل':'📦 جاهز للتوصيل'}</span></div>
-  <div class="meta">👤 <b>${esc(o.customer_name)}</b></div>
-  <div class="meta">📍 ${esc(o.address)}</div>
-  ${o.location_lat!=null&&o.location_lng!=null?`<a class="cbtn" style="display:block;margin-top:8px;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8" target="_blank" href="https://maps.google.com/?q=${o.location_lat},${o.location_lng}">🗺 افتح موقع العميل على الخريطة</a>`:''}
-  <div class="meta">💳 ${esc(o.payment)} — التحصيل: <b>${o.total} ج</b></div>
-  <div class="cbtns">
-   <a class="cbtn" href="tel:${esc(o.phone)}">📞 اتصل بالعميل</a>
-   <a class="cbtn wa" target="_blank" href="https://wa.me/${waNum(o.phone)}">💬 واتساب</a>
-  </div>
-  <div class="items">${(o.items||[]).map(x=>esc(x.name)+' × '+x.qty+(x.store?' — '+esc(x.store):'')).join('<br>')}</div>
-  ${out
-   ?`<button class="act done" id="btn-${o.id}" onclick="markDone(${o.id})">✅ تم التسليم</button>`
-   :`<button class="act go" id="btn-${o.id}" onclick="markOut(${o.id})">🛵 ابدأ التوصيل</button>`}
+ const out=o.status==='خرج للتوصيل';
+ return `<div class="order">
+ <div class="top"><span class="id">AX-${o.id}</span>
+ <span class="badge ${out?'b2':'b1'}">${out?' خرج للتوصيل':' جاهز للتوصيل'}</span></div>
+ <div class="meta"> <b>${esc(o.customer_name)}</b></div>
+ <div class="meta"> ${esc(o.address)}</div>
+ ${o.location_lat!=null&&o.location_lng!=null?`<a class="cbtn" style="display:block;margin-top:8px;background:#eff6ff;border-color:#93c5fd;color:#1d4ed8" target="_blank" href="https://maps.google.com/?q=${o.location_lat},${o.location_lng}"> افتح موقع العميل على الخريطة</a>`:''}
+ <div class="meta"> ${esc(o.payment)} — التحصيل: <b>${o.total} ج</b></div>
+ <div class="cbtns">
+ <a class="cbtn" href="tel:${esc(o.phone)}"> اتصل بالعميل</a>
+ <a class="cbtn wa" target="_blank" href="https://wa.me/${waNum(o.phone)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-inline-end:5px"><path d="M20.6 11.7c0 3.9-3.8 7.1-8.6 7.1-1 0-2-.15-2.9-.42L4 20l1.32-3.5a6.7 6.7 0 0 1-1.92-4.8c0-3.9 3.8-7.1 8.6-7.1s8.6 3.2 8.6 7.1z"/><path d="M8.6 11.7h.01M12 11.7h.01M15.4 11.7h.01"/></svg>واتساب</a>
+ </div>
+ <div class="items">${(o.items||[]).map(x=>esc(x.name)+' × '+x.qty+(x.store?' — '+esc(x.store):'')).join('<br>')}</div>
+ ${out
+ ?`<button class="act done" id="btn-${o.id}" onclick="markDone(${o.id})">✓ تم التسليم</button>`
+ :`<button class="act go" id="btn-${o.id}" onclick="markOut(${o.id})"> ابدأ التوصيل</button>`}
  </div>`}).join('');
 }
 async function setStatus(id,st,btn){
  if(busy)return;
  busy=true;btn.disabled=true;btn.textContent='لحظة...';
  try{
-  const d=await rpc('driver_set_status',{p_token:TOKEN_PARAM,p_order_id:id,p_status:st});
-  if(!d||!d.ok){showMsg(d&&d.msg?d.msg:'حصلت مشكلة — حدّث الصفحة');busy=false;await load();return}
-  busy=false;
-  await load();
+ const d=await rpc('driver_set_status',{p_token:TOKEN_PARAM,p_order_id:id,p_status:st});
+ if(!d||!d.ok){showMsg(d&&d.msg?d.msg:'حصلت مشكلة — حدّث الصفحة');busy=false;await load();return}
+ busy=false;
+ await load();
  }catch(e){showMsg('حصلت مشكلة في الاتصال — جرّب تاني');busy=false;load()}
 }
 function markOut(id){setStatus(id,'خرج للتوصيل',document.getElementById('btn-'+id))}
@@ -133,11 +133,11 @@ setInterval(()=>{if(!busy)load()},60000);
 
 async function loadDriverRating(){
  try{
-  const d=await rpc('driver_my_rating',{p_token:TOKEN_PARAM});
-  const el=document.getElementById('drvRate'); if(!el)return;
-  if(d&&d.ok&&d.count>0){
-   el.innerHTML='<div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:800;color:#92400e">⭐ تقييم العملاء لتوصيلك: '+(d.avg_delivery==null?'—':d.avg_delivery)+' من 5 <span style="color:#b45309;font-weight:700;font-size:.82rem">(من '+d.count+' تقييم)</span></div>';
-  } else el.innerHTML='';
+ const d=await rpc('driver_my_rating',{p_token:TOKEN_PARAM});
+ const el=document.getElementById('drvRate'); if(!el)return;
+ if(d&&d.ok&&d.count>0){
+ el.innerHTML='<div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:800;color:#92400e">★ تقييم العملاء لتوصيلك: '+(d.avg_delivery==null?'—':d.avg_delivery)+' من 5 <span style="color:#b45309;font-weight:700;font-size:.82rem">(من '+d.count+' تقييم)</span></div>';
+ } else el.innerHTML='';
  }catch(e){}
 }
 </script>

@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="gate" id="gate">
- <h2>🧑‍🍳 تجهيز الطلبات</h2>
+ <h2> تجهيز الطلبات</h2>
  <p>أليكس شوب — لوحة المتجر</p>
  <label style="text-align:right">رقم الموبايل</label>
  <input id="ph" inputmode="tel" placeholder="01xxxxxxxxx" style="text-align:center" dir="ltr">
@@ -25,13 +25,13 @@
 </div>
 <div id="panel" style="display:none">
 <header><div class="wrap">
- <div class="logo">🧑‍🍳 تجهيز الطلبات<small id="who">—</small></div>
+ <div class="logo"> تجهيز الطلبات<small id="who">—</small></div>
  <div class="tabs">
-  <button id="s0" class="on" onclick="setTab(0)">طلبات جديدة<span class="n" id="n0" style="display:none">0</span></button>
-  <button id="s1" onclick="setTab(1)">تنتظر موافقة العميل<span class="n" id="n1" style="display:none">0</span></button>
-  <button id="s2" onclick="setTab(2)">جاري التجهيز<span class="n" id="n2" style="display:none">0</span></button>
-  <button id="s3" onclick="setTab(3)">جاهزة</button>
-  <button onclick="doLogout()">خروج</button>
+ <button id="s0" class="on" onclick="setTab(0)">طلبات جديدة<span class="n" id="n0" style="display:none">0</span></button>
+ <button id="s1" onclick="setTab(1)">تنتظر موافقة العميل<span class="n" id="n1" style="display:none">0</span></button>
+ <button id="s2" onclick="setTab(2)">جاري التجهيز<span class="n" id="n2" style="display:none">0</span></button>
+ <button id="s3" onclick="setTab(3)">جاهزة</button>
+ <button onclick="doLogout()">خروج</button>
  </div>
 </div></header>
 <main id="app"></main>
@@ -47,10 +47,10 @@ let TOK='', STAFF=null, ORDERS=[], TAB=0, REVIEW=null, POLL=null, SEEN={}, LAST_
 const app=document.getElementById('app');
 async function checkBuild(){
  try{
-  const r=await fetch('prep.html?b='+Date.now(),{cache:'no-store'});
-  const t=await r.text();
-  const m=t.match(/const BUILD='([^']+)'/);
-  if(m&&m[1]&&m[1]!==BUILD)showBuildBar();
+ const r=await fetch('prep.html?b='+Date.now(),{cache:'no-store'});
+ const t=await r.text();
+ const m=t.match(/const BUILD='([^']+)'/);
+ if(m&&m[1]&&m[1]!==BUILD)showBuildBar();
  }catch(e){}
 }
 function showBuildBar(){
@@ -58,7 +58,7 @@ function showBuildBar(){
  const d=document.createElement('div');
  d.id='buildBar';
  d.className='buildbar';
- d.innerHTML='🔄 فيه تحديث للصفحة — <b>دوس هنا للتحديث</b>';
+ d.innerHTML=' فيه تحديث للصفحة — <b>دوس هنا للتحديث</b>';
  d.onclick=()=>location.reload();
  document.body.appendChild(d);
 }
@@ -82,9 +82,9 @@ async function doLogin(){
  const b=document.getElementById('loginBtn'); b.disabled=true; b.textContent='جاري الدخول...';
  document.getElementById('loginErr').classList.remove('show');
  try{
-  const d=await rpc('staff_login',{p_phone:ph,p_password:pw});
-  if(!d||!d.ok){showErr(d&&d.error==='too_many_attempts'?'محاولات كتير — استنى 10 دقايق':'الرقم أو كلمة السر غلط');return}
-  TOK=d.token; setTok(TOK); STAFF=d; start();
+ const d=await rpc('staff_login',{p_phone:ph,p_password:pw});
+ if(!d||!d.ok){showErr(d&&d.error==='too_many_attempts'?'محاولات كتير — استنى 10 دقايق':'الرقم أو كلمة السر غلط');return}
+ TOK=d.token; setTok(TOK); STAFF=d; start();
  }catch(e){showErr('حصلت مشكلة في الاتصال — جرّب تاني')}
  finally{b.disabled=false;b.textContent='دخول'}
 }
@@ -115,14 +115,14 @@ function start(){
 async function load(){
  if(BUSY)return;
  try{
-  const d=await rpc('staff_orders',{p_token:TOK});
-  if(!d||!d.ok){ if(d&&d.error==='invalid_session'){toast('الجلسة خلصت — سجّل دخول تاني');doLogout();return} return }
-  STAFF=d.staff||STAFF; ORDERS=d.orders||[];
-  const fresh=ORDERS.filter(o=>!o.review_status);
-  let added=0; for(const o of fresh){ if(LAST_COUNT!==null && !SEEN[o.id]) added++; SEEN[o.id]=1 }
-  if(added>0) toast('🔔 '+added+' طلب جديد وصل');
-  LAST_COUNT=ORDERS.length;
-  paint();
+ const d=await rpc('staff_orders',{p_token:TOK});
+ if(!d||!d.ok){ if(d&&d.error==='invalid_session'){toast('الجلسة خلصت — سجّل دخول تاني');doLogout();return} return }
+ STAFF=d.staff||STAFF; ORDERS=d.orders||[];
+ const fresh=ORDERS.filter(o=>!o.review_status);
+ let added=0; for(const o of fresh){ if(LAST_COUNT!==null && !SEEN[o.id]) added++; SEEN[o.id]=1 }
+ if(added>0) toast(' '+added+' طلب جديد وصل');
+ LAST_COUNT=ORDERS.length;
+ paint();
  }catch(e){}
 }
 function bucket(o){
@@ -141,75 +141,75 @@ function counts(){
 function paint(){
  const c=counts();
  for(let i=0;i<4;i++){
-  const b=document.getElementById('s'+i); if(b)b.classList.toggle('on',TAB===i);
-  const n=document.getElementById('n'+i);
-  if(n){ if(c[i]>0&&i<3){n.style.display='';n.textContent=c[i]} else n.style.display='none' }
+ const b=document.getElementById('s'+i); if(b)b.classList.toggle('on',TAB===i);
+ const n=document.getElementById('n'+i);
+ if(n){ if(c[i]>0&&i<3){n.style.display='';n.textContent=c[i]} else n.style.display='none' }
  }
  const list=ORDERS.filter(o=>bucket(o)===TAB);
  const titles=['طلبات جديدة','تنتظر موافقة العميل','جاري التجهيز','جاهزة للاستلام أو التسليم'];
  app.innerHTML=`<div class="panel"><div class="top"><h2>${titles[TAB]} (${list.length})</h2>
-  <button class="btn sm gray" onclick="load()">🔄 تحديث</button></div>
-  ${list.length?list.map(card).join(''):'<div class="empty">مفيش طلبات هنا دلوقتي<div style="font-size:.8rem;margin-top:6px;color:var(--mu)">'+esc(scopeTxt())+'</div></div>'}</div>`;
+ <button class="btn sm gray" onclick="load()"> تحديث</button></div>
+ ${list.length?list.map(card).join(''):'<div class="empty">مفيش طلبات هنا دلوقتي<div style="font-size:.8rem;margin-top:6px;color:var(--mu)">'+esc(scopeTxt())+'</div></div>'}</div>`;
  tickTimers();
 }
 function card(o){
  const st=o.review_status;
- let badge='<span class="badge">🆕 جديد</span>';
- if(st==='draft')badge='<span class="badge y">📝 تحت المراجعة</span>';
- if(st==='rejected')badge='<span class="badge r">❌ العميل رفض</span>';
- if(st==='approved')badge='<span class="badge g">✅ العميل وافق</span>';
- if(st==='awaiting')badge='<span class="badge b">⏳ مستني رد العميل</span>';
- if(st==='prep')badge='<span class="badge y">🔥 جاري التجهيز</span>';
- if(st==='ready')badge='<span class="badge g">📦 جاهز</span>';
+ let badge='<span class="badge"> جديد</span>';
+ if(st==='draft')badge='<span class="badge y"> تحت المراجعة</span>';
+ if(st==='rejected')badge='<span class="badge r">✕ العميل رفض</span>';
+ if(st==='approved')badge='<span class="badge g">✓ العميل وافق</span>';
+ if(st==='awaiting')badge='<span class="badge b"> مستني رد العميل</span>';
+ if(st==='prep')badge='<span class="badge y"> جاري التجهيز</span>';
+ if(st==='ready')badge='<span class="badge g"> جاهز</span>';
  const items=(o.items||[]).map(i=>{
-  let chip='<span class="chip wait">لسه</span>';
-  if(i.state==='ok')chip='<span class="chip ok">✓ متوفر</span>';
-  if(i.state==='missing')chip='<span class="chip miss">✗ غير متوفر</span>';
-  const sub=i.sub_name?`<div class="sub">البديل: ${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج ${i.answer==='accepted'?'· العميل وافق ✅':i.answer==='rejected'?'· العميل رفض ❌':i.answer==='none'?'· العميل قال بدون بديل 🚫':''}</div>`:'';
-  const multi=orderStores(o).length>1;
-  return `<div class="item"><div><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span>${multi&&i.store?` <span class="chip wait">${esc(i.store)}</span>`:''}</div>${sub}</div>${chip}</div>`;
+ let chip='<span class="chip wait">لسه</span>';
+ if(i.state==='ok')chip='<span class="chip ok">✓ متوفر</span>';
+ if(i.state==='missing')chip='<span class="chip miss">✗ غير متوفر</span>';
+ const sub=i.sub_name?`<div class="sub">البديل: ${esc(i.sub_name)} — ${fmtM(i.sub_price)} ج ${i.answer==='accepted'?'· العميل وافق ✓':i.answer==='rejected'?'· العميل رفض ✕':i.answer==='none'?'· العميل قال بدون بديل ':''}</div>`:'';
+ const multi=orderStores(o).length>1;
+ return `<div class="item"><div><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span>${multi&&i.store?` <span class="chip wait">${esc(i.store)}</span>`:''}</div>${sub}</div>${chip}</div>`;
  }).join('');
  let actions='';
- if(!st||st==='draft')actions=`<button class="btn gold" onclick="openReview(${o.id})">📝 ${st?'كمّل المراجعة':'ابدأ المراجعة'}</button>`;
- if(st==='rejected')actions=`<button class="btn red" onclick="openReview(${o.id})">🔁 اختار بديل تاني</button>`;
+ if(!st||st==='draft')actions=`<button class="btn gold" onclick="openReview(${o.id})"> ${st?'كمّل المراجعة':'ابدأ المراجعة'}</button>`;
+ if(st==='rejected')actions=`<button class="btn red" onclick="openReview(${o.id})"> اختار بديل تاني</button>`;
  if(st==='approved')actions=`<button class="btn" onclick="startPrep(${o.id},this)">▶ بدء تجهيز الطلب</button>`;
  if(st==='awaiting')actions=`<span class="meta">العميل بيشوف البدائل دلوقتي… هيتبعتلك الرد هنا أوتوماتيك</span>`;
  if(st==='prep')actions=`<div class="top" style="margin-top:10px"><div><div class="meta">باقي من الوقت</div><div class="timer" id="t${o.id}">—</div></div>
-   <button class="btn" onclick="markReady(${o.id},this)">✅ جاهز للاستلام أو التسليم</button></div>`;
+ <button class="btn" onclick="markReady(${o.id},this)">✓ جاهز للاستلام أو التسليم</button></div>`;
  if(st==='ready')actions=`<span class="meta">الطلب جاهز واتحوّل للمندوب. العميل بيتبلّغ من الأدمن — مفيش حاجة مطلوبة منك.</span>`;
  const when=new Date(o.created_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  return `<div class="order${(!st?' new':'')}${(st==='prep'&&o.prep_ends_at&&Date.now()>new Date(o.prep_ends_at).getTime())?' late':''}" data-ends="${o.prep_ends_at||''}">
-  <div class="top"><span class="id">AX-${o.id}</span>${badge}</div>
-  <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🕐 ${when} · 💳 ${fmtM(o.total)} ج</div>
-  <div class="meta">💰 ${o.paid_at?('مدفوع — '+esc(o.paid_by||'')+' · '+new Date(o.paid_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'مش مدفوع'}
-   <button class="btn" style="margin-inline-start:8px;padding:4px 10px;font-size:.8rem" onclick="setPaid(${o.id},${o.paid_at?'false':'true'},this)">${o.paid_at?'إلغاء التحصيل':'تم التحصيل'}</button></div>
-  <div class="meta" style="color:var(--gold2);font-weight:700">🏪 ${esc(orderStores(o).join(' · ')||'—')}</div>
-  <div class="meta">⏰ موعد التوصيل: <b>${o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت'}</b></div>
-  <div class="items">${items}</div>
-  <div class="row">${actions}</div></div>`;
+ <div class="top"><span class="id">AX-${o.id}</span>${badge}</div>
+ <div class="meta"> ${esc(o.customer_name||'عميل')} · ${when} · ${fmtM(o.total)} ج</div>
+ <div class="meta"> ${o.paid_at?('مدفوع — '+esc(o.paid_by||'')+' · '+new Date(o.paid_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'مش مدفوع'}
+ <button class="btn" style="margin-inline-start:8px;padding:4px 10px;font-size:.8rem" onclick="setPaid(${o.id},${o.paid_at?'false':'true'},this)">${o.paid_at?'إلغاء التحصيل':'تم التحصيل'}</button></div>
+ <div class="meta" style="color:var(--gold2);font-weight:700"> ${esc(orderStores(o).join(' · ')||'—')}</div>
+ <div class="meta">⏰ موعد التوصيل: <b>${o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت'}</b></div>
+ <div class="items">${items}</div>
+ <div class="row">${actions}</div></div>`;
 }
 async function setPaid(id,paid,btn){
  if(btn){btn.disabled=true;btn.textContent='...'}
  try{
-  const d=await rpc('staff_set_paid',{p_token:TOK,p_order_id:id,p_paid:!!paid});
-  if(!d||!d.ok){toast(d&&d.error==='not_your_order'?'الطلب ده مش لمتجرك':'حصلت مشكلة — جرّب تاني');if(btn){btn.disabled=false}return}
-  await load();
+ const d=await rpc('staff_set_paid',{p_token:TOK,p_order_id:id,p_paid:!!paid});
+ if(!d||!d.ok){toast(d&&d.error==='not_your_order'?'الطلب ده مش لمتجرك':'حصلت مشكلة — جرّب تاني');if(btn){btn.disabled=false}return}
+ await load();
  }catch(e){if(btn){btn.disabled=false}toast('حصلت مشكلة — جرّب تاني')}
 }
 function tickTimers(){
  for(const o of ORDERS){
-  const el=document.getElementById('t'+o.id); if(!el||!o.prep_ends_at)continue;
-  const left=new Date(o.prep_ends_at).getTime()-Date.now();
-  if(left<=0){el.textContent='خلص الوقت ⏰';el.classList.add('late');const box=el.closest('.order');if(box)box.classList.add('late');continue}
-  const s=Math.floor(left/1000), mm=String(Math.floor(s/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
-  el.textContent=mm+':'+ss;
+ const el=document.getElementById('t'+o.id); if(!el||!o.prep_ends_at)continue;
+ const left=new Date(o.prep_ends_at).getTime()-Date.now();
+ if(left<=0){el.textContent='خلص الوقت ⏰';el.classList.add('late');const box=el.closest('.order');if(box)box.classList.add('late');continue}
+ const s=Math.floor(left/1000), mm=String(Math.floor(s/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
+ el.textContent=mm+':'+ss;
  }
 }
 async function openReview(id){
  try{
-  const d=await rpc('staff_review',{p_token:TOK,p_order_id:id});
-  if(!d||!d.ok){toast(errTxt(d));return}
-  REVIEW=d; paintReview();
+ const d=await rpc('staff_review',{p_token:TOK,p_order_id:id});
+ if(!d||!d.ok){toast(errTxt(d));return}
+ REVIEW=d; paintReview();
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
 function errTxt(d){
@@ -224,34 +224,34 @@ function errTxt(d){
 function paintReview(){
  const d=REVIEW,o=d.order,items=d.items||[];
  const rows=items.map((i,ix)=>{
-  const avail=i.state==='ok'?`<button class="btn sm" disabled>✓ متوفر</button>`:`<button class="btn sm gray" onclick="setState(${i.line},'ok')">متوفر</button>`;
-  const miss=i.state==='missing'?`<button class="btn sm red" disabled>✗ غير متوفر</button>`:`<button class="btn sm gray" onclick="setState(${i.line},'missing')">غير متوفر</button>`;
-  const storeTag=(orderStores(o).length>1&&i.store)?` <span class="chip wait">${esc(i.store)}</span>`:'';
-  const sub=i.state==='missing'?`<div class="sub" style="margin-top:8px">${i.sub_name?`البديل: <b style="color:var(--gold2)">${esc(i.sub_name)}</b> — ${fmtM(i.sub_price)} ج <button class="btn sm gray" style="margin-inline-start:8px" onclick="pickSub(${i.line})">تغيير</button>`:`<button class="btn sm gold" onclick="pickSub(${i.line})">🔁 اختار بديل</button>`}</div>`:'';
-  return `<div class="item" style="align-items:flex-start"><div style="flex:1"><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span></div>
-    <div class="sub">${fmtM(i.price)} ج للوحدة${storeTag}</div>${sub}</div>
-    <div class="row" style="margin:0">${avail}${miss}</div></div>`;
+ const avail=i.state==='ok'?`<button class="btn sm" disabled>✓ متوفر</button>`:`<button class="btn sm gray" onclick="setState(${i.line},'ok')">متوفر</button>`;
+ const miss=i.state==='missing'?`<button class="btn sm red" disabled>✗ غير متوفر</button>`:`<button class="btn sm gray" onclick="setState(${i.line},'missing')">غير متوفر</button>`;
+ const storeTag=(orderStores(o).length>1&&i.store)?` <span class="chip wait">${esc(i.store)}</span>`:'';
+ const sub=i.state==='missing'?`<div class="sub" style="margin-top:8px">${i.sub_name?`البديل: <b style="color:var(--gold2)">${esc(i.sub_name)}</b> — ${fmtM(i.sub_price)} ج <button class="btn sm gray" style="margin-inline-start:8px" onclick="pickSub(${i.line})">تغيير</button>`:`<button class="btn sm gold" onclick="pickSub(${i.line})"> اختار بديل</button>`}</div>`:'';
+ return `<div class="item" style="align-items:flex-start"><div style="flex:1"><div class="nm">${esc(i.name)} <span style="color:var(--mu);font-weight:600">× ${i.qty}</span></div>
+ <div class="sub">${fmtM(i.price)} ج للوحدة${storeTag}</div>${sub}</div>
+ <div class="row" style="margin:0">${avail}${miss}</div></div>`;
  }).join('');
  const pend=items.filter(i=>i.state==='pending').length;
  const nosub=items.filter(i=>i.state==='missing'&&!i.sub_id).length;
  const canSend=pend===0&&nosub===0;
  document.getElementById('sheetBox').innerHTML=`
-  <div class="top"><h2>مراجعة الطلب AX-${o.id}</h2><button class="btn sm gray" onclick="closeSheet()">✕ قفل</button></div>
-  <div class="meta">👤 ${esc(o.customer_name||'عميل')} · 🏪 ${esc(orderStores(o).join(' · ')||o.store_name||'')} · 🕐 ${new Date(o.created_at).toLocaleString('ar-EG')}</div>
-  <div class="note" style="margin-top:12px">حدّد كل صنف: متوفر ولا غير متوفر. لو غير متوفر اختار بديل من نفس قسم الصنف، والعميل هو اللي هيوافق عليه أو يقول بدون بديل.</div>
-  <div class="items">${rows}</div>
-  <div class="row">
-   <button class="btn gold" ${canSend?'':'disabled'} onclick="sendToCustomer(${o.id})">📤 ${nosub>0?'فيه '+nosub+' صنف من غير بديل':pend>0?'باقي '+pend+' صنف':'ابعت للعميل'}</button>
-   <button class="btn gray" onclick="closeSheet()">رجوع</button>
-  </div>`;
+ <div class="top"><h2>مراجعة الطلب AX-${o.id}</h2><button class="btn sm gray" onclick="closeSheet()">✕ قفل</button></div>
+ <div class="meta"> ${esc(o.customer_name||'عميل')} · ${esc(orderStores(o).join(' · ')||o.store_name||'')} · ${new Date(o.created_at).toLocaleString('ar-EG')}</div>
+ <div class="note" style="margin-top:12px">حدّد كل صنف: متوفر ولا غير متوفر. لو غير متوفر اختار بديل من نفس قسم الصنف، والعميل هو اللي هيوافق عليه أو يقول بدون بديل.</div>
+ <div class="items">${rows}</div>
+ <div class="row">
+ <button class="btn gold" ${canSend?'':'disabled'} onclick="sendToCustomer(${o.id})"> ${nosub>0?'فيه '+nosub+' صنف من غير بديل':pend>0?'باقي '+pend+' صنف':'ابعت للعميل'}</button>
+ <button class="btn gray" onclick="closeSheet()">رجوع</button>
+ </div>`;
  document.getElementById('sheet').classList.add('on');
 }
 function closeSheet(){document.getElementById('sheet').classList.remove('on');REVIEW=null}
 async function setState(line,st){
  try{
-  const d=await rpc('staff_set_item',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line,p_state:st});
-  if(!d||!d.ok){toast(errTxt(d));return}
-  await openReview(REVIEW.order.id);
+ const d=await rpc('staff_set_item',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line,p_state:st});
+ if(!d||!d.ok){toast(errTxt(d));return}
+ await openReview(REVIEW.order.id);
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
 async function pickSub(line){
@@ -263,26 +263,26 @@ async function pickSub(line){
  const cat=(d&&d.cat)||'';
  const sname=it.store||'المتجر';
  const pick=p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/&#39;/g,'')}')">
-   <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':'📦'}</div>
-   <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}${cat?' · '+esc(cat):''}</div></div></div>
-   <div class="pr">${fmtM(p.price)} ج</div></div>`;
+ <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':''}</div>
+ <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}${cat?' · '+esc(cat):''}</div></div></div>
+ <div class="pr">${fmtM(p.price)} ج</div></div>`;
  const body=cands.map(pick).join('');
  // البحث الحر في باقي منتجات المتجر مش بيظهر غير لما المحضّر يطلبه بنفسه
  const norm=(REVIEW.catalog||[]).map(g=>{
-   if(g&&Array.isArray(g.products))return g;
-   return {store_id:sid,store_name:it.store||'المتجر',products:[g]};
+ if(g&&Array.isArray(g.products))return g;
+ return {store_id:sid,store_name:it.store||'المتجر',products:[g]};
  });
  const grp=norm.find(g=>g.store_id===sid)||norm[0];
  const all=((grp&&grp.products)||[]).filter(x=>x&&(x.name||x.id)&&x.id!==it.item_id);
  document.getElementById('sheetBox').innerHTML=`
-  <div class="top"><h2>اختار بديل</h2><button class="btn sm gray" onclick="paintReview()">✕ رجوع</button></div>
-  <div class="meta">${esc(it.name||'')} — ${body?'أقرب بدائل متوفرة من نفس القسم':'مفيش بديل متوفر من نفس القسم'} في ${esc(sname)}${cat?' ('+esc(cat)+')':''}. السعر بيتحدد من السيرفر.</div>
-  <div class="items" style="margin-top:10px">${body||'<div class="empty">مفيش بديل قريب من نفس القسم في المتجر ده دلوقتي</div>'}</div>
-  <div class="row" style="margin-top:12px"><button class="btn sm gray" onclick="toggleFallback()">${body?'مش لاقي اللي عايزه؟ دوّر في باقي المتجر':'دوّر في باقي منتجات المتجر'}</button></div>
-  <div id="fbbox" style="display:none;margin-top:10px">
-   <input id="pq" placeholder="دوّر في كل منتجات المتجر..." oninput="filterPick(this.value)">
-   <div id="plist">${all.map(pick).join('')||'<div class="empty">مفيش منتجات في المتجر ده</div>'}</div>
-  </div>`;
+ <div class="top"><h2>اختار بديل</h2><button class="btn sm gray" onclick="paintReview()">✕ رجوع</button></div>
+ <div class="meta">${esc(it.name||'')} — ${body?'أقرب بدائل متوفرة من نفس القسم':'مفيش بديل متوفر من نفس القسم'} في ${esc(sname)}${cat?' ('+esc(cat)+')':''}. السعر بيتحدد من السيرفر.</div>
+ <div class="items" style="margin-top:10px">${body||'<div class="empty">مفيش بديل قريب من نفس القسم في المتجر ده دلوقتي</div>'}</div>
+ <div class="row" style="margin-top:12px"><button class="btn sm gray" onclick="toggleFallback()">${body?'مش لاقي اللي عايزه؟ دوّر في باقي المتجر':'دوّر في باقي منتجات المتجر'}</button></div>
+ <div id="fbbox" style="display:none;margin-top:10px">
+ <input id="pq" placeholder="دوّر في كل منتجات المتجر..." oninput="filterPick(this.value)">
+ <div id="plist">${all.map(pick).join('')||'<div class="empty">مفيش منتجات في المتجر ده</div>'}</div>
+ </div>`;
 }
 function toggleFallback(){const b=document.getElementById('fbbox');if(b)b.style.display=b.style.display==='none'?'':'none'}
 function filterPick(v){
@@ -291,49 +291,49 @@ function filterPick(v){
 }
 async function chooseSub(line,pid){
  try{
-  const d=await rpc('staff_set_sub',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line,p_sub_id:pid});
-  if(!d||!d.ok){toast(d&&d.error==='product_not_found'?'المنتج ده مش من نفس متجر الصنف':'حصلت مشكلة — جرّب تاني');return}
-  await openReview(REVIEW.order.id);
+ const d=await rpc('staff_set_sub',{p_token:TOK,p_order_id:REVIEW.order.id,p_line:line,p_sub_id:pid});
+ if(!d||!d.ok){toast(d&&d.error==='product_not_found'?'المنتج ده مش من نفس متجر الصنف':'حصلت مشكلة — جرّب تاني');return}
+ await openReview(REVIEW.order.id);
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
 async function sendToCustomer(id){
  try{
-  const d=await rpc('staff_send',{p_token:TOK,p_order_id:id});
-  if(!d||!d.ok){toast(errTxt(d));return}
-  closeSheet();
-  toast(d.status==='approved'?'✅ كل الأصناف متوفرة — تقدر تبدأ التجهيز':'📤 اتبعت للعميل — مستني ردّه');
-  await load();
+ const d=await rpc('staff_send',{p_token:TOK,p_order_id:id});
+ if(!d||!d.ok){toast(errTxt(d));return}
+ closeSheet();
+ toast(d.status==='approved'?'✓ كل الأصناف متوفرة — تقدر تبدأ التجهيز':' اتبعت للعميل — مستني ردّه');
+ await load();
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
 async function startPrep(id,btn){
  if(btn){btn.disabled=true;btn.textContent='لحظة...'}
  try{
-  const d=await rpc('staff_start_prep',{p_token:TOK,p_order_id:id});
-  if(!d||!d.ok){toast(d&&d.error==='not_approved'?'لسه محتاج موافقة العميل':'حصلت مشكلة — جرّب تاني');await load();return}
-  toast('▶ بدأ التجهيز — عندك 10 دقايق');
-  await load();
+ const d=await rpc('staff_start_prep',{p_token:TOK,p_order_id:id});
+ if(!d||!d.ok){toast(d&&d.error==='not_approved'?'لسه محتاج موافقة العميل':'حصلت مشكلة — جرّب تاني');await load();return}
+ toast('▶ بدأ التجهيز — عندك 10 دقايق');
+ await load();
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
 async function markReady(id,btn){
  if(btn){btn.disabled=true;btn.textContent='لحظة...'}
  try{
-  const d=await rpc('staff_mark_ready',{p_token:TOK,p_order_id:id});
-  if(!d||!d.ok){toast(errTxt(d));await load();return}
-  toast('📦 الطلب جاهز — اتحوّل للمندوب');
-  await load();
+ const d=await rpc('staff_mark_ready',{p_token:TOK,p_order_id:id});
+ if(!d||!d.ok){toast(errTxt(d));await load();return}
+ toast(' الطلب جاهز — اتحوّل للمندوب');
+ await load();
  }catch(e){toast('حصلت مشكلة — جرّب تاني')}
 }
 document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
 (function(){
  TOK=getTok();
  function go(){rpc('staff_orders',{p_token:TOK}).then(d=>{
-   if(d&&d.ok){STAFF=d.staff;start();}
-   else{setTok('');}
-  }).catch(()=>{});}
+ if(d&&d.ok){STAFF=d.staff;start();}
+ else{setTok('');}
+ }).catch(()=>{});}
  if(TOK){go();return;}
  // الجلسة بقت في كوكي HttpOnly من الووركر؛ بناخد التوكن منها مرة واحدة عشان الصفحة تشتغل زي ما هي
  fetch('/api/staff/whoami',{headers:{'Accept':'application/json'}}).then(r=>r.json()).then(d=>{
-  if(d&&d.ok&&d.token){TOK=d.token;setTok(TOK);go();}
+ if(d&&d.ok&&d.token){TOK=d.token;setTok(TOK);go();}
  }).catch(()=>{});
 })();
 </script>
