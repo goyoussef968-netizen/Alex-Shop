@@ -492,15 +492,35 @@ async function loadRewards(){
  if(cur==='rewards')render();
 }
 function rwKinds(){return [['amount','خصم بمبلغ'],['free_delivery','توصيل مجاني'],['gift','هدية']]}
+function rwProductOptions(p){
+ const cur=(p&&p.store_id&&p.product_id)?(p.store_id+'|'+p.product_id):'';
+ let out='<option value="">— اختار منتج —</option>';
+ STORES.forEach(function(st){
+  (st.products||[]).forEach(function(pr){
+   const v=st.id+'|'+pr.id;
+   out+='<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(st.name+' — '+pr.name+' ('+fmtM(pr.price)+' ج)')+'</option>';
+  });
+ });
+ return out;
+}
+function rwKindChange(){ rwCollect(); renderRewards(); }
 function rwCollect(){
  if(!RWDRAFT)return null;
  const rows=[];
  document.querySelectorAll('#rwPrizes tr[data-i]').forEach(tr=>{
   const g=n=>tr.querySelector('[data-f="'+n+'"]');
-  rows.push({label:((g('label')||{}).value||'').trim(),
-             kind:(g('kind')||{}).value||'amount',
+  const kind=(g('kind')||{}).value||'amount';
+  const prod=(g('product')||{}).value||'';
+  const row={label:((g('label')||{}).value||'').trim(), kind:kind,
              value:Number((g('value')||{}).value||0),
-             weight:Number((g('weight')||{}).value||0)});
+             weight:Number((g('weight')||{}).value||0)};
+  if(kind==='gift'&&prod.indexOf('|')>0){
+   const sid=prod.split('|')[0], pid=prod.slice(prod.indexOf('|')+1);
+   const st=STORES.find(x=>x.id===sid), pr=st&&st.products?st.products.find(x=>x.id===pid):null;
+   row.store_id=sid; row.product_id=pid;
+   row.product_name=pr?pr.name:''; if(pr)row.value=Number(pr.price)||0;
+  }
+  rows.push(row);
  });
  RWDRAFT.prizes=rows;
  RWDRAFT.weekly_cap=Number((document.getElementById('rwCap')||{}).value||25);
@@ -536,7 +556,9 @@ function rwErr(e){
   prize_weight_invalid:'احتمال الجايزة لازم يكون أكبر من صفر',prize_value_invalid:'قيمة الجايزة لازم تكون أكبر من صفر',
   cap_invalid:'الحد الأسبوعي لازم بين 1 و500',expiry_invalid:'مدة صلاحية الكوبون بين 1 و90 يوم',
   target_invalid:'عدد طلبات التحدي لازم بين 1 و30',challenge_reward_required:'اكتب اسم جايزة التحدي',
-  too_many_prizes:'أقصى عدد جوايز 12',bad_prizes:'لازم جايزة واحدة على الأقل'};
+  too_many_prizes:'أقصى عدد جوايز 12',bad_prizes:'لازم جايزة واحدة على الأقل',
+  prize_product_required:'اختار المنتج اللي هيتوهب من الكتالوج',
+  prize_product_invalid:'المنتج اللي اخترته مش موجود في الكتالوج'};
  return m[e]||e;
 }
 function renderRewards(){
@@ -564,10 +586,11 @@ function renderRewards(){
  </div>
  <h3 style="margin:16px 0 6px">جوائز كارت الكشط</h3>
  <div style="font-size:.85rem;color:#6b7280;margin-bottom:6px">الاحتمال بيتحسب من الوزن: الوزن ÷ مجموع الأوزان. غيّر الأرقام زي ما تحب.</div>
- <table id="rwPrizes"><tr><th>اسم الجايزة</th><th>النوع</th><th>القيمة (جنيه)</th><th>الوزن</th><th>الاحتمال</th><th></th></tr>
+ <table id="rwPrizes"><tr><th>اسم الجايزة</th><th>النوع</th><th>المنتج (للهدية)</th><th>القيمة (جنيه)</th><th>الوزن</th><th>الاحتمال</th><th></th></tr>
  ${prizes.map((p,i)=>`<tr data-i="${i}">
   <td><input data-f="label" value="${esc(p.label||'')}" placeholder="خصم 10 جنيه"></td>
-  <td><select data-f="kind">${rwKinds().map(k=>`<option value="${k[0]}" ${p.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></td>
+  <td><select data-f="kind" onchange="rwKindChange()">${rwKinds().map(k=>`<option value="${k[0]}" ${p.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></td>
+  <td>${p.kind==='gift'?`<select data-f="product" style="min-width:220px">${rwProductOptions(p)}</select>`:'<span style="color:#9ca3af;font-size:.8rem">—</span>'}</td>
   <td><input data-f="value" type="number" min="0" step="1" value="${Number(p.value)||0}" style="width:90px"></td>
   <td><input data-f="weight" type="number" min="1" step="1" value="${Number(p.weight)||0}" style="width:90px"></td>
   <td>${Math.round((Number(p.weight)||0)*100/tot)}%</td>

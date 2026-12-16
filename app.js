@@ -350,6 +350,35 @@ function getStores(){return STORES}
 function getCart(){try{return JSON.parse(localStorage.getItem(K_CART))||[]}catch(e){return[]}}
 function setCart(c){localStorage.setItem(K_CART,JSON.stringify(c));updateCount()}
 function updateCount(){document.getElementById('cartCount').textContent=getCart().reduce((a,i)=>a+i.qty,0)}
+// ===== هدية الجايزة: سطر مستقل في السلة، مجاني، والسيرفر هو اللي بيضيفه في الطلب =====
+const K_GIFT='alexshop_gift_v1';
+function getGiftLine(){try{return JSON.parse(localStorage.getItem(K_GIFT)||'null')}catch(e){return null}}
+function setGiftLine(g){try{ if(g)localStorage.setItem(K_GIFT,JSON.stringify(g)); else localStorage.removeItem(K_GIFT); }catch(e){}}
+function giftAdd(code,sid,pid,name){
+ const st=getStores().find(x=>x.id===sid);
+ const p=st&&st.products?st.products.find(x=>x.id===pid):null;
+ setGiftLine({code:code,sid:sid,pid:pid,name:(p&&p.name)||name||'هدية',store:(st&&st.name)||''});
+ toast('🎁 الهدية اتضافت للسلة'); render();
+}
+function giftRemove(){ setGiftLine(null); toast('شيلنا الهدية من السلة'); render(); }
+async function loadCartGifts(){
+ const box=document.getElementById('giftBox'); if(!box)return;
+ const tk=getToken(); if(!tk){box.innerHTML='';return}
+ try{
+  const body=(tk==='cookie')?{p_token:'cookie'}:{p_session:tk};
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/get_reward_state',{method:'POST',
+   headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>null);
+  const gifts=(d&&d.ok&&d.gifts)?d.gifts.filter(g=>g.available):[];
+  const cur=getGiftLine();
+  if(!gifts.length){box.innerHTML='';return}
+  box.innerHTML=gifts.map(g=>`<div class="notecard" style="margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+   <span>🎁 عندك هدية: <b>${esc(g.product_name)}</b></span>
+   ${cur&&cur.code===g.code?'<span style="color:var(--gold2);font-weight:700">اتضافت للسلة</span>'
+     :`<button class="ghostbtn" data-c="giftAdd" data-a1="${esc(g.code)}" data-a2="${esc(g.store_id)}" data-a3="${esc(g.product_id)}" data-a4="${esc(g.product_name)}">ضيفها مجانًا</button>`}</div>`).join('');
+ }catch(e){}
+}
 function findProd(pid){for(const s of getStores())for(const p of s.products)if(s.id+'/'+p.id===pid)return{...p,storeId:s.id,storeName:s.name,ext:s.ext||null};return null}
 function isOos(pid){const p=findProd(pid);return !!(p&&p.oos)}
 function addToCart(pid){const _ep=findProd(pid);if(_ep&&_ep.ext){toast('الطلب من '+_ep.storeName+' بيتم على موقع '+_ep.storeName+' الرسمي');return}if(isOos(pid)&&!cartQty(pid)){toast('المنتج ده نفد حالياً');return}const c=getCart();const f=c.find(i=>i.id===pid);if(f)f.qty++;else c.push({id:pid,qty:1});setCart(c);render();if(state.view==='store'||state.view==='home'){const p=findProd(pid);toast('✓ اتضاف: '+(p?p.name:''));bump();popQ(pid)}}
@@ -489,9 +518,15 @@ function _render(){
     <button class="addbtn" id="discBtn" data-c="applyDiscount">طبّق</button>
    </div>
    <div class="err" id="discMsg"></div>
-   <div id="welcomeBox"></div><div id="refRewardBox"></div>
+   <div id="giftBox"></div>   <div id="welcomeBox"></div><div id="refRewardBox"></div>
    ${d&&d.min&&sub<d.min?`<div class="err show">كود الخصم ده لطلبات ${fmtM(d.min)} ج أو أكتر (مجموع المنتجات من غير التوصيل). زوّد في السلة عشان يتطبّق.</div>`:''}
    ${cartIssuesHtml()}
+   ${(()=>{const g=getGiftLine();if(!g)return '';
+     return `<div class="row" style="background:rgba(212,175,55,.10);border:1px dashed rgba(212,175,55,.5);border-radius:12px;padding:8px 6px;margin:8px 0">
+      <span class="nm">🎁 ${esc(g.name)} <small style="color:var(--muted)">(${esc(g.store)})</small><br><small style="color:var(--gold2);font-weight:700">هدية مجانية مع الطلب</small></span>
+      <div class="stepper"><span class="q">1</span></div>
+      <b style="min-width:60px;text-align:left;color:var(--gold2)">مجانًا</b></div>
+      <button class="ghostbtn" style="margin:0 0 8px" data-c="giftRemove">شيل الهدية</button>`})()}
    <div class="totalrow" style="margin-top:10px"><span>المجموع</span><span>${fmtM(sub)} ج</span></div>
    <div class="totalrow"><span>رسوم التوصيل</span><span>${fmtM(fee())} ج</span></div>
    ${disc>0?`<div class="totalrow" style="color:var(--gold2);font-weight:700"><span>خصم (${esc(d.code)}) <a data-c="rmDisc" style="color:var(--red);cursor:pointer">${svgIcon('close')}</a></span><span>−${fmtM(disc)} ج</span></div>`:''}
@@ -499,7 +534,7 @@ function _render(){
    <button class="cta" ${cartIssues().length?'disabled':''} data-c="go" data-a1="checkout">${cartIssues().length?'راجع التنبيهات فوق':'كمّل الطلب'}</button>`
   :'<div class="emptyst"><div class="big">'+svgIcon('cart')+'</div><h3>السلة فاضية</h3><p>لسه مضفتش حاجة. اختار محل وابدأ اطلب.</p><button class="cta" style="width:auto;padding:12px 28px;display:inline-block" data-c="go" data-a1="home">اتفرج على المحلات</button></div>'}
   </div>`;
-  if(c.length){loadWelcome();loadRefReward()}
+  if(c.length){loadWelcome();loadRefReward();loadCartGifts()}
  }
  else if(state.view==='checkout'&&!getToken()){
   app.innerHTML=`
@@ -1139,8 +1174,10 @@ async function placeOrder(){
  const total=m2(Math.max(0,sub+fee()-disc));
  let svd=null;
   if(emV!==getEmail()||(emV&&mkV!==getMk())){try{svd=await Promise.race([saveEmail(tk,emV,emV&&mkV),new Promise(z=>setTimeout(()=>z(null),4000))])}catch(e){}}
-  const idem=idemKey(cartSig(items,pay,d?d.code:null));
+  const gl=getGiftLine();
+  const idem=idemKey(cartSig(items,pay,(d?d.code:'')+'|'+(gl?gl.code:'')));
   const orderBody={p_token:tk,p_customer_name:n,p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng};
+  orderBody.p_gift_code=(gl&&gl.code)?gl.code:null;
   if(IDEM_READY&&idem&&idem.length>=8&&idem.length<=100)orderBody[IDEM_PARAM]=idem;
   const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/place_order',{method:'POST',
    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
@@ -1155,6 +1192,8 @@ async function placeOrder(){
     if(/store_closed|min_not_met/.test(em)){alert(em.includes('store_closed')?('المحل '+ed+' قفل دلوقتي. شيل منتجاته أو ارجع بعدين.'):('الحد الأدنى في '+ed.split('|')[0]+' '+(ed.split('|')[1]||'')+' ج. زوّد في السلة.'));go('cart');return}
     if(em.includes('unknown_item')){alert('في منتج في السلة مش متاح دلوقتي. شيله من السلة وجرّب تاني.');go('cart');return}
     if(em.includes('empty_cart')){alert('السلة فاضية. اختار منتجات الأول.');go('cart');return}
+    if(em.includes('gift_invalid')){setGiftLine(null);alert('الهدية دي اتستخدمت قبل كده أو انتهت. شيلناها من السلة — كمّل الطلب.');go('cart');return}
+    if(em.includes('gift_unavailable')){setGiftLine(null);alert('الهدية ('+ed+') مش متاحة دلوقتي. شيلناها من السلة، وتقدر تحوّلها لكوبون بقيمتها من صفحة الجوايز.');go('cart');return}
     if(em.includes('login_required')){try{localStorage.removeItem('alexshop_token')}catch(_){};alert('جلستك خلصت — سجل دخولك تاني');go('profile');return}
     if(em.includes('orders_paused')){alert('استلام الطلبات الجديدة متوقف مؤقتاً. جرّب تاني بعد شوية.');return}
     if(em.includes('too_many_pending')){alert('عندك 3 طلبات أو أكتر لسه ما اتسلمتش. استنى لما يوصلوا أو يتلغوا، وبعدها تقدر تطلب تاني.');return}
@@ -1173,7 +1212,7 @@ async function placeOrder(){
     if(sr.ok&&sd&&sd.ok){const lab=(SLOTS.find(x=>x[0]===slc.slot)||[])[1]||'';slotTxt=(slc.day==='today'?'النهارده ':'بكره ')+lab}else slotFail=true;
    }catch(e){slotFail=true}
   }
-  setCart([]);setDisc(null);geoLat=null;geoLng=null;
+  setCart([]);setDisc(null);setGiftLine(null);geoLat=null;geoLng=null;
   if(svd&&svd.marketing&&!svd.confirmed)sendConfirm(tk);
   try{
    localStorage.setItem('alexshop_phone',ph);
@@ -1227,7 +1266,8 @@ async function placeOrder(){
  try{history.replaceState(null,'',location.pathname)}catch(e){}
 })();
 {const b=document.createElement('div');b.id='instBar';b.innerHTML='<span class="ic" style="font-size:1.4rem">'+svgIcon('install')+'</span><span class="t">ثبّت أليكس شوب على موبايلك وافتحه بضغطة</span><button class="go" data-c="instGo">ثبّت التطبيق</button><button class="x" aria-label="إغلاق" data-c="instX">✕</button>';document.body.appendChild(b)}
-{const m=/[#&]s=([^&]+)/.exec(location.hash||'');if(m)state={view:'store',arg:decodeURIComponent(m[1])}}
+{const m=/[#&]s=([^&]+)/.exec(location.hash||'');if(m)state={view:'store',arg:decodeURIComponent(m[1])}
+{const h=location.hash||'';if(/(^|[#&])cart\b/.test(h))state={view:'cart'}}}
 render();
 loadStores();
 checkSession();

@@ -50,9 +50,16 @@ function rwProgressHTML(ch){
   +label+'</div>';
 }
 
+function rwGiftHTML(p,code){
+ var name=(p&&p.product_name)||(p&&p.label)||'هدية';
+ return '<div class="rwtop">🎁 '+esc(name)+'</div>'
+  +'<div class="rwsub">هديتك جاهزة — ضيفها من السلة وهتتحسب مجانًا مع طلبك الجاي. مرة واحدة، وله تاريخ انتهاء.</div>'
+  +'<button class="cta" data-c="rwGoCart">روح للسلة وضيفها</button>';
+}
 function rwCardHTML(c){
  if(c.scratched){
   var p=c.prize||{};
+  if((p.kind||'')==='gift'||String(c.coupon_code||'').indexOf('GF-')===0) return '<div class="rwcard done">'+rwGiftHTML(p,c.coupon_code)+'</div>';
   return '<div class="rwcard done"><div class="rwtop">🎉 '+esc(p.label||'جايزتك')+'</div>'
    +'<div class="rwcode">'+esc(c.coupon_code||'')+'</div>'
    +'<div class="rwsub">استخدم الكود في طلبك الجاي — مرة واحدة، وله تاريخ انتهاء.</div>'
@@ -67,6 +74,31 @@ function rwCardHTML(c){
   +'<button class="ghostbtn" data-c="rwScratch" data-a1="'+c.id+'">اكشط الكارت</button></div>';
 }
 
+function rwGiftsHTML(gifts){
+ if(!gifts||!gifts.length)return '';
+ return '<div class="rwchal"><div class="rwhead"><b>🎁 هداياك</b></div>'
+  +gifts.map(function(g){
+    if(g.available){
+      return '<div class="rwgift"><b>'+esc(g.product_name)+'</b>'
+       +'<div class="rwsub">جاهزة تتضاف مجانًا في السلة.</div>'
+       +'<button class="cta" data-c="rwGoCart">ضيفها من السلة</button></div>';
+    }
+    return '<div class="rwgift"><b>'+esc(g.product_name)+'</b>'
+     +'<div class="rwsub">مش متاحة دلوقتي — تقدر تحوّلها لكوبون بقيمتها ('+Math.round(Number(g.value)||0)+' ج).</div>'
+     +'<button class="cta" data-c="rwGiftCoupon" data-a1="'+esc(g.code)+'">حوّلها لكوبون</button></div>';
+  }).join('')+'</div>';
+}
+function rwGoCart(){ location.href='index.html#cart'; }
+async function rwGiftCoupon(code){
+ if(!code)return;
+ try{
+  var d=await rwCall('claim_gift_coupon',{p_gift_code:code});
+  if(d&&d.ok){ alert('اتحوّلت لكوبون: '+(d.coupon_code||'')); rwLoad(); }
+  else if(d&&d.error==='gift_used'){ alert('الهدية دي اتستخدمت بالفعل.'); rwLoad(); }
+  else if(d&&d.error==='login_required'){ rwLoad(); }
+  else { alert('مش قادرين نحوّلها دلوقتي — جرّب تاني.'); }
+ }catch(e){ alert('حصلت مشكلة في الاتصال — جرّب تاني'); }
+}
 function rwRender(st){
  var p=rwPanel(); if(!p)return;
  if(!st||!st.ok){
@@ -84,6 +116,7 @@ function rwRender(st){
  else if(!done.length)
   html+='<div class="rwsub">مفيش كروت جديدة. كل ما طلب يتسلّم، بيوصلك كارت تكشطه.</div>';
  html+=done.map(rwCardHTML).join('');
+ html+=rwGiftsHTML(st.gifts||[]);
  html+=rwProgressHTML(st.challenge);
  p.innerHTML=html; p.style.display='block'; rwBind();
 }
@@ -152,10 +185,19 @@ async function rwScratch(id){
   if(card){
    card.classList.remove('scratching');
    card.classList.add('done');
-   card.innerHTML='<div class="rwtop">🎉 '+esc(p.label||'مبروك!')+'</div>'
-    +'<div class="rwcode">'+esc(d.coupon_code||'')+'</div>'
-    +'<div class="rwsub">استخدم الكود في طلبك الجاي — مرة واحدة، وله تاريخ انتهاء.</div>'
-    +'<button class="ghostbtn" data-c="rwCopy" data-a1="'+esc(d.coupon_code||'')+'">انسخ الكود</button>';
+   if(d.kind==='gift'){
+    card.innerHTML=rwGiftHTML(p,d.coupon_code);
+   } else if(d.fallback){
+    card.innerHTML='<div class="rwtop">🎉 '+esc(p.label||'مبروك!')+'</div>'
+     +'<div class="rwcode">'+esc(d.coupon_code||'')+'</div>'
+     +'<div class="rwsub">الهدية دي مش متاحة دلوقتي، فبدّلناها لك بكوبون بقيمتها — استخدمه في طلبك الجاي.</div>'
+     +'<button class="ghostbtn" data-c="rwCopy" data-a1="'+esc(d.coupon_code||'')+'">انسخ الكود</button>';
+   } else {
+    card.innerHTML='<div class="rwtop">🎉 '+esc(p.label||'مبروك!')+'</div>'
+     +'<div class="rwcode">'+esc(d.coupon_code||'')+'</div>'
+     +'<div class="rwsub">استخدم الكود في طلبك الجاي — مرة واحدة، وله تاريخ انتهاء.</div>'
+     +'<button class="ghostbtn" data-c="rwCopy" data-a1="'+esc(d.coupon_code||'')+'">انسخ الكود</button>';
+   }
   }
   rwLoad();
  }catch(e){ if(card)card.classList.remove('scratching'); alert('حصلت مشكلة في الاتصال — جرّب تاني'); }
@@ -195,6 +237,8 @@ async function rwLoad(){
  }
 }
 window.rwLoad=rwLoad;
+window.rwGoCart=rwGoCart;
+window.rwGiftCoupon=rwGiftCoupon;
 window.rwCopy=rwCopy;
 window.rwScratch=rwScratch;
 window.rwClaim=rwClaim;

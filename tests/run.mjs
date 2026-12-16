@@ -562,6 +562,66 @@ async function testRewards(b) {
   } finally { await p2.close(); }
 }
 
+
+// ---------- 10) هدية الجايزة كسطر مجاني في السلة ----------
+const GIFT_STATE = `{ok:true,enabled:true,week_start:'2026-12-12',
+  cap:{weekly_cap:25,used:1,remaining:24},pending_cards:0,cards:[],
+  gifts:[{code:'GF-TEST1234',product_name:'منتج الاختبار',store_id:'zz1',product_id:'p1',available:true,value:60,expires_at:'2026-12-30T00:00:00Z'}],
+  challenge:{enabled:false,target:3,count:0,reward_label:'',claimed:false,can_claim:false,coupon_code:null},
+  coupon_expiry_days:14}`;
+const stubGift = (stateBody, session) => `
+window.__calls=[];
+try{ localStorage.clear(); }catch(e){}
+try{ window.cookieMode=function(){ return false; }; }catch(e){}
+${session ? "try{ localStorage.setItem('alexshop_token','"+session+"'); }catch(e){}" : ''}
+window.alert=function(m){ window.__alert=m; };
+const __rf=window.fetch.bind(window);
+window.fetch=function(u,o){
+  const url=typeof u==='string'?u:(u&&u.url)||'';
+  const ok=b=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'Content-Type':'application/json'}}));
+  if(url.indexOf('/rest/v1/stores?select=*')>=0) return ok(${FAKE_CATALOG});
+  if(url.indexOf('/rpc/get_offers')>=0) return ok([]);
+  if(url.indexOf('/rpc/get_popularity')>=0) return ok({products:[],stores:[]});
+  if(url.indexOf('/rpc/get_session')>=0) return ok({ok:true,phone:'01202255463',name:'اختبار'});
+  if(url.indexOf('/rpc/get_reward_state')>=0) return ok(${stateBody});
+  if(url.indexOf('/rpc/place_order')>=0){ window.__order=o&&o.body; return ok(4242); }
+  return __rf(u,o);
+};`;
+
+async function testGiftLine(b) {
+  const SESSION = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const p = await b.page(stubGift(GIFT_STATE, SESSION));
+  try {
+    await p.nav(BASE + '/', 2000);
+    await p.waitApp();
+    // سلة فيها منتج عادي، وبعدها نفتح السلة
+    await p.js(`(function(){ setCart([{id:'zz1/p1',qty:1}]); go('cart'); return 1; })()`);
+    await p.waitFor("!!document.querySelector('#giftBox [data-c=\"giftAdd\"]')", 20000);
+    const before = await p.js(`({ gift: !!getGiftLine(), box: (document.getElementById('giftBox')||{}).innerText||'' })`);
+    if (before.gift) throw new Error('الهدية اتحطت في السلة من غير ما العميل يضيفها');
+    await p.js(`document.querySelector('#giftBox [data-c="giftAdd"]').click()`);
+    await p.waitFor("!!getGiftLine() && document.body.innerText.indexOf('مجانًا')>=0", 20000);
+    const line = await p.js(`({g:getGiftLine(), cart:getCart().length, total:(document.querySelector('.totalrow')||{}).innerText||''})`);
+    if (!line.g || line.g.code !== 'GF-TEST1234') throw new Error('الهدية ما اتضافتش للسلة');
+    if (line.cart !== 1) throw new Error('الهدية دخلت السلة كمنتج مدفوع بدل سطر مستقل');
+    // الطلب: لازم يتبعت كود الهدية، والمنتج المدفوع بس هو اللي في items
+    const sent = await p.js(`(async function(){
+      go('checkout'); await new Promise(r=>setTimeout(r,900));
+      var n=document.getElementById('fName'); if(n)n.value='اختبار';
+      var a=document.getElementById('fAddr'); if(a)a.value='العجمي، شارع 1';
+      var b=document.getElementById('orderBtn'); if(b)b.click();
+      await new Promise(r=>setTimeout(r,1500));
+      return window.__order||'';
+    })()`);
+    if (!sent) throw new Error('الطلب ما اتبعتش');
+    const body = JSON.parse(sent);
+    if (body.p_gift_code !== 'GF-TEST1234') throw new Error('الطلب اتبعت من غير كود الهدية: ' + String(body.p_gift_code));
+    if ((body.p_items || []).some(i => i.price === 0 || i.gift)) throw new Error('الهدية اتبعتت كسطر مدفوع في الطلب');
+    if (Number(body.p_subtotal) !== 60) throw new Error('المجموع اتغير بسبب الهدية: ' + body.p_subtotal);
+    return 'الهدية بتظهر في السلة كسطر مجاني، والطلب بيتبعت بكودها من غير ما تتحسب في المجموع.';
+  } finally { await p.close(); }
+}
+
 // ---------- التشغيل ----------
 const browserTests = [
   ['الرئيسية بترسم وفيها المحلات وحقل الإيميل', testHome],
@@ -571,7 +631,8 @@ const browserTests = [
   ['الدفع بيرفض البيانات الناقصة', testCheckoutValidation],
   ['التتبع بلينك التوكن من غير حساب', testTrackToken],
   ['التقييم محتاج تسجيل دخول', testRating],
-  ['الجوايز: كارت كشط وتحدي أسبوعي', testRewards]
+  ['الجوايز: كارت كشط وتحدي أسبوعي', testRewards],
+  ['هدية الجايزة سطر مجاني في السلة', testGiftLine]
 ];
 
 (async () => {
