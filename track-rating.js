@@ -19,7 +19,10 @@ function custSession(){
 }
 function rateIdentBody(){
  // الجلسة هي الدليل على مين بيقيّم. رقم الموبايل لوحده مابقاش يفتح تقييم.
- return {p_session:custSession(), p_id:RATE_IDENT?RATE_IDENT.id:null};
+ const s=custSession();
+ // جلسة الكوكي مش بتوصل لسوبابيز، فالطلب بيمشي على /api/rpc والووركر بيحط التوكن بنفسه
+ if(s==='cookie')return {p_token:'cookie', p_id:RATE_IDENT?RATE_IDENT.id:null};
+ return {p_session:s, p_id:RATE_IDENT?RATE_IDENT.id:null};
 }
 function starsText(v){if(v==null)return '—';const f=Math.round(v);return '★★★★★'.slice(0,f)+'☆☆☆☆☆'.slice(0,5-f)}
 function rateFormHTML(rating){
