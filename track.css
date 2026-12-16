@@ -154,3 +154,5 @@ html[dir=ltr] body{font-family:'Cairo',system-ui,sans-serif}
 .rw-ic svg{width:1.15em;height:1.15em;flex:none}
 .rwface .rw-ic svg{width:34px;height:34px;margin:0}
 .rwveil .rw-ic svg{width:1em;height:1em}
+
+.fab svg{width:26px;height:26px;stroke-width:1.9}

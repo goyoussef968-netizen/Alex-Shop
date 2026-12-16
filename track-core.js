@@ -108,6 +108,7 @@ if(SUPPORT_WA){
  a.href='https://wa.me/'+SUPPORT_WA+'?text='+encodeURIComponent('السلام عليكم 👋 عندي استفسار عن طلبي من أليكس شوب');
  a.target='_blank';
  a.title='كلم الدعم واتساب';
- a.textContent='💬';
+ // أيقونة SVG بدل الإيموجي: بعض هواتف أندرويد بتطلع مربع فاضي مكان الرمز
+ a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.6 11.7c0 3.9-3.8 7.1-8.6 7.1-1 0-2-.15-2.9-.42L4 20l1.32-3.5a6.7 6.7 0 0 1-1.92-4.8c0-3.9 3.8-7.1 8.6-7.1s8.6 3.2 8.6 7.1z"/><path d="M8.6 11.7h.01M12 11.7h.01M15.4 11.7h.01"/></svg>';
  document.body.appendChild(a);
 }
