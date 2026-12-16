@@ -2,6 +2,8 @@
 // السحب على السيرفر، والكوبون بيتعمل على السيرفر، والصفحة بتعرض النتيجة بس.
 (function(){
 var RW_BUSY=false;
+// أيقونات SVG بدل الإيموجي: بعض هواتف أندرويد بتطلع مربع فاضي مكان الرمز
+function rwIco(n,cls){ try{ if(window.svgIcon) return '<span class="rw-ic'+(cls?' '+cls:'')+'">'+window.svgIcon(n)+'</span>'; }catch(e){} return ''; }
 
 function rwToken(){
  try{ if(window.cookieMode&&window.cookieMode())return 'cookie'; return localStorage.getItem('alexshop_token')||''; }catch(e){ return ''; }
@@ -22,7 +24,7 @@ async function rwCall(fn,extra){
 function rwPanel(){ return document.getElementById('rewardsPanel'); }
 
 function rwLoginHTML(msg){
- return '<h2 style="margin:0 0 6px">🎁 جوايزك</h2>'
+ return '<h2 style="margin:0 0 6px">'+rwIco('gift')+' جوايزك</h2>'
   +'<p class="rsub" style="margin:0 0 10px">سجّل دخولك برقم الموبايل وكلمة السر بتاعتك، وجوايزك هتظهر هنا.</p>'
   +'<label for="rwPhone">رقم الموبايل</label>'
   +'<input id="rwPhone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr" style="text-align:center">'
@@ -37,13 +39,13 @@ function rwProgressHTML(ch){
  var pct=Math.min(100,Math.round((ch.count||0)*100/ch.target));
  var done=ch.count>=ch.target;
  var label=ch.claimed
-  ? '<div class="rwdone">🎉 خدت جايزة الأسبوع: <b>'+esc(ch.coupon_code||'')+'</b></div>'
+  ? '<div class="rwdone">'+rwIco('sparkle')+' خدت جايزة الأسبوع: <b>'+esc(ch.coupon_code||'')+'</b></div>'
   : (done&&ch.can_claim
       ? '<button class="cta" id="rwClaim" data-c="rwClaim">استلم جايزتك: '+esc(ch.reward_label||'')+'</button>'
       : (done
           ? '<div class="rwsub">وصلت للتارجت — الجايزة هتتفتح أول ما يسمح الحد الأسبوعي.</div>'
           : '<div class="rwsub">فاضل '+(ch.target-ch.count)+' طلب وتاخد '+esc(ch.reward_label||'')+'</div>'));
- return '<div class="rwchal"><div class="rwhead"><b>🏆 تحدي الأسبوع</b>'
+ return '<div class="rwchal"><div class="rwhead"><b>'+rwIco('trophy')+' تحدي الأسبوع</b>'
   +'<span dir="ltr">'+ch.count+' / '+ch.target+'</span></div>'
   +'<div class="rwbar"><i style="width:'+pct+'%"></i></div>'
   +'<div class="rwsub">اطلب '+ch.target+' مرات الأسبوع ده (من السبت للجمعة) وخد '+esc(ch.reward_label||'')+'.</div>'
@@ -52,7 +54,7 @@ function rwProgressHTML(ch){
 
 function rwGiftHTML(p,code){
  var name=(p&&p.product_name)||(p&&p.label)||'هدية';
- return '<div class="rwtop">🎁 '+esc(name)+'</div>'
+ return '<div class="rwtop">'+rwIco('gift')+' '+esc(name)+'</div>'
   +'<div class="rwsub">هديتك جاهزة — ضيفها من السلة وهتتحسب مجانًا مع طلبك الجاي. مرة واحدة، وله تاريخ انتهاء.</div>'
   +'<button class="cta" data-c="rwGoCart">روح للسلة وضيفها</button>';
 }
@@ -60,15 +62,15 @@ function rwCardHTML(c){
  if(c.scratched){
   var p=c.prize||{};
   if((p.kind||'')==='gift'||String(c.coupon_code||'').indexOf('GF-')===0) return '<div class="rwcard done">'+rwGiftHTML(p,c.coupon_code)+'</div>';
-  return '<div class="rwcard done"><div class="rwtop">🎉 '+esc(p.label||'جايزتك')+'</div>'
+  return '<div class="rwcard done"><div class="rwtop">'+rwIco('sparkle')+' '+esc(p.label||'جايزتك')+'</div>'
    +'<div class="rwcode">'+esc(c.coupon_code||'')+'</div>'
    +'<div class="rwsub">استخدم الكود في طلبك الجاي — مرة واحدة، وله تاريخ انتهاء.</div>'
    +'<button class="ghostbtn" data-c="rwCopy" data-a1="'+esc(c.coupon_code||'')+'">انسخ الكود</button></div>';
  }
  return '<div class="rwcard" id="rwc'+c.id+'">'
   +'<div class="rwscratch" data-id="'+c.id+'">'
-  +'<div class="rwface">🎁<div class="rwface2">اكشط هنا</div></div>'
-  +'<div class="rwveil" id="rwv'+c.id+'"><span>✨ اكشط هنا</span></div>'
+  +'<div class="rwface">'+rwIco('gift','rw-big')+'<div class="rwface2">اكشط هنا</div></div>'
+  +'<div class="rwveil" id="rwv'+c.id+'"><span>'+rwIco('sparkle')+' اكشط هنا</span></div>'
   +'</div>'
   +'<div class="rwsub">كارت من طلب AX-'+c.order_id+' — اكشط وشوف جايزتك.</div>'
   +'<button class="ghostbtn" data-c="rwScratch" data-a1="'+c.id+'">اكشط الكارت</button></div>';
@@ -76,7 +78,7 @@ function rwCardHTML(c){
 
 function rwGiftsHTML(gifts){
  if(!gifts||!gifts.length)return '';
- return '<div class="rwchal"><div class="rwhead"><b>🎁 هداياك</b></div>'
+ return '<div class="rwchal"><div class="rwhead"><b>'+rwIco('gift')+' هداياك</b></div>'
   +gifts.map(function(g){
     if(g.available){
       return '<div class="rwgift"><b>'+esc(g.product_name)+'</b>'
@@ -108,7 +110,7 @@ function rwRender(st){
  var cards=(st.cards||[]);
  var pending=cards.filter(function(c){return !c.scratched;});
  var done=cards.filter(function(c){return c.scratched;}).slice(0,3);
- var html='<h2 style="margin:0 0 4px">🎁 جوايزك</h2>';
+ var html='<h2 style="margin:0 0 4px">'+rwIco('gift')+' جوايزك</h2>';
  if(st.cap&&st.cap.remaining<=0)
   html+='<div class="rwwarn">جوائز الأسبوع خلصت. الكروت اللي معاك هتتكشط من جديد يوم السبت.</div>';
  if(pending.length)
@@ -188,12 +190,12 @@ async function rwScratch(id){
    if(d.kind==='gift'){
     card.innerHTML=rwGiftHTML(p,d.coupon_code);
    } else if(d.fallback){
-    card.innerHTML='<div class="rwtop">🎉 '+esc(p.label||'مبروك!')+'</div>'
+    card.innerHTML='<div class="rwtop">'+rwIco('sparkle')+' '+esc(p.label||'مبروك!')+'</div>'
      +'<div class="rwcode">'+esc(d.coupon_code||'')+'</div>'
      +'<div class="rwsub">الهدية دي مش متاحة دلوقتي، فبدّلناها لك بكوبون بقيمتها — استخدمه في طلبك الجاي.</div>'
      +'<button class="ghostbtn" data-c="rwCopy" data-a1="'+esc(d.coupon_code||'')+'">انسخ الكود</button>';
    } else {
-    card.innerHTML='<div class="rwtop">🎉 '+esc(p.label||'مبروك!')+'</div>'
+    card.innerHTML='<div class="rwtop">'+rwIco('sparkle')+' '+esc(p.label||'مبروك!')+'</div>'
      +'<div class="rwcode">'+esc(d.coupon_code||'')+'</div>'
      +'<div class="rwsub">استخدم الكود في طلبك الجاي — مرة واحدة، وله تاريخ انتهاء.</div>'
      +'<button class="ghostbtn" data-c="rwCopy" data-a1="'+esc(d.coupon_code||'')+'">انسخ الكود</button>';
@@ -233,7 +235,7 @@ async function rwLoad(){
   rwRender(st);
  }catch(e){
   p.style.display='block';
-  p.innerHTML='<h2 style="margin:0 0 4px">🎁 جوايزك</h2><div class="rwsub">مش قادرين نجيب جوايزك دلوقتي — جرّب تحديث الصفحة.</div>';
+  p.innerHTML='<h2 style="margin:0 0 4px">'+rwIco('gift')+' جوايزك</h2><div class="rwsub">مش قادرين نجيب جوايزك دلوقتي — جرّب تحديث الصفحة.</div>';
  }
 }
 window.rwLoad=rwLoad;

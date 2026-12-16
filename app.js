@@ -736,7 +736,7 @@ function _render(){
    <button class="ghostbtn" style="width:100%;min-height:44px" data-c="acLogoutOthers">${svgIcon('lock')} سجّل خروج من باقي الأجهزة</button>
   </div>`:''}
   ${getToken()?'<div class="panel" id="refBox" style="margin-top:12px"><div class="notecard">...</div></div>':''}
-  <a class="bigbtn" href="track.html?rewards=1"><span class="ic">🎁</span><span><div class="t">جوايزي</div><div class="d">كارت كشط بعد كل طلب + تحدي الأسبوع</div></span></a>
+  <a class="bigbtn" href="track.html?rewards=1"><span class="ic">${svgIcon('gift')}</span><span><div class="t">جوايزي</div><div class="d">كارت كشط بعد كل طلب + تحدي الأسبوع</div></span></a>
   <a class="bigbtn" href="track.html"><span class="ic">${svgIcon('box')}</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
   ${getToken()?'<button class="ghostbtn" style="width:100%;margin-top:12px;min-height:44px" data-c="reqDelete">'+svgIcon('trash')+' اطلب حذف حسابي وبياناتي</button>':''}
   <div class="legal"><a href="privacy.html">سياسة الخصوصية</a><a href="terms.html">شروط الاستخدام</a><a href="help.html">مركز المساعدة</a></div>
