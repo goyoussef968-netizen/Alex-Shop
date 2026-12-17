@@ -552,6 +552,7 @@ function pageCoupons(){
 }
 
 /* ====== الإعدادات ====== */
+const SET_TRIED = {staff:false, refs:false, rws:false};
 function pageSettings(){
   const cap = (RWS && RWS.settings && RWS.settings.weekly_cap) || 25;
   const stats = (RWS && RWS.stats) || {};
@@ -638,9 +639,9 @@ function pageSettings(){
     <div id="refsBox">${refsBox()}</div>
   </section>`;
 
-  if(STAFF === null) loadStaff().then(paintStaffBox);
-  if(REFS === null) loadRefs().then(paintRefsBox);
-  if(RWS === null) loadRewards().then(() => { if(cur === 'settings') render(); });
+  if(STAFF === null && !SET_TRIED.staff){ SET_TRIED.staff = true; loadStaff().then(paintStaffBox); }
+  if(REFS === null && !SET_TRIED.refs){ SET_TRIED.refs = true; loadRefs().then(paintRefsBox); }
+  if(RWS === null && !SET_TRIED.rws){ SET_TRIED.rws = true; loadRewards().then(() => { if(cur === 'settings') render(); }); }
 }
 function staffBox(){
   if(STAFF === null) return '<p class="hint">بيتحمّل...</p>';
