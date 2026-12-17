@@ -622,6 +622,47 @@ async function testGiftLine(b) {
   } finally { await p.close(); }
 }
 
+
+// ---------- 11) المندوب والأصناف لصاحب الطلب في مسار رقم الطلب ----------
+const TRACK_ORDER = `{id:72,status:'خرج للتوصيل',created_at:'2026-12-05T15:32:48.819601+00:00',
+  items:[{id:'k1',qty:2,name:'أرز الأطيب',price:130,store:'كازيون ماركت'}],
+  total:379,fee:20,discount:20,delivery_slot:'النهارده 8 – 10 م',
+  driver_name:'كابتن عمرو السيد فرج',driver_phone:'01278961278'}`;
+const stubTrackPath = (session) => `
+window.__calls=[];
+try{ localStorage.clear(); }catch(e){}
+try{ window.cookieMode=function(){ return false; }; }catch(e){}
+try{ localStorage.setItem('alexshop_token','${session}'); }catch(e){}
+window.alert=function(m){ window.__alert=m; };
+const __rf=window.fetch.bind(window);
+window.fetch=function(u,o){
+  const url=typeof u==='string'?u:(u&&u.url)||'';
+  const ok=b=>Promise.resolve(new Response(JSON.stringify(b),{status:200,headers:{'Content-Type':'application/json'}}));
+  if(url.indexOf('/api/track')>=0){ window.__trackBody=o&&o.body; return ok(${TRACK_ORDER}); }
+  if(url.indexOf('/rpc/get_order_rating')>=0) return ok({ok:true,rated:true,rating:{overall:5,delivery:5}});
+  if(url.indexOf('/rpc/get_reward_state')>=0) return ok({ok:true,enabled:true,cards:[],gifts:[],cap:{weekly_cap:25,used:0,remaining:25},challenge:{enabled:false,target:0,count:0}});
+  if(url.indexOf('/rpc/my_order_actions')>=0) return ok({ok:true,actions:[]});
+  if(url.indexOf('/rpc/get_offers')>=0) return ok([]);
+  return __rf(u,o);
+};`;
+
+async function testDriverShown(b) {
+  const SESSION = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const p = await b.page(stubTrackPath(SESSION));
+  try {
+    await p.nav(BASE + '/track.html?o=72', 2500);
+    await p.waitFor("(document.body.innerText||'').indexOf('AX-72')>=0", 20000);
+    const seen = await p.js(`({ txt: document.body.innerText.replace(/\\s+/g,' ') })`);
+    if (seen.txt.indexOf('كابتن عمرو السيد فرج') < 0) throw new Error('اسم المندوب مش ظاهر لصاحب الطلب');
+    if (seen.txt.indexOf('01278961278') < 0 && seen.txt.indexOf('اتصل بالمندوب') < 0) throw new Error('رقم المندوب / زرار الاتصال مش ظاهر');
+    if (seen.txt.indexOf('أرز الأطيب') < 0) throw new Error('أصناف الطلب مش ظاهرة');
+    if (seen.txt.indexOf('النهارده') < 0) throw new Error('موعد التوصيل مش ظاهر');
+    const body = JSON.parse(await p.js("window.__trackBody||''"));
+    if (body.p_phone) throw new Error('الصفحة لسه بتبعت رقم الموبايل كدليل');
+    return 'صاحب الطلب شايف اسم المندوب ورقمه وزرار الاتصال، والأصناف، وموعد التوصيل.';
+  } finally { await p.close(); }
+}
+
 // ---------- التشغيل ----------
 const browserTests = [
   ['الرئيسية بترسم وفيها المحلات وحقل الإيميل', testHome],
@@ -632,7 +673,8 @@ const browserTests = [
   ['التتبع بلينك التوكن من غير حساب', testTrackToken],
   ['التقييم محتاج تسجيل دخول', testRating],
   ['الجوايز: كارت كشط وتحدي أسبوعي', testRewards],
-  ['هدية الجايزة سطر مجاني في السلة', testGiftLine]
+  ['هدية الجايزة سطر مجاني في السلة', testGiftLine],
+  ['المندوب والأصناف لصاحب الطلب', testDriverShown]
 ];
 
 (async () => {

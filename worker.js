@@ -484,13 +484,7 @@ function count(map, key, now) {
   map.set(key, arr);
   if (map.size > 5000) map.clear();
 }
-function stripDriver(o) {
-  if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
-  const out = Object.assign({}, o);
-  delete out.driver_name;
-  delete out.driver_phone;
-  return out;
-}
+
 async function rpcCall(fn, body) {
   const r = await fetch(SB + '/rest/v1/rpc/' + fn, {
     method: 'POST',
@@ -527,7 +521,9 @@ async function handleTrack(req, env, opts) {
     if (/slow_down/.test(String(e && e.message))) return json({ ok: false, error: 'slow_down', message: SLOW_MSG }, 429);
     return json({ ok: false, error: 'server' }, 502);
   }
-  if (out) return json(opts.strip ? stripDriver(out) : out);
+  // اللي راجع من get_order_status بقى بيتأكد إنه صاحب الطلب (جلسة) وبيرجّع بياناته هو بس،
+  // فمفيش سبب نشيل منه اسم المندوب ورقمه: ده اللي العميل محتاجه عشان يتابع.
+  if (out) return json(out);
   count(trackIp, ip, now);
   return json(null);
 }
