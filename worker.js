@@ -649,6 +649,22 @@ const SEO_SEC = {
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const m2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const fmtM = n => String(m2(n));
+// نهاية العرض بصيغة عربية بتوقيت القاهرة، عشان أي سعر مخفّض يتقال جنبه إنه عرض من أليكس شوب
+function offerEndAr(iso) {
+  try {
+    return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' }).format(new Date(iso));
+  } catch (e) { return ''; }
+}
+function offerLine(p) {
+  if (!p || !p.old || !p.ends) return '';
+  const d = offerEndAr(p.ends);
+  return 'عرض أليكس شوب: ' + fmtM(p.price) + ' ج بدل ' + fmtM(p.old) + ' ج' + (d ? ' لحد ' + d : '');
+}
+function storeOfferEnd(s) {
+  let end = '';
+  for (const p of s.products) { if (p && p.ends && (!end || p.ends < end)) end = p.ends; }
+  return end;
+}
 const price2 = n => m2(n).toFixed(2);
 const ldTag = o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
 
@@ -829,7 +845,9 @@ function storePageBody(s) {
   if (ext) {
     h += '<div class="extbox"><b>الطلب من ' + esc(s.name) + ' بيتم على موقع ' + esc(s.name) + ' الرسمي</b>' +
       'أليكس شوب مش بيوصّل طلبات ' + esc(s.name) + '. اضغط الزرار وهتكمّل طلبك على ' + esc(extHost(s)) + '.<br>' +
-      'الأسعار اللي تحت هي أسعار ' + esc(s.name) + ' المعلنة، وبتتحدّث مع كتالوج أليكس شوب.</div>';
+      (storeOfferEnd(s)
+        ? ('في عروض من أليكس شوب على منتجات من المحل ده لحد ' + esc(offerEndAr(storeOfferEnd(s))) + '، والسعر المشطوب هو سعر الكتالوج.')
+        : ('الأسعار اللي تحت هي أسعار ' + esc(s.name) + ' المعلنة، وبتتحدّث مع كتالوج أليكس شوب.')) + '</div>';
     h += '<a class="cta" href="' + esc(ext) + '" target="_blank" rel="noopener noreferrer">اطلب من موقع ' + esc(s.name) + ' الرسمي ↗</a>';
   } else {
     h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب من ' + esc(s.name) + ' على أليكس شوب</a>';
@@ -848,8 +866,12 @@ function storePageBody(s) {
     h += '</ul>';
   }
   h += '<p class="note">' + (ext
-    ? ('الأسعار والتوفر من كتالوج أليكس شوب لمحل ' + esc(s.name) + '، والسعر المعروض هو سعر ' + esc(s.name) + ' المعلن. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي.')
-    : 'الأسعار والتوفر بيتقرأوا من بيانات المحل نفسها وقت فتح الصفحة، وبيتحدّثوا مع الموقع. لو منتج نفد أو السعر اتغير، الموقع هو المرجع النهائي وقت الطلب.') + '</p>';
+    ? (storeOfferEnd(s)
+      ? ('في عروض من أليكس شوب على منتجات من المحل ده لحد ' + esc(offerEndAr(storeOfferEnd(s))) + '، والسعر المشطوب هو سعر الكتالوج، مش سعر معلن من ' + esc(s.name) + '. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي.')
+      : ('الأسعار والتوفر من كتالوج أليكس شوب لمحل ' + esc(s.name) + '، والسعر المعروض هو سعر ' + esc(s.name) + ' المعلن. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي.'))
+    : (storeOfferEnd(s)
+      ? ('في عروض من أليكس شوب على منتجات من المحل ده لحد ' + esc(offerEndAr(storeOfferEnd(s))) + '، والسعر المشطوب هو السعر اللي كان قبل العرض. باقي الأسعار والتوفر بيتقرأوا من بيانات المحل نفسها وقت فتح الصفحة.')
+      : 'الأسعار والتوفر بيتقرأوا من بيانات المحل نفسها وقت فتح الصفحة، وبيتحدّثوا مع الموقع. لو منتج نفد أو السعر اتغير، الموقع هو المرجع النهائي وقت الطلب.')) + '</p>';
   h += '</main>' + seoFoot();
   return h;
 }
@@ -886,8 +908,8 @@ function productPageBody(s, p) {
   h += '<p class="st">' + esc(p.unit) + ' · <a href="' + esc(storePath(s)) + '" style="color:var(--gold)">' + esc(s.name) + '</a></p>';
   h += '<div class="price">' + fmtM(p.price) + ' ج' + (p.old ? '<s>' + fmtM(p.old) + ' ج</s>' : '') + '</div>';
   h += '<p class="st">' + (ext
-    ? ('سعر ' + esc(s.name) + ' المعلن · الطلب من موقع ' + esc(s.name) + ' الرسمي')
-    : ((p.oos ? 'نفد حالياً' : 'متوفر للطلب') + (hoursLine(s) ? ' · ' + esc(hoursLine(s)) : ''))) + '</p>';
+    ? (p.ends ? (esc(offerLine(p)) + ' · الطلب من موقع ' + esc(s.name) + ' الرسمي') : ('سعر ' + esc(s.name) + ' المعلن · الطلب من موقع ' + esc(s.name) + ' الرسمي'))
+    : ((p.oos ? 'نفد حالياً' : 'متوفر للطلب') + (p.ends ? ' · ' + esc(offerLine(p)) : '') + (hoursLine(s) ? ' · ' + esc(hoursLine(s)) : ''))) + '</p>';
   if (!ext) h += '<div class="chips"><span>توصيل العجمي</span><span>كاش أو فودافون كاش</span>' + (s.time ? '<span>⏱ ' + esc(s.time) + '</span>' : '') + '</div>';
   h += '</div>';
   if (ext) {
@@ -906,8 +928,12 @@ function productPageBody(s, p) {
     h += '</ul>';
   }
   h += '<p class="note">' + (ext
-    ? ('السعر من كتالوج أليكس شوب لمحل ' + esc(s.name) + '، وهو سعر ' + esc(s.name) + ' المعلن. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + esc(s.name) + '.')
-    : ('السعر والتوفر من بيانات ' + esc(s.name) + ' نفسها وقت فتح الصفحة. التوصيل داخل العجمي، الإسكندرية.')) + '</p>';
+    ? (p.ends
+      ? ('السعر المخفّض عرض من أليكس شوب لحد ' + esc(offerEndAr(p.ends)) + '، مش سعر معلن من ' + esc(s.name) + '. السعر القديم ' + fmtM(p.old) + ' ج هو اللي في كتالوجنا، والطلب بيتم على موقع ' + esc(s.name) + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + esc(s.name) + '.')
+      : ('السعر من كتالوج أليكس شوب لمحل ' + esc(s.name) + '، وهو سعر ' + esc(s.name) + ' المعلن. الطلب بيتم على موقع ' + esc(s.name) + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + esc(s.name) + '.'))
+    : (p.ends
+      ? ('عرض أليكس شوب لحد ' + esc(offerEndAr(p.ends)) + '، وبعد كده السعر بيرجع لـ ' + fmtM(p.old) + ' ج. التوصيل داخل العجمي، الإسكندرية.')
+      : ('السعر والتوفر من بيانات ' + esc(s.name) + ' نفسها وقت فتح الصفحة. التوصيل داخل العجمي، الإسكندرية.'))) + '</p>';
   h += '</main>' + seoFoot();
   return h;
 }
@@ -921,7 +947,7 @@ function productJsonLd(s, p) {
     price: price2(p.price),
     availability: p.oos ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
     itemCondition: 'https://schema.org/NewCondition',
-    seller: { '@type': 'Organization', name: s.name }
+    seller: { '@type': 'Organization', name: p.ends ? 'أليكس شوب' : s.name }
   };
   if (p.ends) { const d = new Date(p.ends); if (!isNaN(d.getTime())) offer.priceValidUntil = d.toISOString().slice(0, 10); }
   const prod = {
@@ -930,7 +956,7 @@ function productJsonLd(s, p) {
     name: p.name,
     sku: s.id + '/' + p.id,
     description: p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + (extUrl(s)
-      ? ('، سعر ' + s.name + ' المعلن. الطلب بيتم على موقع ' + s.name + ' الرسمي.')
+      ? (p.ends ? ('، عرض أليكس شوب لحد ' + offerEndAr(p.ends) + '. الطلب بيتم على موقع ' + s.name + ' الرسمي.') : ('، سعر ' + s.name + ' المعلن. الطلب بيتم على موقع ' + s.name + ' الرسمي.'))
       : ' على أليكس شوب، توصيل داخل العجمي، الإسكندرية.'),
     offers: offer
   };
@@ -962,7 +988,8 @@ async function buildStorePage(req, env, id) {
   const low = prices.length ? Math.min.apply(null, prices) : 0;
   const title = s.name + (s.cat ? ' — ' + s.cat : '') + ' | أليكس شوب العجمي';
   const desc = extUrl(s)
-    ? (s.cat + ' من ' + s.name + ' — ' + s.products.length + ' منتج معروض بأسعار ' + s.name + ' المعلنة' + (low ? ' من ' + fmtM(low) + ' ج' : '') +
+    ? ((storeOfferEnd(s) ? ('في عروض من أليكس شوب على منتجات من ' + s.name + ' لحد ' + offerEndAr(storeOfferEnd(s)) + '. ') : '') +
+      s.cat + ' من ' + s.name + ' — ' + s.products.length + ' منتج معروض' + (storeOfferEnd(s) ? '' : ' بأسعار ' + s.name + ' المعلنة') + (low ? ' من ' + fmtM(low) + ' ج' : '') +
       '. الطلب بيتم على موقع ' + s.name + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + s.name + '.')
     : ('اطلب ' + s.cat + ' من ' + s.name + ' في العجمي، الإسكندرية عبر أليكس شوب. ' + s.products.length +
       ' منتج معروض' + (low ? ' بأسعار من ' + fmtM(low) + ' ج' : '') + '، والتوصيل لحد باب البيت. الدفع كاش عند الاستلام أو فودافون كاش.');
@@ -982,7 +1009,9 @@ async function buildProductPage(req, env, sid, pid) {
   if (!p) return seoNotFound();
   const title = p.name + (p.unit ? ' — ' + p.unit : '') + ' من ' + s.name + ' | أليكس شوب';
   const desc = extUrl(s)
-    ? (p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' بسعر ' + fmtM(p.price) + ' ج، وهو سعر ' + s.name + ' المعلن. الطلب بيتم على موقع ' + s.name + ' الرسمي.' + (p.oos ? ' نفد حالياً.' : ''))
+    ? (p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + (p.ends
+      ? (' بعرض أليكس شوب ' + fmtM(p.price) + ' ج بدل ' + fmtM(p.old) + ' ج لحد ' + offerEndAr(p.ends) + '. الطلب بيتم على موقع ' + s.name + ' الرسمي.')
+      : (' بسعر ' + fmtM(p.price) + ' ج، وهو سعر ' + s.name + ' المعلن. الطلب بيتم على موقع ' + s.name + ' الرسمي.')) + (p.oos ? ' نفد حالياً.' : ''))
     : (p.name + (p.unit ? ' (' + p.unit + ')' : '') + ' من ' + s.name + ' بسعر ' + fmtM(p.price) + ' ج على أليكس شوب، توصيل داخل العجمي، الإسكندرية.' + (p.oos ? ' نفد حالياً.' : ''));
   return seoPage({ title: title, desc: desc, canonical: absPath(prodPath(s, p)), body: productPageBody(s, p), jsonld: productJsonLd(s, p) });
 }
