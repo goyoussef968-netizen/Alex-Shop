@@ -7,3 +7,4 @@ wrangler.jsonc
 worker.js
 telegram-bot
 tests
+.wrangler
