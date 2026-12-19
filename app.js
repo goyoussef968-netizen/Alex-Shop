@@ -350,7 +350,34 @@ async function loadStores(){
 }
 function getStores(){return STORES}
 function getCart(){try{return JSON.parse(localStorage.getItem(K_CART))||[]}catch(e){return[]}}
-function setCart(c){localStorage.setItem(K_CART,JSON.stringify(c));updateCount()}
+function setCart(c){localStorage.setItem(K_CART,JSON.stringify(c));updateCount();recordCartSoon()}
+
+// ===== السلة المتروكة: تبليغ السيرفر بسلة العميل المسجل =====
+let _cartTimer=null;
+function recordCartSoon(){
+  clearTimeout(_cartTimer);
+  _cartTimer=setTimeout(recordCartNow,4000); // تجميع التغييرات المتتالية
+}
+function recordCartNow(){
+  try{
+    const tk=getToken();
+    if(!tk)return; // زائر مش مسجل — مفيش تبليغ
+    const items=getCart().map(i=>{const p=findProd(i.id);return p?{id:i.id,name:p.name,price:p.price,qty:i.qty}:null}).filter(Boolean);
+    fetch(SUPABASE_URL+'/rest/v1/rpc/record_cart',{
+      method:'POST',
+      headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        p_token:tk,
+        p_phone:localStorage.getItem('alexshop_phone')||'',
+        p_name:localStorage.getItem('alexshop_name')||'',
+        p_items:items,
+        p_total:cartTotals().sub
+      }),
+      keepalive:true
+    }).catch(()=>{});
+  }catch(e){}
+}
+window.addEventListener('pagehide',()=>{try{recordCartNow()}catch(e){}});
 function updateCount(){document.getElementById('cartCount').textContent=getCart().reduce((a,i)=>a+i.qty,0)}
 // ===== هدية الجايزة: سطر مستقل في السلة، مجاني، والسيرفر هو اللي بيضيفه في الطلب =====
 const K_GIFT='alexshop_gift_v1';

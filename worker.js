@@ -237,7 +237,8 @@ const SESSION_RPCS = new Set([
   'set_order_slot', 'set_my_email', 'apply_referral', 'submit_support_message',
   'submit_product_suggestion', 'request_data_deletion', 'get_my_orders',
   'get_order_rating', 'submit_order_rating',
-  'get_reward_state', 'scratch_reward_card', 'claim_challenge_reward', 'claim_gift_coupon'
+  'get_reward_state', 'scratch_reward_card', 'claim_challenge_reward', 'claim_gift_coupon',
+  'record_cart'
 ]);
 const sessHits = new Map();
 function cookieValue(req, name) {
@@ -352,7 +353,16 @@ function outJson(obj, status, extra) {
   const h = Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, extra || {});
   return new Response(JSON.stringify(obj), { status: status || 200, headers: h });
 }
-async function handleSession(req, env) {
+// ---- تنبيه محاولات الدخول الفاشلة: تسجيل المحاولة من غير ما نأثر على الدخول ----
+// النداء fire-and-forget عبر waitUntil، وأي فشل (الدالة مش موجودة لسه، شبكة)
+// بيعدي بصمت ومبيكسرش تسجيل الدخول أبداً.
+function logLoginAttempt(ctx, phone, success) {
+  try {
+    const p = rpcCall('log_login_attempt', { p_phone: phone, p_success: !!success }).catch(() => {});
+    if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+  } catch (e) {}
+}
+async function handleSession(req, env, ctx) {
   if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
   const ip = req.headers.get('CF-Connecting-IP') || 'x';
   const now = Date.now();
@@ -388,6 +398,7 @@ async function handleSession(req, env) {
   let d;
   try { d = await rpcCall(fn, payload); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
+  logLoginAttempt(ctx, phone, !!(d && d.ok));
   if (!d || !d.ok) return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' }, 200);
   if (!COOKIE_SESSION || !d.token) return outJson(d);
   // the token goes into the cookie only; the page gets the non-secret fields
@@ -1244,7 +1255,7 @@ export default {
       if (u.pathname === '/api/password/request') return await handlePasswordRequest(req, env, ctx);
       if (u.pathname === '/api/password/reset') return await handlePasswordReset(req, env);
       if (u.pathname === '/api/assist') return await handleAssist(req, env);
-      if (u.pathname === '/api/session') return await handleSession(req, env);
+      if (u.pathname === '/api/session') return await handleSession(req, env, ctx);
       if (u.pathname === '/api/staff/login') return await handleStaffLogin(req, env);
       if (u.pathname === '/api/staff/whoami') return await handleStaffWho(req, env);
       if (u.pathname === '/api/driver/whoami') return await handleDriverWho(req, env);
