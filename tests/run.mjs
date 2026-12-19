@@ -663,6 +663,137 @@ async function testDriverShown(b) {
   } finally { await p.close(); }
 }
 
+
+// ---------- تغطية قائمة RPC في الووركر ----------
+// الدرس: مسار الكوبون كان بيرجع 404 ١٣ يوم والاختبارات خضراء، لأن مفيش اختبار
+// كان بيدخل على allowlist بتاعة الجلسة. الاختبارات دي بتقفل الباب ده.
+const RPC_PUBLIC_OK = new Set(['get_offers', 'get_popularity', 'confirm_email', 'unsubscribe_email', 'get_session', 'check_discount']);
+// معروف ومُبلَّغ عنه: get_my_orders في قائمة الجلسة بس مش متجرحة لـ anon، فالصفحة الرئيسية
+// مابتجيبش شريط "طلباتي" وهي شغالة. مش بنصلّحها من غير قرار، بس بنسمّيها في نتيجة الاختبار
+// عشان تفضل ظاهرة لحد ما تتحل (الحل الصح: تقرأ الرقم من الجلسة مش من p_phone).
+const RPC_KNOWN_UNGRANTED = new Set(['get_my_orders']);
+const CUSTOMER_FILES = ['app.js', 'track-core.js', 'track-rating.js', 'track-rewards.js', 'track-approval.js', 'session-client.js', 'reset.js', 'index.html', 'track.html', 'reset.html'];
+
+function workerSessionRpcs() {
+  const src = fs.readFileSync(path.join(REPO, 'worker.js'), 'utf8');
+  const m = /const SESSION_RPCS = new Set\(\[([\s\S]*?)\]\)/.exec(src);
+  if (!m) throw new Error('مش لاقي SESSION_RPCS في worker.js');
+  return new Set((m[1].match(/'[a-z_0-9]+'/g) || []).map((x) => x.slice(1, -1)));
+}
+function rpcNamesIn(src) {
+  const out = new Set();
+  for (const m of src.matchAll(/\/rest\/v1\/rpc\/([a-z_0-9]+)/g)) out.add(m[1]);
+  for (const m of src.matchAll(/\brpc\('([a-z_0-9]+)'/g)) out.add(m[1]);
+  for (const m of src.matchAll(/\/api\/rpc\/([a-z_0-9]+)/g)) out.add(m[1]);
+  return out;
+}
+
+async function testRpcCoverage() {
+  const sess = workerSessionRpcs();
+  const missing = [];
+  const seen = new Set();
+  for (const f of CUSTOMER_FILES) {
+    let src = '';
+    try { src = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { continue; }
+    for (const n of rpcNamesIn(src)) {
+      seen.add(n);
+      if (!sess.has(n) && !RPC_PUBLIC_OK.has(n)) missing.push(n + ' (في ' + f + ')');
+    }
+  }
+  if (missing.length) throw new Error('دوال بتناديها الواجهة ومش في allowlist بتاعة الجلسة، يعني هترجع 404: ' + missing.join(', '));
+  return 'كل ' + seen.size + ' دالة بتناديها الواجهة موجودة في القائمة أو مسموحة صراحةً.';
+}
+
+async function testWorkerRoutes() {
+  const src = fs.readFileSync(path.join(REPO, 'worker.js'), 'utf8');
+  const routes = new Set((src.match(/u\.pathname === '([^']+)'/g) || []).map((x) => x.slice(16, -1)));
+  const missing = [];
+  for (const f of ['prep.html', 'driver.html', 'admin.html', 'admin2.js', 'admin-core.js']) {
+    let page = '';
+    try { page = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { continue; }
+    for (const m of page.matchAll(/fetch\('(\/api\/[a-zA-Z\/_-]+)'/g)) {
+      const p = m[1];
+      if (!routes.has(p) && !src.includes("'" + p + "'")) missing.push(p + ' (في ' + f + ')');
+    }
+  }
+  if (missing.length) throw new Error('صفحات بتكلّم مسارات مش موجودة في الووركر: ' + missing.join(', '));
+  return 'كل المسارات اللي بتناديها صفحات التجهيز والأدمن موجودة في الووركر.';
+}
+
+// ---------- فحص حي: كل مسار جلسة بيرجع رد حقيقي، وكل دالة متجرحة للدور الصح ----------
+async function testSessionPathsLive() {
+  const DB = process.env.ALEXSHOP_DB_TOKEN || '';
+  if (!DB) return 'متخطّى: مفيش ALEXSHOP_DB_TOKEN (بيتخطى على GitHub، وبيتشغّل في البوابة المحلية).';
+  const PHONE = '01000007777', PASS = 'TestPass!2026';
+  const sql = async (q) => {
+    const r = await fetch('https://api.supabase.com/v1/projects/uwovnuhwayekvcwkulgx/database/query', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + DB, 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q })
+    });
+    const t = await r.text();
+    if (!r.ok) throw new Error('sql: ' + t.slice(0, 200));
+    return JSON.parse(t || '[]');
+  };
+  const cleanup = async () => {
+    await sql(`delete from public.customer_sessions where phone = '${PHONE}';
+               delete from public.abandoned_carts where phone = '${PHONE}';
+               delete from public.customers where phone = '${PHONE}';`);
+  };
+  try {
+    await cleanup();
+    await sql(`insert into public.customers (phone, name, password_hash)
+               values ('${PHONE}', 'حساب اختبار', extensions.crypt('${PASS}', extensions.gen_salt('bf')))`);
+    const lr = await fetch(BASE + '/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', phone: PHONE, password: PASS }) });
+    const ld = await lr.json().catch(() => null);
+    if (!ld || !ld.ok) throw new Error('تسجيل دخول حساب الاختبار فشل: ' + JSON.stringify(ld).slice(0, 120));
+    // في وضع الكوكي التوكن مش بيرجع في الرد، فبناخده من Set-Cookie زي المتصفح
+    const setC = lr.headers.get('set-cookie') || '';
+    const mC = /as_sess=([^;]+)/.exec(setC);
+    const cookie = mC ? 'as_sess=' + mC[1] : 'as_sess=' + (ld.token || '');
+    if (!/as_sess=[0-9a-fA-F-]{36}/.test(cookie)) throw new Error('مفيش كوكي جلسة في رد تسجيل الدخول: ' + setC.slice(0, 80));
+    const sess = workerSessionRpcs();
+    const bad = [];
+    for (const fn of sess) {
+      if (fn === 'get_my_orders') continue;   // دالة مش متجرحة لـ anon أصلاً - ليها بند لوحده تحت
+      const r = await fetch(BASE + '/api/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: '{}' });
+      let body = null;
+      try { body = await r.json(); } catch (e) {}
+      const err = body && body.error;
+      if (r.status === 404 || err === 'not_found') bad.push(fn + ' → 404/not_found');
+      if (r.status === 401 || err === 'no_session') bad.push(fn + ' → الجلسة مش واصلة للووركر');
+    }
+    if (bad.length) throw new Error('مسارات جلسة مش شغالة من الويب: ' + bad.join('، '));
+
+    // كل دالة بيناديها العميل متجرحة لـ anon، وكل دالة أدمن لـ authenticated، وكل دالة تجهيز/مندوب لـ anon
+    const grants = await sql(`select p.proname,
+        has_function_privilege('anon', p.oid, 'EXECUTE') as anon_ok,
+        has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth_ok
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'`);
+    const g = new Map(grants.map((r) => [r.proname, r]));
+    const noGrant = [...sess].filter((fn) => { const r = g.get(fn); return r && !r.anon_ok && !RPC_KNOWN_UNGRANTED.has(fn); });
+    const adminNames = new Set();
+    for (const f of ['admin.html', 'admin2.js', 'admin-core.js']) {
+      let src = ''; try { src = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { continue; }
+      for (const m of src.matchAll(/\/rest\/v1\/rpc\/([a-z_0-9]+)/g)) if (m[1].startsWith('admin_') || m[1] === 'driver_rotate_token') adminNames.add(m[1]);
+    }
+    const adminNoGrant = [...adminNames].filter((fn) => { const r = g.get(fn); return !r || !r.auth_ok; });
+    const staffNames = new Set();
+    for (const f of ['prep.html', 'driver.html']) {
+      let src = ''; try { src = fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { continue; }
+      for (const m of src.matchAll(/\brpc\('([a-z_0-9]+)'/g)) staffNames.add(m[1]);
+    }
+    const staffNoGrant = [...staffNames].filter((fn) => { const r = g.get(fn); return !r || !r.anon_ok; });
+    const problems = [];
+    if (noGrant.length) problems.push('دوال عميل مش متجرحة لـ anon: ' + noGrant.join(', '));
+    if (adminNoGrant.length) problems.push('دوال أدمن مش متجرحة لـ authenticated: ' + adminNoGrant.join(', '));
+    if (staffNoGrant.length) problems.push('دوال تجهيز/مندوب مش متجرحة: ' + staffNoGrant.join(', '));
+    if (problems.length) throw new Error(problems.join(' | '));
+    return sess.size + ' مسار جلسة بيرجع رد حقيقي (مش 404)، و' + adminNames.size + ' دالة أدمن و' + staffNames.size + ' دالة تجهيز متجرحين للدور الصح. ملاحظة مُبلَّغ عنها: ' + [...RPC_KNOWN_UNGRANTED].join(', ') + ' لسه مش متجرحة لـ anon.';
+  } finally {
+    try { await cleanup(); } catch (e) {}
+  }
+}
+
 // ---------- التشغيل ----------
 const browserTests = [
   ['الرئيسية بترسم وفيها المحلات وحقل الإيميل', testHome],
@@ -679,7 +810,10 @@ const browserTests = [
 
 (async () => {
   console.log('الاختبارات على: ' + BASE + '\n');
-  for (const [name, fn] of [['كل زرار وراه دالة', testHandlers], ['الـ sitemap', testSitemap]]) {
+  for (const [name, fn] of [['كل زرار وراه دالة', testHandlers], ['الـ sitemap', testSitemap],
+    ['كل RPC في الواجهة موجود في قائمة السيرفر', testRpcCoverage],
+    ['مسارات الووركر اللي بتناديها الصفحات', testWorkerRoutes],
+    ['مسارات الجلسة والدوال متجرحة صح', testSessionPathsLive]]) {
     if (ONLY && !name.includes(ONLY)) continue;
     try { record(name, true, await fn()); } catch (e) { record(name, false, e.message); }
   }
