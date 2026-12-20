@@ -672,6 +672,16 @@ const RPC_PUBLIC_OK = new Set(['get_offers', 'get_popularity', 'confirm_email', 
 // مابتجيبش شريط "طلباتي" وهي شغالة. مش بنصلّحها من غير قرار، بس بنسمّيها في نتيجة الاختبار
 // عشان تفضل ظاهرة لحد ما تتحل (الحل الصح: تقرأ الرقم من الجلسة مش من p_phone).
 const RPC_KNOWN_UNGRANTED = new Set(['get_my_orders']);
+const SESSION_RPC_SWEEP = new Set([
+  'get_session', 'my_order_actions', 'customer_answer', 'my_referral', 'my_welcome_code',
+  'update_my_name', 'change_my_password', 'logout_other_devices', 'place_order',
+  'set_order_slot', 'set_my_email', 'apply_referral', 'submit_support_message',
+  'submit_product_suggestion', 'request_data_deletion', 'get_order_rating', 'submit_order_rating',
+  'get_reward_state', 'scratch_reward_card', 'claim_challenge_reward', 'claim_gift_coupon',
+  'record_cart', 'check_discount_v2', 'customer_answer_none'
+]);
+// get_my_orders is deliberately not granted to anon and is not reachable for customers.
+const SESSION_RPC_SWEEP_EXCEPTIONS = new Set(['get_my_orders']);
 const CUSTOMER_FILES = ['app.js', 'track-core.js', 'track-rating.js', 'track-rewards.js', 'track-approval.js', 'session-client.js', 'reset.js', 'index.html', 'track.html', 'reset.html'];
 
 function workerSessionRpcs() {
@@ -686,6 +696,23 @@ function rpcNamesIn(src) {
   for (const m of src.matchAll(/\brpc\('([a-z_0-9]+)'/g)) out.add(m[1]);
   for (const m of src.matchAll(/\/api\/rpc\/([a-z_0-9]+)/g)) out.add(m[1]);
   return out;
+}
+
+function testSessionSweepCoverage() {
+  const worker = workerSessionRpcs();
+  const untested = [...worker].filter((fn) => !SESSION_RPC_SWEEP.has(fn) && !SESSION_RPC_SWEEP_EXCEPTIONS.has(fn));
+  const stale = [...SESSION_RPC_SWEEP].filter((fn) => !worker.has(fn));
+  const invalidExceptions = [...SESSION_RPC_SWEEP_EXCEPTIONS].filter((fn) => !worker.has(fn));
+  const overlapping = [...SESSION_RPC_SWEEP].filter((fn) => SESSION_RPC_SWEEP_EXCEPTIONS.has(fn));
+  if (untested.length || stale.length || invalidExceptions.length || overlapping.length) {
+    throw new Error([
+      untested.length && 'مسارات جلسة مش متفحوصة: ' + untested.join(', '),
+      stale.length && 'مسارات في الفحص مش موجودة في SESSION_RPCS: ' + stale.join(', '),
+      invalidExceptions.length && 'استثناءات مش موجودة في SESSION_RPCS: ' + invalidExceptions.join(', '),
+      overlapping.length && 'مسارات مدرجة كفحص واستثناء: ' + overlapping.join(', ')
+    ].filter(Boolean).join(' | '));
+  }
+  return SESSION_RPC_SWEEP.size + ' مسار جلسة في الفحص، و' + SESSION_RPC_SWEEP_EXCEPTIONS.size + ' استثناء موثّق.';
 }
 
 async function testRpcCoverage() {
@@ -753,8 +780,7 @@ async function testSessionPathsLive() {
     if (!/as_sess=[0-9a-fA-F-]{36}/.test(cookie)) throw new Error('مفيش كوكي جلسة في رد تسجيل الدخول: ' + setC.slice(0, 80));
     const sess = workerSessionRpcs();
     const bad = [];
-    for (const fn of sess) {
-      if (fn === 'get_my_orders') continue;   // دالة مش متجرحة لـ anon أصلاً - ليها بند لوحده تحت
+    for (const fn of SESSION_RPC_SWEEP) {
       const r = await fetch(BASE + '/api/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: '{}' });
       let body = null;
       try { body = await r.json(); } catch (e) {}
@@ -788,7 +814,7 @@ async function testSessionPathsLive() {
     if (adminNoGrant.length) problems.push('دوال أدمن مش متجرحة لـ authenticated: ' + adminNoGrant.join(', '));
     if (staffNoGrant.length) problems.push('دوال تجهيز/مندوب مش متجرحة: ' + staffNoGrant.join(', '));
     if (problems.length) throw new Error(problems.join(' | '));
-    return sess.size + ' مسار جلسة بيرجع رد حقيقي (مش 404)، و' + adminNames.size + ' دالة أدمن و' + staffNames.size + ' دالة تجهيز متجرحين للدور الصح. ملاحظة مُبلَّغ عنها: ' + [...RPC_KNOWN_UNGRANTED].join(', ') + ' لسه مش متجرحة لـ anon.';
+    return SESSION_RPC_SWEEP.size + ' مسار جلسة بيرجع رد حقيقي (مش 404)، و' + adminNames.size + ' دالة أدمن و' + staffNames.size + ' دالة تجهيز متجرحين للدور الصح. ملاحظة مُبلَّغ عنها: ' + [...RPC_KNOWN_UNGRANTED].join(', ') + ' لسه مش متجرحة لـ anon.';
   } finally {
     try { await cleanup(); } catch (e) {}
   }
@@ -812,6 +838,7 @@ const browserTests = [
   console.log('الاختبارات على: ' + BASE + '\n');
   for (const [name, fn] of [['كل زرار وراه دالة', testHandlers], ['الـ sitemap', testSitemap],
     ['كل RPC في الواجهة موجود في قائمة السيرفر', testRpcCoverage],
+    ['تغطية فحص مسارات الجلسة', testSessionSweepCoverage],
     ['مسارات الووركر اللي بتناديها الصفحات', testWorkerRoutes],
     ['مسارات الجلسة والدوال متجرحة صح', testSessionPathsLive]]) {
     if (ONLY && !name.includes(ONLY)) continue;
