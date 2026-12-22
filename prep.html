@@ -7,8 +7,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/brand-icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="robots" content="noindex,nofollow,noarchive">
 <title>تجهيز الطلبات — أليكس شوب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="prep.css">
 </head>
@@ -262,8 +264,8 @@ async function pickSub(line){
  const cands=(d&&d.ok&&Array.isArray(d.candidates))?d.candidates:[];
  const cat=(d&&d.cat)||'';
  const sname=it.store||'المتجر';
- const pick=p=>`<div class="pick" onclick="chooseSub(${line},'${esc(p.id).replace(/&#39;/g,'')}')">
- <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="">':''}</div>
+ const pick=p=>`<div class="pick" data-pick-line="${Number(line)||0}" data-pick-id="${esc(p.id)}">
+ <div style="display:flex;align-items:center;gap:10px"><div class="thumb">${p.img?'<img src="'+esc(p.img)+'" alt="" width="40" height="40" loading="lazy" decoding="async">':''}</div>
  <div><div style="font-weight:700">${esc(p.name)}</div><div class="sub">${esc(p.unit||'')}${cat?' · '+esc(cat):''}</div></div></div>
  <div class="pr">${fmtM(p.price)} ج</div></div>`;
  const body=cands.map(pick).join('');
@@ -274,7 +276,8 @@ async function pickSub(line){
  });
  const grp=norm.find(g=>g.store_id===sid)||norm[0];
  const all=((grp&&grp.products)||[]).filter(x=>x&&(x.name||x.id)&&x.id!==it.item_id);
- document.getElementById('sheetBox').innerHTML=`
+ const sheetBox=document.getElementById('sheetBox');
+ sheetBox.innerHTML=`
  <div class="top"><h2>اختار بديل</h2><button class="btn sm gray" onclick="paintReview()">✕ رجوع</button></div>
  <div class="meta">${esc(it.name||'')} — ${body?'أقرب بدائل متوفرة من نفس القسم':'مفيش بديل متوفر من نفس القسم'} في ${esc(sname)}${cat?' ('+esc(cat)+')':''}. السعر بيتحدد من السيرفر.</div>
  <div class="items" style="margin-top:10px">${body||'<div class="empty">مفيش بديل قريب من نفس القسم في المتجر ده دلوقتي</div>'}</div>
@@ -283,6 +286,10 @@ async function pickSub(line){
  <input id="pq" placeholder="دوّر في كل منتجات المتجر..." oninput="filterPick(this.value)">
  <div id="plist">${all.map(pick).join('')||'<div class="empty">مفيش منتجات في المتجر ده</div>'}</div>
  </div>`;
+ sheetBox.onclick=e=>{
+  const el=e.target.closest('[data-pick-id]');
+  if(el&&sheetBox.contains(el)) chooseSub(Number(el.getAttribute('data-pick-line'))||0,el.getAttribute('data-pick-id')||'');
+ };
 }
 function toggleFallback(){const b=document.getElementById('fbbox');if(b)b.style.display=b.style.display==='none'?'':'none'}
 function filterPick(v){

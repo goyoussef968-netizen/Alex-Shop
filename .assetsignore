@@ -8,3 +8,7 @@ worker.js
 telegram-bot
 tests
 .wrangler
+.agents
+.github
+package.json
+package-lock.json

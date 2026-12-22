@@ -107,8 +107,8 @@ D.push(['أليكس شوب · العجمي','Alex Shop · Agamy']);
 var TP=/[\s.:!؟?…]+$/;
 D.forEach(function(p){if(!p[1])return;var a=p[0],e=p[1];if(TP.test(a)){a=a.replace(TP,'');e=e.replace(/[\s.:!?…]+$/,'')}p=[a,e];var k=norm(a);EXACT[k]=e;if(/\s/.test(a)||a.length>=6)PH.push(p)});
 PH.sort(function(a,b){return b[0].length-a[0].length});
-function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
-var PHRE=PH.length?new RegExp(PH.map(function(p){return esc(p[0])}).join('|'),'g'):null;
+function escRx(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+var PHRE=PH.length?new RegExp(PH.map(function(p){return escRx(p[0])}).join('|'),'g'):null;
 var PHMAP=Object.create(null);PH.forEach(function(p){PHMAP[p[0]]=p[1]});
 function norm(s){return s.replace(/\s+/g,' ').trim()}
 // جمل فيها اسم محل أو أرقام

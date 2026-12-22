@@ -537,8 +537,8 @@ function pageCoupons(){
         <td data-label="قيمة الخصم" class="num">${money(c.value)}</td>
         <td data-label="الحالة"><span class="chip ${c.active ? 'go' : 'off'}"><i></i>${c.active ? 'شغال' : 'موقوف'}</span></td>
         <td data-label="">
-          <button class="btn small gray" type="button" onclick="toggleCode('${esc(c.code)}', ${!c.active})">${c.active ? 'أوقف' : 'شغّل'}</button>
-          <button class="btn small red" type="button" onclick="delCode('${esc(c.code)}')">حذف</button>
+          <button class="btn small gray" type="button" data-code-act="toggle" data-code="${esc(c.code)}" data-active="${!c.active}">${c.active ? 'أوقف' : 'شغّل'}</button>
+          <button class="btn small red" type="button" data-code-act="del" data-code="${esc(c.code)}">حذف</button>
         </td></tr>`).join('') || '<tr><td>مفيش أكواد لسه</td></tr>'}
     </tbody></table>
     <details open><summary>ضيف كود جديد</summary>
@@ -549,6 +549,13 @@ function pageCoupons(){
       <button class="btn" type="button" onclick="addCode()">ضيف الكود</button>
     </details>
   </section>`;
+  document.getElementById('app').querySelectorAll('[data-code-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.getAttribute('data-code') || '';
+      if (btn.getAttribute('data-code-act') === 'toggle') toggleCode(code, btn.getAttribute('data-active') === 'true');
+      else delCode(code);
+    });
+  });
 }
 
 /* ====== الإعدادات ====== */

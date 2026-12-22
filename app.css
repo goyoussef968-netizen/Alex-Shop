@@ -124,7 +124,7 @@ body.light .ordrow .amt{color:var(--gold)}
 
 /* ===== مقدمة ثابتة عن الخدمة والأقسام (بتظهر قبل ما الموقع يحمّل، وبتتشال أول ما الواجهة الحقيقية تظهر) ===== */
 .seocat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin:14px auto 22px;max-width:720px}
-.seocat h2{font-family:'El Messiri',serif;font-size:1.1rem;line-height:1.5;color:var(--gold2);margin-bottom:8px}
+.seocat h1,.seocat h2{font-family:'El Messiri',serif;font-size:1.1rem;line-height:1.5;color:var(--gold2);margin-bottom:8px}
 .seocat-intro{color:var(--muted);font-size:.86rem;line-height:1.8;margin-bottom:14px}
 .seocat-sub{font-size:.92rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:10px}
 .seocat-cats{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
