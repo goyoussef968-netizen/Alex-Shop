@@ -631,8 +631,8 @@ function renderCodes(){
  <td><b dir="ltr">${esc(c.code)}</b></td>
  <td>${fmtM(c.value)} ج</td>
  <td>${c.active?'✓ شغال':' متوقف'}</td>
- <td><button class="btn sm gray" onclick="toggleCode('${c.code}',${!c.active})">${c.active?'أوقف':'شغّل'}</button>
- <button class="btn sm red" onclick="delCode('${c.code}')">حذف</button></td></tr>`).join('')}
+ <td><button class="btn sm gray" data-code-act="toggle" data-code="${esc(c.code)}" data-active="${!c.active}">${c.active?'أوقف':'شغّل'}</button>
+ <button class="btn sm red" data-code-act="del" data-code="${esc(c.code)}">حذف</button></td></tr>`).join('')}
  </table>`:'<div class="empty">مفيش أكواد لسه. ضيف أول كود من تحت.</div>'}
  <details open><summary>➕ ضيف كود جديد</summary>
  <div class="grid2">
@@ -642,6 +642,13 @@ function renderCodes(){
  <button class="btn" style="margin-top:10px" onclick="addCode()">ضيف الكود</button>
  </details>
  </div>`;
+ app.querySelectorAll('[data-code-act]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+   const code=btn.getAttribute('data-code')||'';
+   if(btn.getAttribute('data-code-act')==='toggle') toggleCode(code,btn.getAttribute('data-active')==='true');
+   else delCode(code);
+  });
+ });
 }
 async function addCode(){
  let code=document.getElementById('ncCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');

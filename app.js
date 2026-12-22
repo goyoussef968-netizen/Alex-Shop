@@ -114,7 +114,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
 function pct(p){return p.old?Math.round((1-p.price/p.old)*100):0}
 function rcCard(s,p,pid,why){
  return `<div class="rc" data-rec="${pid}">
-  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" data-c="imgFallback" data-a1="rimg">`:'<div class="rimg">'+svgIcon('bag')+'</div>'}
+  ${IMGMAP[pid]?`<img class="rimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" loading="lazy" decoding="async" data-c="imgFallback" data-a1="rimg">`:'<div class="rimg">'+svgIcon('bag')+'</div>'}
   <div class="rw">${why}</div><div class="rn">${esc(p.name)}</div>
   <div class="rp">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
   ${p.ends?`<div class="rw cd" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}
@@ -282,7 +282,7 @@ function refreshMini(){
  if(show)m.innerHTML='<span>'+svgIcon('basket')+' '+t.n+' منتج · '+fmtM(t.sub)+' ج</span><span>عرض السلة ‹</span>';
 }
 function popQ(pid){requestAnimationFrame(()=>{document.querySelectorAll('[data-pid="'+pid+'"] .q').forEach(e=>e.classList.add('pop'))})}
-function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="🏪">';return svgIcon('store')}
+function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" loading="lazy" decoding="async" data-c="imgEmoji" data-a1="🏪">';return svgIcon('store')}
 // المحلات اللي الطلب فيها بيتم على موقعها الرسمي (كارفور دلوقتي): stores.external_url هو المصدر الوحيد.
 function isExtStore(s){return !!(s&&s.ext)}
 function extHostOf(s){try{return new URL(s.ext).hostname.replace(/^www\./,'')}catch(e){return 'الموقع الرسمي'}}
@@ -297,7 +297,7 @@ function prodCard(s,p){
  const act=isExtStore(s)?extTagHtml(s):(q===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:q===0?`<button class="addbtn" data-c="addToCart" data-a1="${pid}">ضيف</button>`
    :`<div class="stepper"><button data-c="addToCart" data-a1="${pid}">+</button><span class="q">${q}</span><button data-c="decCart" data-a1="${pid}">−</button></div>`);
  return `<div class="prod${p.oos?' oos':''}" data-pid="${pid}">
-  ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" data-c="imgFallback" data-a1="pimg ph">`:'<div class="pimg ph">'+svgIcon('bag')+'</div>'}
+  ${IMGMAP[pid]?`<img class="pimg" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)} — ${esc(s.name)}" loading="lazy" decoding="async" data-c="imgFallback" data-a1="pimg ph">`:'<div class="pimg ph">'+svgIcon('bag')+'</div>'}
   <button class="heart${isWish(pid)?' on':''}" data-w="${pid}" aria-label="مفضلة" data-c="toggleWish" data-a1="${pid}" data-a2="@event">${isWish(pid)?svgIcon('heart','on'):svgIcon('heart')}</button>
   <div class="info"><div class="name" style="cursor:pointer" data-c="openProd" data-a1="${pid}" data-a2="@event">${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</div><div class="unit">${esc(p.unit)}</div><div class="price">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>${p.ends?`<div class="cdl" data-end="${p.ends}">${cdText(p.ends-Date.now())}</div>`:''}</div>
   ${act}
@@ -318,7 +318,7 @@ function doSearch(v,keep){
  if(!hits.length){box.innerHTML='<div class="snone">مفيش نتيجة لـ «'+esc(v)+'» — جرّب كلمة تانية<button class="shbtn" data-c="suggestFrom">'+svgIcon('bulb')+' اقترح علينا نوفّره</button></div>';return}
  box.innerHTML=hits.slice(0,10).map(({s,p})=>{
   const pid=s.id+'/'+p.id,qn=cartQty(pid);
-  return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" data-c="removeSelf">`:''}
+  return `<div class="sr" data-pid="${pid}">${IMGMAP[pid]?`<img class="pimg2" src="${esc(IMGMAP[pid])}" alt="" loading="lazy" decoding="async" data-c="removeSelf">`:''}
    <div class="inf"><div class="n">${esc(p.name)}</div><div class="m">${esc(s.name)} · ${esc(p.unit||'')}</div></div>
    <div class="pr">${p.old?`<s class="oldp">${fmtM(p.old)}</s>`:''}${fmtM(p.price)} ج</div>
    ${isExtStore(s)?extTagHtml(s):(qn===0&&p.oos?`<button class="addbtn oosb" disabled>نفد</button>`:qn===0?`<button class="addbtn" data-c="qAdd" data-a1="${pid}">ضيف</button>`:`<div class="stepper"><button data-c="qAdd" data-a1="${pid}">+</button><span class="q">${qn}</span><button data-c="qDec" data-a1="${pid}">−</button></div>`)}</div>`}).join('')+(hits.length>10?'<div class="snone">وفيه '+(hits.length-10)+' نتيجة تانية — كمّل كتابة عشان تضيّق البحث</div>':'');
@@ -519,7 +519,7 @@ function _render(){
   const pid=state.arg,q=cartQty(pid);
   const sim=st.products.filter(x=>st.id+'/'+x.id!==pid&&((raw.cat&&x.cat===raw.cat)||!raw.cat)).sort((a,b)=>(a.oos?1:0)-(b.oos?1:0)).slice(0,6);
   app.innerHTML=`<button class="back" data-c="go" data-a1="store" data-a2="${st.id}">→ رجوع للمحل</button>
-  <div class="panel pdet">${IMGMAP[pid]?`<img class="pimg big" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" data-c="imgFallback" data-a1="pimg big ph">`:'<div class="pimg big ph">🛍</div>'}
+  <div class="panel pdet">${IMGMAP[pid]?`<img class="pimg big" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" decoding="async" data-c="imgFallback" data-a1="pimg big ph">`:'<div class="pimg big ph">🛍</div>'}
   <h2>${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</h2>
   <div class="sub">${esc(p.unit)} · من <b>${esc(st.name)}</b>${raw.cat?' · '+esc(raw.cat):''}</div>
   <div class="price" style="font-size:1.3rem;margin:10px 0">${p.old?`<s class="oldp">${fmtM(p.old)}</s> `:''}${fmtM(p.price)} ج</div>

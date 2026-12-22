@@ -1,14 +1,24 @@
 // أليكس شوب — موزّع أحداث بدل onclick/onchange داخل الصفحة، عشان نقدر نشيل unsafe-inline من CSP.
 // كل عنصر معاه data-c="اسم الدالة" (+ data-on="نوع الحدث" لو مش click) (+ data-a1..data-a4 للمعاملات).
 // المعاملات الخاصة: @el العنصر نفسه، @event الحدث، @val قيمته، @true/@false، @n:123 رقم.
-function goHref(u){ location.href = u; }
+function safeNavUrl(u){
+  var s = String(u || '').trim();
+  if (!s) return null;
+  if (s.charAt(0) === '#') return s;
+  try {
+    var parsed = new URL(s, location.href);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return s;
+  } catch (e) {}
+  return null;
+}
+function goHref(u){ var ok = safeNavUrl(u); if (ok) location.href = ok; }
 function removeSelf(n){ var el = this; n = Number(n || 0); while (n-- > 0 && el) el = el.parentNode; if (el && el.remove) el.remove(); }
 function imgFallback(cls){ var d = document.createElement('div'); d.className = cls; d.textContent = '🛍'; if (this.replaceWith) this.replaceWith(d); }
 function imgEmoji(txt){ if (this.replaceWith) this.replaceWith(document.createTextNode(txt || '🏪')); }
 function aiCloseBackdrop(e){ if (e && e.target === this) aiClose(); }
 function aiEnter(e){ if (e && e.key === 'Enter') aiSend(); }
 function reorderStop(e, n){ if (e) e.stopPropagation(); reorder(n); }
-function stopHref(e, u){ if (e) e.stopPropagation(); location.href = u; }
+function stopHref(e, u){ if (e) e.stopPropagation(); var ok = safeNavUrl(u); if (ok) location.href = ok; }
 function aiOpenProduct(id){ aiClose(); go('product', id); }
 function aiAdd(id){ addToCart(id); toast('اتضاف للسلة ✓'); }
 

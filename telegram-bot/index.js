@@ -429,20 +429,30 @@ async function answerFor(env, text, hist) {
   return { source: 'fallback', ms, error: res.error || null, cat_items: cat ? cat.items.length : 0 };
 }
 
+function safeEq(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || !a.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    const secret = req.headers.get('x-telegram-bot-api-secret-token') || url.searchParams.get('k') || '';
+    const hdrSecret = req.headers.get('x-telegram-bot-api-secret-token') || req.headers.get('x-probe-key') || '';
+    const querySecret = url.searchParams.get('k') || '';
     const expected = env.TELEGRAM_WEBHOOK_SECRET || '';
-    const probeOk = !!env.PROBE_KEY && secret === env.PROBE_KEY;
+    const probeKey = env.PROBE_KEY || '';
+    const maintSecret = hdrSecret || querySecret;
+    const probeOk = safeEq(maintSecret, probeKey) || safeEq(maintSecret, expected);
 
     if (req.method === 'GET' && url.pathname === '/') {
       return json({ ok: true, service: 'alexshop-telegram' });
     }
 
-    // run a question through the answerer and see the timings (same secret as the webhook)
+    // run a question through the answerer and see the timings (header preferred; ?k= kept for maintenance checks)
     if (req.method === 'GET' && url.pathname === '/probe') {
-      if (!probeOk && (!expected || secret !== expected)) return json({ ok: false, error: 'forbidden' }, 403);
+      if (!probeOk) return json({ ok: false, error: 'forbidden' }, 403);
       const q = String(url.searchParams.get('q') || '').slice(0, 300);
       const chat = String(url.searchParams.get('chat') || '').slice(0, 40);
       const chatKey = chat ? 'probe:' + chat : '';
@@ -460,7 +470,7 @@ export default {
     }
 
     if (req.method === 'GET' && url.pathname === '/log') {
-      if (!probeOk && (!expected || secret !== expected)) return json({ ok: false, error: 'forbidden' }, 403);
+      if (!probeOk) return json({ ok: false, error: 'forbidden' }, 403);
       let stored = [];
       if (env.LOG) {
         try {
@@ -476,7 +486,7 @@ export default {
 
     if (req.method !== 'POST') return json({ ok: false, error: 'method not allowed' }, 405);
 
-    if (!expected || secret !== expected) return json({ ok: false, error: 'forbidden' }, 403);
+    if (!safeEq(hdrSecret, expected)) return json({ ok: false, error: 'forbidden' }, 403);
 
     let update;
     try {
