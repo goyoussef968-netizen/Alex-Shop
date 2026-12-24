@@ -241,7 +241,7 @@ const SESSION_RPCS = new Set([
   'submit_product_suggestion', 'request_data_deletion', 'get_my_orders',
   'get_order_rating', 'submit_order_rating',
   'get_reward_state', 'scratch_reward_card', 'claim_challenge_reward', 'claim_gift_coupon',
-  'record_cart', 'check_discount_v2', 'customer_answer_none'
+  'record_cart', 'check_discount_v2', 'customer_answer_none', 'claim_scratch_card'
 ]);
 const sessHits = new Map();
 // قفل مؤقت بعد محاولات دخول فاشلة: لكل IP+رقم، ولكل IP لوحده.

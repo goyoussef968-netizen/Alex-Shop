@@ -10,6 +10,8 @@ const ANALYTICS={ga4:'G-ZSZ7BPVGKK',metaPixel:'',cfToken:''};
 // عنوان/رقم إنستاباي اللي العميل يحوّل عليه. فاضي = خيار إنستاباي مخفي من العميل.
 const INSTAPAY_HANDLE='01202255463';
 const INSTAPAY_LIVE=true; // يتقلب true بعد تركيب SQL في Supabase
+// كارت الخدش بعد كل طلب: يتقلب true بعد تركيب supabase-scratch-card.sql في Supabase.
+const SCRATCH_LIVE=false;
 const PAY_METHODS=['كاش عند الاستلام','فودافون كاش'].concat(INSTAPAY_HANDLE&&INSTAPAY_LIVE?['إنستاباي']:[]);
 window.dataLayer=window.dataLayer||[];
 function trackEvent(name,params){
@@ -54,6 +56,7 @@ const K_DISC='alexshop_discount';
 const K_ORDERS='alexshop_orders';
 const K_THEME='alexshop_theme';
 const K_AREA='alexshop_area';
+const K_SCRATCH='alexshop_scratch_cards';
 const DEFAULT_STORES=[]; // المتاجر بتتجاب من قاعدة البيانات بس — مفيش بيانات ثابتة
 let STORES=DEFAULT_STORES;
 let IMGMAP={};
@@ -477,6 +480,115 @@ function fmtM(n){return String(m2(n))}
 function discAmount(sub){const d=getDisc();if(!d||sub<=0)return 0;if(d.min&&sub<d.min)return 0;
  if(d.pct){const pc=Math.floor((Math.round(sub*100)*d.pct+50)/100)/100;return m2(Math.min(pc,d.cap||pc,sub+fee()))}
  return m2(Math.min(d.value,sub+fee()))}
+
+// ===== كارت الخدش بعد كل طلب (الكود حقيقي من السيرفر، وبيتحفظ على الجهاز) =====
+function getScratchCards(){try{const a=JSON.parse(localStorage.getItem(K_SCRATCH));return Array.isArray(a)?a:[]}catch(e){return[]}}
+function saveScratchCards(a){try{localStorage.setItem(K_SCRATCH,JSON.stringify(a.slice(0,20)))}catch(e){}}
+function scratchCardByCode(code){const c=String(code||'').trim().toUpperCase();return getScratchCards().find(x=>x.code===c&&!x.used)||null}
+function upsertScratchCard(card){
+ const a=getScratchCards();const i=a.findIndex(x=>String(x.orderId)===String(card.orderId));
+ if(i>=0)a[i]=Object.assign({},a[i],card,{scratched:a[i].scratched||card.scratched,used:a[i].used||card.used});
+ else a.unshift(card);
+ saveScratchCards(a);
+}
+function markScratchUsed(code){const c=String(code||'').trim().toUpperCase();if(!c)return;
+ saveScratchCards(getScratchCards().map(x=>x.code===c?Object.assign({},x,{used:true,scratched:true}):x));}
+function scratchTierValue(total){return total>700?50:(total>=300?10:5)}
+async function claimScratchCard(o){
+ const box=document.getElementById('scratchBox');if(!box||!SCRATCH_LIVE)return;
+ const oid=Number(o.oid||String(o.id||'').replace(/\D/g,''));
+ if(!oid||!o.phone){box.style.display='none';return}
+ const existing=getScratchCards().find(x=>String(x.orderId)===String(oid));
+ if(existing){paintScratchBox(existing);return}
+ try{
+  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/claim_scratch_card',{method:'POST',
+   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_order_id:oid,p_phone:String(o.phone).replace(/\s/g,'')})});
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d||!d.ok||!d.code){box.style.display='none';return} // SQL لسه متركبش: نخفي الكارت من غير كود وهمي
+  const card={code:String(d.code).toUpperCase(),value:Number(d.value)||scratchTierValue(o.total),
+   orderId:oid,phone:String(o.phone),expiresAt:d.expires_at||null,scratched:false,used:false,ts:Date.now()};
+  upsertScratchCard(card);paintScratchBox(card);
+ }catch(e){box.style.display='none'}
+}
+function scratchCardHtml(card,ctx){
+ const exp=card.expiresAt?new Date(card.expiresAt).toLocaleDateString('ar-EG',{day:'numeric',month:'long'}):'';
+ if(card.used)return `<div class="notecard" style="opacity:.65">🎟 كارت طلب AX-${esc(card.orderId)}: <b dir="ltr">${esc(card.code)}</b> (${fmtM(card.value)} ج) — اتستخدم خلاص.</div>`;
+ if(card.scratched)return `<div class="notecard">🎉 كود خصمك من طلب AX-${esc(card.orderId)}:
+  <div style="font-size:1.25rem;font-weight:800;letter-spacing:2px;color:var(--gold2);margin:6px 0" dir="ltr">${esc(card.code)}</div>
+  خصم ${fmtM(card.value)} ج على طلبك الجاي، مرة واحدة${exp?'، وصالح لحد '+exp:''}. الكود محفوظ هنا وفي الإعدادات.
+  <div style="display:flex;gap:8px;margin-top:10px">
+   <button class="addbtn" style="flex:1" data-c="copyScratch" data-a1="${esc(card.code)}">انسخ الكود</button>
+   <button class="addbtn" style="flex:1" data-c="useScratch" data-a1="${esc(card.code)}">استخدمه في طلب</button>
+  </div></div>`;
+ return `<div class="notecard" id="scratchCard-${esc(card.orderId)}">
+  <div style="font-weight:800;margin-bottom:4px">🎁 كارت خدش هدية على طلبك!</div>
+  <div style="color:var(--muted);font-size:.85rem;margin-bottom:10px">اخدش الكارت بصوبعك أو بالماوس وشوف كود الخصم اللي كسبته لطلبك الجاي.</div>
+  <div style="position:relative;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#2a2110,#16161c);border:1px dashed var(--gold2);min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px">
+   <div><div style="font-size:1.3rem;font-weight:800;letter-spacing:2px;color:var(--gold2)" dir="ltr">${esc(card.code)}</div>
+   <div style="margin-top:4px">خصم ${fmtM(card.value)} ج على طلبك الجاي 🎉</div></div>
+   <canvas class="scratchCv" data-order="${esc(card.orderId)}" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer"></canvas>
+  </div>
+  <button class="ghostbtn" style="width:100%;margin-top:10px;min-height:44px" data-c="revealScratch" data-a1="@n:${esc(card.orderId)}">اكشف الكود من غير خدش</button>
+ </div>`;
+}
+function paintScratchBox(card){
+ const box=document.getElementById('scratchBox');if(!box)return;
+ box.innerHTML=scratchCardHtml(card,'confirm');box.style.display='block';armScratchCanvases(box);
+}
+function armScratchCanvases(root){
+ (root||document).querySelectorAll('.scratchCv').forEach(cv=>{
+  const rect=cv.parentElement.getBoundingClientRect();
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.max(50,Math.round(rect.width*dpr));cv.height=Math.max(50,Math.round(rect.height*dpr));
+  const ctx=cv.getContext('2d');
+  const g=ctx.createLinearGradient(0,0,cv.width,cv.height);
+  g.addColorStop(0,'#d4af37');g.addColorStop(.5,'#f0d675');g.addColorStop(1,'#b8912a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='#3a2c05';ctx.font='800 '+Math.round(20*dpr)+'px sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('✦ اخدش هنا ✦',cv.width/2,cv.height/2);
+  let down=false,moves=0,done=false;
+  const pos=e=>{const r=cv.getBoundingClientRect();
+   return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
+  const scratchAt=e=>{
+   const q=pos(e);ctx.globalCompositeOperation='destination-out';
+   ctx.beginPath();ctx.arc(q.x,q.y,26*dpr,0,Math.PI*2);ctx.fill();
+   if(++moves%6===0&&!done){
+    try{const img=ctx.getImageData(0,0,cv.width,cv.height).data;let clear=0,tot=0;
+     for(let i=3;i<img.length;i+=16*4){tot++;if(img[i]===0)clear++}
+     if(tot&&clear/tot>=0.45){done=true;revealScratch(Number(cv.dataset.order))}}catch(_){}
+   }
+  };
+  cv.addEventListener('pointerdown',e=>{down=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}scratchAt(e)});
+  cv.addEventListener('pointermove',e=>{if(down)scratchAt(e)});
+  cv.addEventListener('pointerup',()=>{down=false});
+  cv.addEventListener('pointercancel',()=>{down=false});
+ });
+}
+function revealScratch(orderId){
+ const a=getScratchCards();const card=a.find(x=>String(x.orderId)===String(orderId));if(!card)return;
+ card.scratched=true;saveScratchCards(a);
+ try{haptic([15,40,15]);confetti()}catch(e){}
+ if(state.view==='confirm')paintScratchBox(card);else render();
+}
+function copyScratch(code){
+ if(navigator.clipboard&&navigator.clipboard.writeText)
+  navigator.clipboard.writeText(code).then(()=>alert('الكود اتنسخ: '+code)).catch(()=>prompt('انسخ الكود:',code));
+ else prompt('انسخ الكود:',code);
+}
+function useScratch(code){
+ if(!getCart().length){alert('الكود محفوظ في الإعدادات. ضيف منتجات في السلة الأول وبعدين طبّق الكود من السلة.');go('home');return}
+ go('cart');
+ setTimeout(()=>{const i=document.getElementById('fDisc');if(i){i.value=code;applyDiscount()}},0);
+}
+function scratchSettingsHtml(){
+ const cards=getScratchCards();
+ const body=cards.length?cards.map(c=>scratchCardHtml(c,'settings')).join('')
+  :'<div style="color:var(--muted);font-size:.88rem">لسه معندكش كروت. بعد كل طلب هيوصلك كارت خدش هنا: طلب صغير كود 5 ج، متوسط 10 ج، وكبير فوق 700 ج كود 50 ج.</div>';
+ return `<div class="panel" id="scratchSettings" style="margin-top:12px">
+  <h3 style="margin:0 0 8px">${svgIcon('gift')} كروت الخدش وأكواد الخصم</h3>${body}</div>`;
+}
 // ===== المظهر (داكن/فاتح) — محفوظ على الجهاز =====
 function getTheme(){try{return localStorage.getItem(K_THEME)||'dark'}catch(e){return 'dark'}}
 function applyTheme(){document.body.classList.toggle('light',getTheme()==='light')}
@@ -583,7 +695,7 @@ function _render(){
    <b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');
   sub=m2(sub);
   const d=getDisc();
-  const disc=c.length?discAmount(sub):0;
+  const disc=c.length?((getToken()||(d&&scratchCardByCode(d.code)))?discAmount(sub):0):0;
   const tot=m2(Math.max(0,sub+(c.length?fee():0)-disc));
   const grp=(()=>{const bs={};c.forEach(i=>{const p=findProd(i.id);if(!p)return;(bs[p.storeId]=bs[p.storeId]||{n:p.storeName,t:0,rs:[]}).t+=p.price*i.qty});const ids=Object.keys(bs);if(ids.length<2)return rows;return ids.map(id=>{const g=bs[id];const st=getStores().find(x=>x.id===id);const mn=(st&&!isExtStore(st))?(Number(st.min)||0):0;const miss=mn>g.t?Math.ceil(mn-g.t):0;const part=c.filter(i=>{const p=findProd(i.id);return p&&p.storeId===id}).map(i=>{const p=findProd(i.id);return `<div class="row"><span class="nm">${esc(p.name)}</span><div class="stepper">${p.ext?'':`<button data-c="addToCart" data-a1="${i.id}">+</button>`}<span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div><b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');return `<div class="cgrp"><div class="cgh"><b>🏪 ${esc(g.n)}</b><span>${fmtM(m2(g.t))} ج${miss?` · <em>ناقص ${miss} ج للحد الأدنى</em>`:''}</span></div>${part}</div>`}).join('')})();
   app.innerHTML=`
@@ -637,7 +749,7 @@ function _render(){
     ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<label class="opt"><input type="radio" name="pay" value="إنستاباي" data-c="payToggle" data-on="change"><span>${svgIcon('wallet')} إنستاباي</span></label>`:''}
    </div>
    ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<div id="instapayBox" style="display:none" class="notecard">حوّل إجمالي الطلب على إنستاباي: <b dir="ltr">${esc(INSTAPAY_HANDLE)}</b><br>وبعد التحويل اكتب الرقم المرجعي، وهو مطلوب عشان الطلب يكمل.<input id="fPayRef" dir="ltr" placeholder="الرقم المرجعي (مطلوب)" style="margin-top:8px"></div>`:''}
-   ${guest?'<div class="notecard">بتطلب كضيف من غير حساب. أكواد الخصم والهدايا ونقاط الولاء للحسابات بس. بعد تأكيد الطلب هنطلب منك تأكيد سريع على واتساب.</div>':''}
+   ${guest?'<div class="notecard">بتطلب كضيف من غير حساب. أكواد الخصم والهدايا ونقاط الولاء للحسابات بس، ما عدا كود كارت الخدش بتاعك بيشتغل كضيف من نفس الجهاز. بعد تأكيد الطلب هنطلب منك تأكيد سريع على واتساب.</div>':''}
    <label>ميعاد التوصيل</label>
    <div class="pay">
     <label class="opt"><input type="radio" name="slotm" value="asap" checked data-c="slotToggle" data-on="change"><span>${svgIcon('bolt')} في أقرب وقت</span></label>
@@ -650,7 +762,7 @@ function _render(){
   setTimeout(addrPaint,0);
  }
  else if(state.view==='confirm'){
-  const o=state.arg;setTimeout(()=>{haptic([15,40,15]);confetti()},250);
+  const o=state.arg;setTimeout(()=>{haptic([15,40,15]);confetti();claimScratchCard(o)},250);
   app.innerHTML=`
   <div class="panel confirm">
    <div class="check">${svgIcon('check')}</div>
@@ -664,6 +776,7 @@ function _render(){
    <p style="font-size:.8rem;color:var(--muted);margin-top:12px">هنتواصل معاك على رقمك لتأكيد الطلب.</p>
    ${o.needWa?`<a class="cta" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('تأكيد طلب '+o.id+'\nالاسم: '+o.name+'\nالموبايل: '+(o.phone||'')+'\nالإجمالي: '+fmtM(o.total)+' ج ('+o.payment+')'+(o.slot?'\nميعاد التوصيل: '+o.slot:''))}">أكّد طلبك على واتساب</a>
    <p style="font-size:.8rem;color:var(--muted);margin-top:8px">التأكيد على واتساب بيأكد رقم موبايلك وبيسرّع تجهيز الطلب.</p>`:''}
+   <div id="scratchBox" style="display:none;margin-top:12px;text-align:right"></div>
    <button class="cta" id="cfTrackBtn" data-c="goHref" data-a1="track.html?o=${o.id}">${svgIcon('box')} تابع حالة طلبك</button>
    <button class="cta ghost" data-c="go" data-a1="home">ارجع للرئيسية</button>
   </div>`;
@@ -811,19 +924,28 @@ function _render(){
    <button class="addbtn" style="width:100%;margin:6px 0 12px" data-c="acChangePw">تغيير كلمة السر</button>
    <button class="ghostbtn" style="width:100%;min-height:44px" data-c="acLogoutOthers">${svgIcon('lock')} سجّل خروج من باقي الأجهزة</button>
   </div>`:''}
+  ${scratchSettingsHtml()}
   ${getToken()?'<div class="panel" id="refBox" style="margin-top:12px"><div class="notecard">...</div></div>':''}
   <a class="bigbtn" href="track.html?rewards=1"><span class="ic">${svgIcon('gift')}</span><span><div class="t">جوايزي</div><div class="d">كارت كشط بعد كل طلب + تحدي الأسبوع</div></span></a>
   <a class="bigbtn" href="track.html"><span class="ic">${svgIcon('box')}</span><span><div class="t">تابع طلبك</div><div class="d">برقم الطلب وموبايلك</div></span></a>
   ${getToken()?'<button class="ghostbtn" style="width:100%;margin-top:12px;min-height:44px" data-c="reqDelete">'+svgIcon('trash')+' اطلب حذف حسابي وبياناتي</button>':''}
   <div class="legal"><a href="privacy.html">سياسة الخصوصية</a><a href="terms.html">شروط الاستخدام</a><a href="help.html">مركز المساعدة</a></div>
   <div class="notecard">أليكس شوب © 2026 · صُنع بحب في العجمي ✦</div>`;
-  loadReferral();
+  loadReferral();armScratchCanvases(document.getElementById('scratchSettings'));
  }
 }
 async function applyDiscount(){
  const inp=document.getElementById('fDisc');
  const code=inp.value.trim();
  if(!code)return;
+ if(!getToken()){
+  const sc=scratchCardByCode(code);
+  if(sc&&SCRATCH_LIVE){setDisc({code:sc.code,value:sc.value,min:0,pct:0,cap:0});render();return}
+  setDisc(null);render();
+  const m=document.getElementById('discMsg');
+  if(m){m.textContent='كضيف، كود كارت الخدش بس هو اللي بيشتغل من نفس الجهاز. باقي أكواد الخصم للحسابات.';m.classList.add('show');}
+  return;
+ }
  const btn=document.getElementById('discBtn');btn.disabled=true;btn.textContent='بنشيك...';
  let errText=null;
  try{
@@ -1249,7 +1371,7 @@ async function placeOrder(){
  const pay=document.querySelector('input[name=pay]:checked').value;
  const d=getDisc();
  sub=m2(sub);
- const disc=guest?0:discAmount(sub); // الضيف من غير خصومات/هدايا
+ const disc=(guest&&!(d&&scratchCardByCode(d.code)&&SCRATCH_LIVE))?0:discAmount(sub); // الضيف: كارت الخدش بس
  const total=m2(Math.max(0,sub+fee()-disc));
  let svd=null;
   if(!guest&&(emV!==getEmail()||(emV&&mkV!==getMk()))){try{svd=await Promise.race([saveEmail(tk,emV,emV&&mkV),new Promise(z=>setTimeout(()=>z(null),4000))])}catch(e){}}
@@ -1257,7 +1379,7 @@ async function placeOrder(){
   const idem=idemKey(cartSig(items,pay,(d?d.code:'')+'|'+(gl?gl.code:'')));
   const payRef=((document.getElementById('fPayRef')||{value:''}).value||'').trim().slice(0,60);
   const orderBody=guest
-   ?{p_customer_name:n,p_phone:ph.replace(/\s/g,''),p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_lat:geoLat,p_lng:geoLng,p_payment_ref:payRef||null}
+   ?{p_customer_name:n,p_phone:ph.replace(/\s/g,''),p_address:a,p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_lat:geoLat,p_lng:geoLng,p_payment_ref:payRef||null,p_discount_code:(SCRATCH_LIVE&&d&&scratchCardByCode(d.code))?d.code:null}
    :{p_token:tk,p_customer_name:n,p_address:a+((payRef&&pay==='إنستاباي')?' — مرجع إنستاباي: '+payRef:''),p_payment:pay,p_items:items,p_subtotal:sub,p_fee:fee(),p_total:total,p_discount_code:d?d.code:null,p_lat:geoLat,p_lng:geoLng}; // place_order الحالي مبيستقبلش p_payment_ref، فالمرجع بيروح في العنوان للأدمن
   if(!guest)orderBody.p_gift_code=(gl&&gl.code)?gl.code:null;
   if(IDEM_READY&&idem&&idem.length>=8&&idem.length<=100)orderBody[IDEM_PARAM]=idem;
@@ -1297,6 +1419,7 @@ async function placeOrder(){
     if(sr.ok&&sd&&sd.ok){const lab=(SLOTS.find(x=>x[0]===slc.slot)||[])[1]||'';slotTxt=(slc.day==='today'?'النهارده ':'بكره ')+lab}else slotFail=true;
    }catch(e){slotFail=true}
   }
+  if(d&&disc>0)markScratchUsed(d.code);
   setCart([]);setDisc(null);setGiftLine(null);geoLat=null;geoLng=null;
   if(svd&&svd.marketing&&!svd.confirmed)sendConfirm(tk);
   try{
@@ -1307,7 +1430,7 @@ async function placeOrder(){
    saveOrderRec({id:'AX-'+newId,ts:Date.now(),total:total,items:items.reduce((s,i)=>s+i.qty,0),stores:[...new Set(items.map(i=>i.store))],lines:c.map(i=>({id:i.id,qty:i.qty}))});
   }catch(e){}
   trackEvent('purchase',{currency:'EGP',value:total,transaction_id:'AX-'+newId,items:items.map(i=>({item_id:i.id,item_name:i.name,price:i.price,quantity:i.qty}))});
-  go('confirm',{id:'AX-'+newId,name:n,phone:ph,total:total,payment:pay,discount:disc,slot:slotTxt,slotFail:slotFail,needWa:guest||getOrders().length<=1});
+  go('confirm',{id:'AX-'+newId,oid:newId,guest:guest,name:n,phone:ph,total:total,payment:pay,discount:disc,slot:slotTxt,slotFail:slotFail,needWa:guest||getOrders().length<=1});
  }catch(e){
   btn.disabled=false;btn.textContent='أكّد الطلب';
   alert('حصلت مشكلة في إرسال الطلب. اتأكد من الإنترنت وجرب تاني.');
