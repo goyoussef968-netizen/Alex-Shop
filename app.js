@@ -11,7 +11,7 @@ const ANALYTICS={ga4:'G-ZSZ7BPVGKK',metaPixel:'',cfToken:''};
 const INSTAPAY_HANDLE='01202255463';
 const INSTAPAY_LIVE=true; // يتقلب true بعد تركيب SQL في Supabase
 // كارت الخدش بعد كل طلب: يتقلب true بعد تركيب supabase-scratch-card.sql في Supabase.
-const SCRATCH_LIVE=false;
+const SCRATCH_LIVE=true;
 const PAY_METHODS=['كاش عند الاستلام','فودافون كاش'].concat(INSTAPAY_HANDLE&&INSTAPAY_LIVE?['إنستاباي']:[]);
 window.dataLayer=window.dataLayer||[];
 function trackEvent(name,params){
