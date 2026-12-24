@@ -636,7 +636,7 @@ function _render(){
     <label class="opt"><input type="radio" name="pay" value="فودافون كاش" data-c="payToggle" data-on="change"><span>${svgIcon('phone')} فودافون كاش</span></label>
     ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<label class="opt"><input type="radio" name="pay" value="إنستاباي" data-c="payToggle" data-on="change"><span>${svgIcon('wallet')} إنستاباي</span></label>`:''}
    </div>
-   ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<div id="instapayBox" style="display:none" class="notecard">حوّل إجمالي الطلب على إنستاباي: <b dir="ltr">${esc(INSTAPAY_HANDLE)}</b><br>وبعد التحويل اكتب الرقم المرجعي (اختياري) عشان نأكد الدفع بسرعة.<input id="fPayRef" dir="ltr" placeholder="الرقم المرجعي (اختياري)" style="margin-top:8px"></div>`:''}
+   ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<div id="instapayBox" style="display:none" class="notecard">حوّل إجمالي الطلب على إنستاباي: <b dir="ltr">${esc(INSTAPAY_HANDLE)}</b><br>وبعد التحويل اكتب الرقم المرجعي، وهو مطلوب عشان الطلب يكمل.<input id="fPayRef" dir="ltr" placeholder="الرقم المرجعي (مطلوب)" style="margin-top:8px"></div>`:''}
    ${guest?'<div class="notecard">بتطلب كضيف من غير حساب. أكواد الخصم والهدايا ونقاط الولاء للحسابات بس. بعد تأكيد الطلب هنطلب منك تأكيد سريع على واتساب.</div>':''}
    <label>ميعاد التوصيل</label>
    <div class="pay">
@@ -1236,6 +1236,9 @@ async function placeOrder(){
  chk(!emV||EMAIL_RE.test(emV),'eEmail');
  const slc=slotChoice();chk(slc!==false,'eSlot');
  if(!ok)return;
+ {const paySel=document.querySelector('input[name=pay]:checked');
+  if(paySel&&paySel.value==='إنستاباي'){const refEl=document.getElementById('fPayRef');
+   if(!refEl||!refEl.value.trim()){alert('حوّل إجمالي الطلب على إنستاباي الأول، واكتب الرقم المرجعي عشان الطلب يكمل.');if(refEl)refEl.focus();return}}}
  {const is=cartIssues();if(is.length){alert(is[0].msg);go('cart');return}}
  const btn=document.getElementById('orderBtn');btn.disabled=true;btn.textContent='جاري إرسال الطلب...';
   try{
