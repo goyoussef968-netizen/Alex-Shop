@@ -48,7 +48,10 @@ export function searchFallback(items, q) {
 }
 
 // الاختيارين اللي public.place_order بيقبلهم فعلًا لطريقة الدفع. لو اتغيروا في الداتابيز لازم يتغيروا هنا معاهم.
-const PAY_METHODS = ['كاش عند الاستلام', 'فودافون كاش'];
+// إنستاباي بيظهر للعميل بس لما INSTAPAY_HANDLE يتملى في app.js وSQL يتركب.
+// خلي القيمة دي مطابقة: false = المساعد مايقولش إنه متاح.
+const INSTAPAY_ENABLED = false;
+const PAY_METHODS = ['كاش عند الاستلام', 'فودافون كاش'].concat(INSTAPAY_ENABLED ? ['إنستاباي'] : []);
 
 // أسئلة الدعم: ردود ثابتة من نفس المصدر اللي الطلب بيتحقق منه (stores.min_order / delivery_fee / open_from / open_to)
 export function supportIntents(q, cat) {
@@ -111,7 +114,7 @@ function shopContext(meta, orders) {
   const parts = [
     'المحلات: ' + st,
     'التوصيل جوه العجمي، الإسكندرية بس. رسوم التوصيل بتتحسب مرة واحدة للطلب كله بأعلى رسوم محل فيه.',
-    'الدفع: كاش عند الاستلام أو فودافون كاش. مفيش دفع بالكارت أونلاين.',
+    'الدفع: ' + PAY_METHODS.join(' أو ') + '. مفيش دفع بالكارت أونلاين.',
     'تتبع الطلب: من صفحة "تابع طلبك" برقم الطلب ورقم الموبايل، أو من لينك التتبع اللي بيوصل بعد الطلب. التوصيل بيتحدد حسب الميعاد اللي العميل بيختاره وقت الطلب.'
   ];
   if (orders && orders.last) parts.push(`آخر طلب للعميل: رقم ${orders.last.id}، حالته ${orders.last.status}، إجماليه ${orders.last.total} ج، بتاريخ ${String(orders.last.at || '').slice(0, 10)}.`);
@@ -241,6 +244,34 @@ const SESSION_RPCS = new Set([
   'record_cart', 'check_discount_v2', 'customer_answer_none'
 ]);
 const sessHits = new Map();
+// قفل مؤقت بعد محاولات دخول فاشلة: لكل IP+رقم، ولكل IP لوحده.
+// الدخول الصح بيمسح عدّاد الرقم، فالعميل الطبيعي مش بيتأثر.
+const loginFails = new Map();
+const LOGIN_FAIL_MAX = 5;          // محاولات فاشلة لكل IP+رقم
+const LOGIN_FAIL_IP_MAX = 20;      // محاولات فاشلة لكل IP على أي أرقام
+const LOGIN_FAIL_WINDOW = 10 * 60 * 1000;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+function loginLockLeft(ip, phone, now) {
+  const keys = [ip + '|' + phone, ip + '|*'];
+  const maxes = [LOGIN_FAIL_MAX, LOGIN_FAIL_IP_MAX];
+  for (let i = 0; i < keys.length; i++) {
+    const arr = (loginFails.get(keys[i]) || []).filter(t => now - t < LOGIN_FAIL_WINDOW);
+    loginFails.set(keys[i], arr);
+    if (arr.length >= maxes[i]) {
+      const left = LOGIN_LOCK_MS - (now - arr[arr.length - 1]);
+      if (left > 0) return Math.ceil(left / 1000);
+    }
+  }
+  return 0;
+}
+function loginFail(ip, phone, now) {
+  for (const k of [ip + '|' + phone, ip + '|*']) {
+    const arr = (loginFails.get(k) || []).filter(t => now - t < LOGIN_FAIL_WINDOW);
+    arr.push(now); loginFails.set(k, arr);
+  }
+  if (loginFails.size > 5000) loginFails.clear();
+}
+function loginOk(ip, phone) { loginFails.delete(ip + '|' + phone); }
 function cookieValue(req, name) {
   const raw = req.headers.get('Cookie') || '';
   const parts = raw.split(';');
@@ -392,6 +423,8 @@ async function handleSession(req, env, ctx) {
   const phone = String((body && body.phone) || '').trim().slice(0, 24);
   const password = String((body && body.password) || '').slice(0, 200);
   if (!phone || !password) return outJson({ ok: false, error: 'bad_request' }, 400);
+  const lockLeft = loginLockLeft(ip, phone, Date.now());
+  if (lockLeft > 0) return outJson({ ok: false, error: 'too_many_attempts', retry_after: lockLeft }, 429);
   const fn = 'login_customer';
   // the real visitor IP travels with the login so the database locks the visitor, not the Worker's egress
   const payload = { p_phone: phone, p_password: password, p_ip: ip };
@@ -399,7 +432,12 @@ async function handleSession(req, env, ctx) {
   try { d = await rpcCall(fn, payload); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
   logLoginAttempt(ctx, phone, !!(d && d.ok));
-  if (!d || !d.ok) return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' }, 200);
+  if (!d || !d.ok) {
+    // بس فشل بيانات الدخول بيتحسب؛ أخطاء السيرفر مش ذنب العميل
+    if (d && (d.error === 'wrong_credentials' || d.error === 'too_many_attempts')) loginFail(ip, phone, Date.now());
+    return outJson(d && typeof d === 'object' ? d : { ok: false, error: 'server' }, 200);
+  }
+  loginOk(ip, phone);
   if (!COOKIE_SESSION || !d.token) return outJson(d);
   // the token goes into the cookie only; the page gets the non-secret fields
   const clean = Object.assign({}, d);
@@ -655,7 +693,7 @@ const SEO_SEC = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), payment=(), geolocation=(self)',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://connect.facebook.net https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://www.facebook.com https://www.google-analytics.com; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co https://www.google-analytics.com https://analytics.google.com https://www.facebook.com https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp"
 };
 const esc = s => String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const m2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -910,7 +948,7 @@ function storeJsonLd(s) {
 function productPageBody(s, p) {
   const ext = extUrl(s);
   const sim = s.products.filter(x => x.id !== p.id && ((p.cat && x.cat === p.cat) || !p.cat)).slice(0, 6);
-  let h = seoHead(ext || ('/#s=' + encodeURIComponent(s.id)));
+  let h = seoHead(ext || ('/#s=' + encodeURIComponent(s.id) + '&p=' + encodeURIComponent(p.id)));
   h += '<main>';
   h += '<nav class="bc" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › <a href="' + esc(storePath(s)) + '">' + esc(s.name) + '</a> › ' + esc(p.name) + '</nav>';
   h += '<div class="pdet">';
@@ -921,12 +959,12 @@ function productPageBody(s, p) {
   h += '<p class="st">' + (ext
     ? (p.ends ? (esc(offerLine(p)) + ' · الطلب من موقع ' + esc(s.name) + ' الرسمي') : ('سعر ' + esc(s.name) + ' المعلن · الطلب من موقع ' + esc(s.name) + ' الرسمي'))
     : ((p.oos ? 'نفد حالياً' : 'متوفر للطلب') + (p.ends ? ' · ' + esc(offerLine(p)) : '') + (hoursLine(s) ? ' · ' + esc(hoursLine(s)) : ''))) + '</p>';
-  if (!ext) h += '<div class="chips"><span>توصيل العجمي</span><span>كاش أو فودافون كاش</span>' + (s.time ? '<span>⏱ ' + esc(s.time) + '</span>' : '') + '</div>';
+  if (!ext) h += '<div class="chips"><span>توصيل العجمي</span><span>' + PAY_METHODS.join(' أو ') + '</span>' + (s.time ? '<span>⏱ ' + esc(s.time) + '</span>' : '') + '</div>';
   h += '</div>';
   if (ext) {
     h += '<a class="cta" href="' + esc(ext) + '" target="_blank" rel="noopener noreferrer">اطلب من موقع ' + esc(s.name) + ' الرسمي ↗</a>';
   } else {
-    h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب ' + esc(p.name) + ' من ' + esc(s.name) + '</a>';
+    h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '&p=' + encodeURIComponent(p.id) + '">اطلب ' + esc(p.name) + ' من ' + esc(s.name) + '</a>';
   }
   if (sim.length) {
     h += '<h2>من نفس القسم في ' + esc(s.name) + '</h2><ul class="prods">';
