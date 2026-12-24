@@ -6,7 +6,7 @@ const SUPPORT_WA='201202255463';
 // ===== قياس التحويلات + إنستاباي (فاضية = مفيش تحميل خارجي ومفيش خيار إنستاباي) =====
 // املأ اللي عندك بس: GA4 بصيغة G-XXXX، بكسل فيسبوك أرقام، توكن Cloudflare Web Analytics.
 // ممنوع أي ID تجريبي/وهمي: الفاضي هنا مقصود لحد ما يوسف يبعت الحقيقي.
-const ANALYTICS={ga4:'',metaPixel:'',cfToken:''};
+const ANALYTICS={ga4:'G-ZSZ7BPVGKK',metaPixel:'',cfToken:''};
 // عنوان/رقم إنستاباي اللي العميل يحوّل عليه. فاضي = خيار إنستاباي مخفي من العميل.
 const INSTAPAY_HANDLE='01202255463';
 const INSTAPAY_LIVE=false; // يتقلب true بعد تركيب SQL في Supabase
