@@ -8,8 +8,9 @@ const SUPPORT_WA='201202255463';
 // ممنوع أي ID تجريبي/وهمي: الفاضي هنا مقصود لحد ما يوسف يبعت الحقيقي.
 const ANALYTICS={ga4:'',metaPixel:'',cfToken:''};
 // عنوان/رقم إنستاباي اللي العميل يحوّل عليه. فاضي = خيار إنستاباي مخفي من العميل.
-const INSTAPAY_HANDLE='';
-const PAY_METHODS=['كاش عند الاستلام','فودافون كاش'].concat(INSTAPAY_HANDLE?['إنستاباي']:[]);
+const INSTAPAY_HANDLE='01202255463';
+const INSTAPAY_LIVE=false; // يتقلب true بعد تركيب SQL في Supabase
+const PAY_METHODS=['كاش عند الاستلام','فودافون كاش'].concat(INSTAPAY_HANDLE&&INSTAPAY_LIVE?['إنستاباي']:[]);
 window.dataLayer=window.dataLayer||[];
 function trackEvent(name,params){
  try{
@@ -633,9 +634,9 @@ function _render(){
    <div class="pay">
     <label class="opt"><input type="radio" name="pay" value="كاش عند الاستلام" checked data-c="payToggle" data-on="change"><span>${svgIcon('wallet')} كاش عند الاستلام</span></label>
     <label class="opt"><input type="radio" name="pay" value="فودافون كاش" data-c="payToggle" data-on="change"><span>${svgIcon('phone')} فودافون كاش</span></label>
-    ${INSTAPAY_HANDLE?`<label class="opt"><input type="radio" name="pay" value="إنستاباي" data-c="payToggle" data-on="change"><span>${svgIcon('wallet')} إنستاباي</span></label>`:''}
+    ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<label class="opt"><input type="radio" name="pay" value="إنستاباي" data-c="payToggle" data-on="change"><span>${svgIcon('wallet')} إنستاباي</span></label>`:''}
    </div>
-   ${INSTAPAY_HANDLE?`<div id="instapayBox" style="display:none" class="notecard">حوّل إجمالي الطلب على إنستاباي: <b dir="ltr">${esc(INSTAPAY_HANDLE)}</b><br>وبعد التحويل اكتب الرقم المرجعي (اختياري) عشان نأكد الدفع بسرعة.<input id="fPayRef" dir="ltr" placeholder="الرقم المرجعي (اختياري)" style="margin-top:8px"></div>`:''}
+   ${INSTAPAY_HANDLE&&INSTAPAY_LIVE?`<div id="instapayBox" style="display:none" class="notecard">حوّل إجمالي الطلب على إنستاباي: <b dir="ltr">${esc(INSTAPAY_HANDLE)}</b><br>وبعد التحويل اكتب الرقم المرجعي (اختياري) عشان نأكد الدفع بسرعة.<input id="fPayRef" dir="ltr" placeholder="الرقم المرجعي (اختياري)" style="margin-top:8px"></div>`:''}
    ${guest?'<div class="notecard">بتطلب كضيف من غير حساب. أكواد الخصم والهدايا ونقاط الولاء للحسابات بس. بعد تأكيد الطلب هنطلب منك تأكيد سريع على واتساب.</div>':''}
    <label>ميعاد التوصيل</label>
    <div class="pay">
