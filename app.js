@@ -9,7 +9,7 @@ const SUPPORT_WA='201202255463';
 const ANALYTICS={ga4:'G-ZSZ7BPVGKK',metaPixel:'',cfToken:''};
 // عنوان/رقم إنستاباي اللي العميل يحوّل عليه. فاضي = خيار إنستاباي مخفي من العميل.
 const INSTAPAY_HANDLE='01202255463';
-const INSTAPAY_LIVE=false; // يتقلب true بعد تركيب SQL في Supabase
+const INSTAPAY_LIVE=true; // يتقلب true بعد تركيب SQL في Supabase
 const PAY_METHODS=['كاش عند الاستلام','فودافون كاش'].concat(INSTAPAY_HANDLE&&INSTAPAY_LIVE?['إنستاباي']:[]);
 window.dataLayer=window.dataLayer||[];
 function trackEvent(name,params){

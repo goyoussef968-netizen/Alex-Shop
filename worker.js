@@ -50,7 +50,7 @@ export function searchFallback(items, q) {
 // الاختيارين اللي public.place_order بيقبلهم فعلًا لطريقة الدفع. لو اتغيروا في الداتابيز لازم يتغيروا هنا معاهم.
 // إنستاباي بيظهر للعميل بس لما INSTAPAY_HANDLE يتملى في app.js وSQL يتركب.
 // خلي القيمة دي مطابقة: false = المساعد مايقولش إنه متاح.
-const INSTAPAY_ENABLED = false;
+const INSTAPAY_ENABLED = true;
 const PAY_METHODS = ['كاش عند الاستلام', 'فودافون كاش'].concat(INSTAPAY_ENABLED ? ['إنستاباي'] : []);
 
 // أسئلة الدعم: ردود ثابتة من نفس المصدر اللي الطلب بيتحقق منه (stores.min_order / delivery_fee / open_from / open_to)
