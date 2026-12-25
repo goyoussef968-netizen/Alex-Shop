@@ -5,62 +5,115 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>داش بورد أليكس شوب</title>
-<style>
-*{box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif}
-body{margin:0;background:#0f172a;color:#f1f5f9;padding:16px}
-h1{font-size:24px;margin:4px 0 16px}
-.card{background:#1e293b;border-radius:16px;padding:16px;margin-bottom:12px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.num{font-size:30px;font-weight:800;color:#fb923c}
-.lbl{color:#94a3b8;font-size:14px;margin-top:2px}
-input{width:100%;padding:14px;border-radius:12px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px;margin-bottom:10px}
-button{width:100%;padding:14px;border:0;border-radius:12px;background:#ea580c;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
-button.small{width:auto;padding:8px 14px;font-size:14px;margin-inline-end:6px}
-button.ghost{background:#334155}
-.order{border-top:1px solid #334155;padding:12px 0}
-.order:first-child{border-top:0}
-.badge{display:inline-block;background:#334155;border-radius:999px;padding:2px 10px;font-size:13px}
-.badge.new{background:#ea580c}
-.muted{color:#94a3b8;font-size:14px}
-.err{color:#f87171;display:none;margin-bottom:10px}
-a{color:#fb923c}
-</style>
+<link rel="stylesheet" href="/dashboard.css">
 </head>
 <body>
-<h1>📊 داش بورد أليكس شوب</h1>
-
-<div id="gate" class="card">
-  <div class="err" id="err">الإيميل أو كلمة السر غلط، جرّب تاني</div>
-  <input id="email" type="email" placeholder="الإيميل" autocomplete="username">
-  <input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password">
-  <button id="loginBtn">دخول</button>
+<div id="gate">
+  <div class="gate-card">
+    <div class="logo">🛒</div>
+    <h1>أليكس شوب</h1>
+    <p class="muted">لوحة تحكم المتجر</p>
+    <div class="err" id="err">الإيميل أو كلمة السر غلط، جرّب تاني</div>
+    <input id="email" type="email" placeholder="الإيميل" autocomplete="username">
+    <input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password">
+    <button id="loginBtn" class="primary">دخول</button>
+  </div>
 </div>
 
 <div id="panel" style="display:none">
-  <div class="grid">
-    <div class="card"><div class="num" id="todaySales">-</div><div class="lbl">مبيعات النهاردة (جنيه)</div></div>
-    <div class="card"><div class="num" id="todayOrders">-</div><div class="lbl">طلبات النهاردة</div></div>
-    <div class="card"><div class="num" id="monthSales">-</div><div class="lbl">مبيعات الشهر (جنيه)</div></div>
-    <div class="card"><div class="num" id="newOrders">-</div><div class="lbl">طلبات جديدة مستنية</div></div>
-  </div>
+  <aside id="side">
+    <div class="brand">🛒 أليكس شوب</div>
+    <nav>
+      <button data-tab="home" class="on">📊 الرئيسية</button>
+      <button data-tab="orders">🧾 الطلبات <span id="newBadge" class="pill" style="display:none"></span></button>
+      <button data-tab="products">📦 المنتجات</button>
+      <button data-tab="stores">🏪 المحلات</button>
+      <button data-tab="customers">👥 العملاء</button>
+    </nav>
+    <a class="side-link" href="/admin">⚙️ الإعدادات الكاملة</a>
+    <button id="logoutBtn" class="side-link btnlike">🚪 تسجيل خروج</button>
+  </aside>
 
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <b style="font-size:18px">أحدث الطلبات</b>
-      <button class="small ghost" id="refreshBtn">🔄 تحديث</button>
-    </div>
-    <div id="orders" class="muted">جاري التحميل...</div>
-  </div>
+  <main>
+    <header>
+      <div>
+        <h2 id="pageTitle">نظرة عامة</h2>
+        <p class="muted" id="todayLbl"></p>
+      </div>
+      <div class="head-actions">
+        <select id="period">
+          <option value="7">آخر 7 أيام</option>
+          <option value="30" selected>آخر 30 يوم</option>
+          <option value="90">آخر 90 يوم</option>
+          <option value="0">كل الوقت</option>
+        </select>
+        <button id="refreshBtn" class="primary small">🔄 تحديث</button>
+      </div>
+    </header>
 
-  <div class="card">
-    <b style="font-size:18px">أكتر منتجات اتباعت</b>
-    <div id="top" class="muted">-</div>
-  </div>
+    <section id="tab-home">
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-ic orange">💰</div><div><div class="kpi-num" id="kSales">-</div><div class="muted">إجمالي المبيعات</div><div class="delta" id="kSalesD"></div></div></div>
+        <div class="kpi"><div class="kpi-ic blue">🧾</div><div><div class="kpi-num" id="kOrders">-</div><div class="muted">عدد الطلبات</div><div class="delta" id="kOrdersD"></div></div></div>
+        <div class="kpi"><div class="kpi-ic green">🛍️</div><div><div class="kpi-num" id="kAvg">-</div><div class="muted">متوسط قيمة الطلب</div></div></div>
+        <div class="kpi"><div class="kpi-ic purple">👥</div><div><div class="kpi-num" id="kCust">-</div><div class="muted">عميل طلب</div></div></div>
+      </div>
 
-  <p class="muted">محتاج تعديل منتجات أو عروض؟ <a href="/admin">افتح لوحة التحكم الكاملة</a></p>
-  <button class="ghost" id="logoutBtn">تسجيل خروج</button>
+      <div class="card">
+        <div class="card-head"><b>المبيعات اليومية</b><span class="muted" id="chartSum"></span></div>
+        <canvas id="chart" height="220"></canvas>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-head"><b>حالة الطلبات</b></div>
+          <div id="statusBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><b>طرق الدفع</b></div>
+          <div id="payBars"></div>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-head"><b>أكتر منتجات مبيعاً</b></div>
+          <div id="topProducts"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><b>مبيعات كل محل</b></div>
+          <div id="storeBars"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-orders" style="display:none">
+      <div class="filters">
+        <button data-f="all" class="on">الكل</button>
+        <button data-f="جديد">جديد</button>
+        <button data-f="مقبول">مقبول</button>
+        <button data-f="خرج للتوصيل">خرج للتوصيل</button>
+        <button data-f="اتسلّم">اتسلّم</button>
+        <button data-f="ملغي">ملغي</button>
+        <input id="orderSearch" placeholder="🔍 ابحث برقم الطلب أو الاسم أو الموبايل">
+      </div>
+      <div class="card"><div id="ordersList" class="muted">جاري التحميل...</div></div>
+    </section>
+
+    <section id="tab-products" style="display:none">
+      <div class="filters"><input id="prodSearch" placeholder="🔍 ابحث عن منتج"></div>
+      <div class="card"><div id="productsList" class="muted">جاري التحميل...</div></div>
+    </section>
+
+    <section id="tab-stores" style="display:none">
+      <div id="storesList" class="stores-grid"></div>
+    </section>
+
+    <section id="tab-customers" style="display:none">
+      <div class="card"><div id="customersList" class="muted">جاري التحميل...</div></div>
+    </section>
+  </main>
 </div>
-
 <script src="/dashboard.js"></script>
 </body>
 </html>
