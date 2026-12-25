@@ -3,8 +3,8 @@
 // المعاملات الخاصة: @el العنصر نفسه، @event الحدث، @val قيمته، @true/@false، @n:123 رقم.
 function goHref(u){ location.href = u; }
 function removeSelf(n){ var el = this; n = Number(n || 0); while (n-- > 0 && el) el = el.parentNode; if (el && el.remove) el.remove(); }
-function imgFallback(cls){ var d = document.createElement('div'); d.className = cls; d.textContent = '🛍'; if (this.replaceWith) this.replaceWith(d); }
-function imgEmoji(txt){ if (this.replaceWith) this.replaceWith(document.createTextNode(txt || '🏪')); }
+function imgFallback(cls){ var d = document.createElement('div'); d.className = cls; d.innerHTML = svgIcon('bag'); if (this.replaceWith) this.replaceWith(d); }
+function imgEmoji(txt){ var d = document.createElement('span'); d.className = this.className; d.innerHTML = svgIcon(txt || 'store'); if (this.replaceWith) this.replaceWith(d); }
 function aiCloseBackdrop(e){ if (e && e.target === this) aiClose(); }
 function aiEnter(e){ if (e && e.key === 'Enter') aiSend(); }
 function reorderStop(e, n){ if (e) e.stopPropagation(); reorder(n); }

@@ -228,7 +228,7 @@ async function loadStrip(){
  const done=o.status==='اتسلّم',canc=o.status==='ملغي';
  if(((done||canc)&&age>43200000)||age>259200000)return;
  const idx=STEPS.indexOf(o.status);if(!canc&&idx<0)return;
- const msgs=['اتسجّل وبنراجعه','اتقبل وبنجهزه','اتجهز ومستني الكابتن','خرج للتوصيل، في الطريق ليك 🛵','اتسلّم، بالهنا والشفا 🎉'];
+ const msgs=['اتسجّل وبنراجعه','اتقبل وبنجهزه','اتجهز ومستني الكابتن','خرج للتوصيل، في الطريق ليك '+svgIcon('bike'),'اتسلّم، بالهنا والشفا '+svgIcon('sparkle')];
  box.innerHTML=canc?`<div class="ostrip" data-c="goHref" data-a1="track.html?o=${o.id}"><div class="ot"><b>طلبك AX-${o.id}</b><span>الطلب اتلغى</span></div></div>`
   :`<div class="ostrip" data-c="goHref" data-a1="track.html?o=${o.id}"><div class="ot"><b>طلبك AX-${o.id}</b><span>${msgs[idx]}</span></div><div class="obar">`+STEPS.map((x,k)=>(k?`<u class="${k<=idx?'d':''}"></u>`:'')+`<i class="${k<idx?'d':k===idx?'d c':''}">${k<idx?'✓':''}</i>`).join('')+`</div></div>`;
 }
@@ -256,7 +256,7 @@ function paintNotif(){
  const need=ACTIONS.filter(a=>a.review_status==='awaiting'&&actPending(a));
  if(!need.length){el.style.display='none';el.innerHTML='';return}
  el.style.display='';
- el.innerHTML='🔔 عندك '+need.length+' طلب فيه اقتراح استبدال محتاج ردك — دوس هنا';
+ el.innerHTML=svgIcon('bell')+' عندك '+need.length+' طلب فيه اقتراح استبدال محتاج ردك — دوس هنا';
 }
 async function answerSub(orderId,line,accept,btn){
  if(btn){btn.disabled=true;btn.textContent='لحظة...'}
@@ -296,7 +296,7 @@ function actionsCard(){
         <button class="cta" style="margin:0;flex:1" data-c="answerSub" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@true" data-a4="@el">موافق على البديل</button>
         <button class="cta ghost" style="margin:0;flex:1" data-c="answerSub" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@false" data-a4="@el">مش موافق</button></div>
        <button class="cta ghost" style="margin:8px 0 0;width:100%" data-c="answerSubNone" data-a1="@n:${a.order_id}" data-a2="@n:${i.line}" data-a3="@el">بدون بديل</button>`
-        :`<div style="margin-top:8px;font-weight:800">${i.answer==='accepted'?'✅ وافقت على البديل':i.answer==='none'?'🚫 بدون بديل':'❌ رفضت البديل'}</div>`}
+        :`<div style="margin-top:8px;font-weight:800">${i.answer==='accepted'?svgIcon('check')+' وافقت على البديل':i.answer==='none'?svgIcon('close')+' بدون بديل':svgIcon('close')+' رفضت البديل'}</div>`}
     </div>`).join('')}
    </div>`;
   }
@@ -348,7 +348,7 @@ function syncChrome(){
 window.addEventListener('resize',syncChrome);
 window.addEventListener('orientationchange',syncChrome);
 function popQ(pid){requestAnimationFrame(()=>{document.querySelectorAll('[data-pid="'+pid+'"] .q').forEach(e=>e.classList.add('pop'))})}
-function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="🏪">';return svgIcon('store')}
+function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="store">';return svgIcon('store')}
 // المحلات اللي الطلب فيها بيتم على موقعها الرسمي (كارفور دلوقتي): stores.external_url هو المصدر الوحيد.
 function isExtStore(s){return !!(s&&s.ext)}
 function extHostOf(s){try{return new URL(s.ext).hostname.replace(/^www\./,'')}catch(e){return 'الموقع الرسمي'}}
@@ -469,7 +469,7 @@ async function loadCartGifts(){
   const cur=getGiftLine();
   if(!gifts.length){box.innerHTML='';return}
   box.innerHTML=gifts.map(g=>`<div class="notecard" style="margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-   <span>🎁 عندك هدية: <b>${esc(g.product_name)}</b></span>
+   <span>${svgIcon('gift')} عندك هدية: <b>${esc(g.product_name)}</b></span>
    ${cur&&cur.code===g.code?'<span style="color:var(--gold2);font-weight:700">اتضافت للسلة</span>'
      :`<button class="ghostbtn" data-c="giftAdd" data-a1="${esc(g.code)}" data-a2="${esc(g.store_id)}" data-a3="${esc(g.product_id)}" data-a4="${esc(g.product_name)}">ضيفها مجانًا</button>`}</div>`).join('');
  }catch(e){}
@@ -531,8 +531,8 @@ async function claimScratchCard(o){
 }
 function scratchCardHtml(card,ctx){
  const exp=card.expiresAt?new Date(card.expiresAt).toLocaleDateString('ar-EG',{day:'numeric',month:'long'}):'';
- if(card.used)return `<div class="notecard" style="opacity:.65">🎟 كارت طلب AX-${esc(card.orderId)}: <b dir="ltr">${esc(card.code)}</b> (${fmtM(card.value)} ج) — اتستخدم خلاص.</div>`;
- if(card.scratched)return `<div class="notecard">🎉 كود خصمك من طلب AX-${esc(card.orderId)}:
+ if(card.used)return `<div class="notecard" style="opacity:.65">${svgIcon('ticket')} كارت طلب AX-${esc(card.orderId)}: <b dir="ltr">${esc(card.code)}</b> (${fmtM(card.value)} ج) — اتستخدم خلاص.</div>`;
+ if(card.scratched)return `<div class="notecard">${svgIcon('sparkle')} كود خصمك من طلب AX-${esc(card.orderId)}:
   <div style="font-size:1.25rem;font-weight:800;letter-spacing:2px;color:var(--gold2);margin:6px 0" dir="ltr">${esc(card.code)}</div>
   خصم ${fmtM(card.value)} ج على طلبك الجاي، مرة واحدة${exp?'، وصالح لحد '+exp:''}. الكود محفوظ هنا وفي الإعدادات.
   <div style="display:flex;gap:8px;margin-top:10px">
@@ -540,11 +540,11 @@ function scratchCardHtml(card,ctx){
    <button class="addbtn" style="flex:1" data-c="useScratch" data-a1="${esc(card.code)}">استخدمه في طلب</button>
   </div></div>`;
  return `<div class="notecard" id="scratchCard-${esc(card.orderId)}">
-  <div style="font-weight:800;margin-bottom:4px">🎁 كارت خدش هدية على طلبك!</div>
+  <div style="font-weight:800;margin-bottom:4px">${svgIcon('gift')} كارت خدش هدية على طلبك!</div>
   <div style="color:var(--muted);font-size:.85rem;margin-bottom:10px">اخدش الكارت بصوبعك أو بالماوس وشوف كود الخصم اللي كسبته لطلبك الجاي.</div>
   <div style="position:relative;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#2a2110,#16161c);border:1px dashed var(--gold2);min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px">
    <div><div style="font-size:1.3rem;font-weight:800;letter-spacing:2px;color:var(--gold2)" dir="ltr">${esc(card.code)}</div>
-   <div style="margin-top:4px">خصم ${fmtM(card.value)} ج على طلبك الجاي 🎉</div></div>
+   <div style="margin-top:4px">خصم ${fmtM(card.value)} ج على طلبك الجاي ${svgIcon('sparkle')}</div></div>
    <canvas class="scratchCv" data-order="${esc(card.orderId)}" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer"></canvas>
   </div>
   <button class="ghostbtn" style="width:100%;margin-top:10px;min-height:44px" data-c="revealScratch" data-a1="@n:${esc(card.orderId)}">اكشف الكود من غير خدش</button>
@@ -615,7 +615,7 @@ applyTheme();
 // ===== سجل الطلبات المحلي (على جهاز العميل بس — مش على السيرفر) =====
 function getOrders(){try{return JSON.parse(localStorage.getItem(K_ORDERS))||[]}catch(e){return[]}}
 function saveOrderRec(rec){try{const a=getOrders();a.unshift(rec);localStorage.setItem(K_ORDERS,JSON.stringify(a.slice(0,50)))}catch(e){}}
-function tierOf(n){return n>=15?'💎 عميل بلاتيني':n>=5?'🥇 عميل ذهبي':n>=3?'🥈 عميل فضي':'🌱 عميل جديد'}
+function tierOf(n){return n>=15?svgIcon('diamond')+' عميل بلاتيني':n>=5?svgIcon('trophy')+' عميل ذهبي':n>=3?svgIcon('star')+' عميل فضي':svgIcon('seedling')+' عميل جديد'}
 function getArea(){try{return localStorage.getItem(K_AREA)||''}catch(e){return ''}}
 function saveArea(){const v=document.getElementById('fArea').value.trim();try{if(v)localStorage.setItem(K_AREA,v);else localStorage.removeItem(K_AREA)}catch(e){}render()}
 function go(v,arg){state={view:v,arg};window.scrollTo(0,0);render();
@@ -697,7 +697,7 @@ function _render(){
   const pid=state.arg,q=cartQty(pid);
   const sim=st.products.filter(x=>st.id+'/'+x.id!==pid&&((raw.cat&&x.cat===raw.cat)||!raw.cat)).sort((a,b)=>(a.oos?1:0)-(b.oos?1:0)).slice(0,6);
   app.innerHTML=`<button class="back" data-c="go" data-a1="store" data-a2="${st.id}">→ رجوع للمحل</button>
-  <div class="panel pdet">${IMGMAP[pid]?`<img class="pimg big" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" data-c="imgFallback" data-a1="pimg big ph">`:'<div class="pimg big ph">🛍</div>'}
+  <div class="panel pdet">${IMGMAP[pid]?`<img class="pimg big" src="${esc(IMGMAP[pid])}" alt="${esc(p.name)}" data-c="imgFallback" data-a1="pimg big ph">`:'<div class="pimg big ph">'+svgIcon('bag')+'</div>'}
   <h2>${esc(p.name)}${p.old?`<span class="offtag"><bdi dir="ltr">-${pct(p)}%</bdi></span>`:''}</h2>
   <div class="sub">${esc(p.unit)} · من <b>${esc(st.name)}</b>${raw.cat?' · '+esc(raw.cat):''}</div>
   <div class="price" style="font-size:1.3rem;margin:10px 0">${p.old?`<s class="oldp">${fmtM(p.old)}</s> `:''}${fmtM(p.price)} ج</div>
@@ -715,7 +715,7 @@ function _render(){
   const d=getDisc();
   const disc=c.length?((getToken()||(d&&scratchCardByCode(d.code)))?discAmount(sub):0):0;
   const tot=m2(Math.max(0,sub+(c.length?fee():0)-disc));
-  const grp=(()=>{const bs={};c.forEach(i=>{const p=findProd(i.id);if(!p)return;(bs[p.storeId]=bs[p.storeId]||{n:p.storeName,t:0,rs:[]}).t+=p.price*i.qty});const ids=Object.keys(bs);if(ids.length<2)return rows;return ids.map(id=>{const g=bs[id];const st=getStores().find(x=>x.id===id);const mn=(st&&!isExtStore(st))?(Number(st.min)||0):0;const miss=mn>g.t?Math.ceil(mn-g.t):0;const part=c.filter(i=>{const p=findProd(i.id);return p&&p.storeId===id}).map(i=>{const p=findProd(i.id);return `<div class="row"><span class="nm">${esc(p.name)}</span><div class="stepper">${p.ext?'':`<button data-c="addToCart" data-a1="${i.id}">+</button>`}<span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div><b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');return `<div class="cgrp"><div class="cgh"><b>🏪 ${esc(g.n)}</b><span>${fmtM(m2(g.t))} ج${miss?` · <em>ناقص ${miss} ج للحد الأدنى</em>`:''}</span></div>${part}</div>`}).join('')})();
+  const grp=(()=>{const bs={};c.forEach(i=>{const p=findProd(i.id);if(!p)return;(bs[p.storeId]=bs[p.storeId]||{n:p.storeName,t:0,rs:[]}).t+=p.price*i.qty});const ids=Object.keys(bs);if(ids.length<2)return rows;return ids.map(id=>{const g=bs[id];const st=getStores().find(x=>x.id===id);const mn=(st&&!isExtStore(st))?(Number(st.min)||0):0;const miss=mn>g.t?Math.ceil(mn-g.t):0;const part=c.filter(i=>{const p=findProd(i.id);return p&&p.storeId===id}).map(i=>{const p=findProd(i.id);return `<div class="row"><span class="nm">${esc(p.name)}</span><div class="stepper">${p.ext?'':`<button data-c="addToCart" data-a1="${i.id}">+</button>`}<span class="q">${i.qty}</span><button data-c="decCart" data-a1="${i.id}">−</button></div><b style="min-width:60px;text-align:left">${fmtM(p.price*i.qty)} ج</b></div>`}).join('');return `<div class="cgrp"><div class="cgh"><b>${svgIcon('store')} ${esc(g.n)}</b><span>${fmtM(m2(g.t))} ج${miss?` · <em>ناقص ${miss} ج للحد الأدنى</em>`:''}</span></div>${part}</div>`}).join('')})();
   app.innerHTML=`
   <button class="back" data-c="go" data-a1="home">→ كمّل تسوّق</button>
   <div class="panel"><h2>${svgIcon('basket')} السلة</h2>
@@ -730,7 +730,7 @@ function _render(){
    ${cartIssuesHtml()}
    ${(()=>{const g=getGiftLine();if(!g)return '';
      return `<div class="row" style="background:rgba(212,175,55,.10);border:1px dashed rgba(212,175,55,.5);border-radius:12px;padding:8px 6px;margin:8px 0">
-      <span class="nm">🎁 ${esc(g.name)} <small style="color:var(--muted)">(${esc(g.store)})</small><br><small style="color:var(--gold2);font-weight:700">هدية مجانية مع الطلب</small></span>
+      <span class="nm">${svgIcon('gift')} ${esc(g.name)} <small style="color:var(--muted)">(${esc(g.store)})</small><br><small style="color:var(--gold2);font-weight:700">هدية مجانية مع الطلب</small></span>
       <div class="stepper"><span class="q">1</span></div>
       <b style="min-width:60px;text-align:left;color:var(--gold2)">مجانًا</b></div>
       <button class="ghostbtn" style="margin:0 0 8px" data-c="giftRemove">شيل الهدية</button>`})()}
@@ -754,7 +754,7 @@ function _render(){
    <label>الاسم</label><input id="fName" placeholder="اسمك الكامل" value="${esc(savedName)}"><div class="err" id="eName">اكتب اسمك</div>
    <label>رقم الموبايل${guest?'':' (من حسابك)'}</label><input id="fPhone" inputmode="tel" placeholder="01xxxxxxxxx" value="${esc(savedPhone)}"${guest?'':' readonly style="opacity:.7"'}><div class="err" id="ePhone">اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01)</div>
    <label>العنوان بالتفصيل</label><div id="addrChips" class="achips"></div><input id="fAddr" placeholder="المنطقة، الشارع، رقم العمارة والشقة" value="${esc(addrDefault(savedArea))}"><div class="err" id="eAddr">اكتب العنوان</div>
-   <div class="asave"><select id="addrLbl" aria-label="نوع العنوان"><option>البيت</option><option>الشغل</option><option>تاني</option></select><button type="button" data-c="addrAdd">➕ احفظ العنوان ده على جهازي</button></div>
+   <div class="asave"><select id="addrLbl" aria-label="نوع العنوان"><option>البيت</option><option>الشغل</option><option>تاني</option></select><button type="button" data-c="addrAdd">${svgIcon('pin')} احفظ العنوان ده على جهازي</button></div>
    <label>الإيميل (اختياري)</label><input id="fEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" value="${esc(getEmail())}"><div class="err" id="eEmail">اكتب إيميل صحيح أو سيبه فاضي</div>
    ${consentBox('fMk',getMk())}
    <label>موقعك على الخريطة (اختياري)</label>
@@ -784,12 +784,12 @@ function _render(){
   app.innerHTML=`
   <div class="panel confirm">
    <div class="check">${svgIcon('check')}</div>
-   <h2>طلبك اتسجّل يا ${esc(o.name.split(' ')[0])}! 🎉</h2>
+   <h2>طلبك اتسجّل يا ${esc(o.name.split(' ')[0])}! ${svgIcon('sparkle')}</h2>
    <p style="color:var(--muted)">رقم الطلب:</p>
    <div class="num">${o.id}</div>
-   ${o.discount>0?`<p style="color:var(--gold2);margin-top:8px;font-weight:700">🎟 اتحسب ليك خصم −${fmtM(o.discount)} ج</p>`:''}
+   ${o.discount>0?`<p style="color:var(--gold2);margin-top:8px;font-weight:700">${svgIcon('ticket')} اتحسب ليك خصم −${fmtM(o.discount)} ج</p>`:''}
    <p style="color:var(--muted);margin-top:8px">الإجمالي: <b style="color:var(--text)">${fmtM(o.total)} ج</b> (${esc(o.payment)})</p>
-   ${o.slot?`<p style="color:var(--gold2);margin-top:6px;font-weight:700">⏰ ميعاد التوصيل: ${esc(o.slot)}</p>`:`<p style="color:var(--muted);margin-top:4px">⏱ التوصيل خلال 45-60 دقيقة إن شاء الله</p>`}
+   ${o.slot?`<p style="color:var(--gold2);margin-top:6px;font-weight:700">${svgIcon('calendar')} ميعاد التوصيل: ${esc(o.slot)}</p>`:`<p style="color:var(--muted);margin-top:4px">${svgIcon('clock')} التوصيل خلال 45-60 دقيقة إن شاء الله</p>`}
    ${o.slotFail?`<p style="color:var(--red);font-size:.82rem;margin-top:6px">معرفناش نسجّل الميعاد اللي اخترته — هنتواصل معاك لتحديده.</p>`:''}
    <p style="font-size:.8rem;color:var(--muted);margin-top:12px">هنتواصل معاك على رقمك لتأكيد الطلب.</p>
    ${o.needWa?`<a class="cta" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('تأكيد طلب '+o.id+'\nالاسم: '+o.name+'\nالموبايل: '+(o.phone||'')+'\nالإجمالي: '+fmtM(o.total)+' ج ('+o.payment+')'+(o.slot?'\nميعاد التوصيل: '+o.slot:''))}">أكّد طلبك على واتساب</a>
@@ -821,7 +821,7 @@ function _render(){
     <div class="meta" style="margin-bottom:8px">اختياري. هنبعتلك عروض بس لو وافقت تحت، وتقدر تمسحه أو توقف العروض في أي وقت.</div>
     <input id="pEmail" type="email" inputmode="email" dir="ltr" autocomplete="email" placeholder="name@gmail.com" value="${esc(getEmail())}">
     ${consentBox('pMk',getMk())}
-    ${getEmail()&&getMk()?`<div class="emhint">${getConf()?'✓ إيميلك مؤكد وهتوصلك العروض':'⏳ مستني تأكيدك: افتح الإيميل اللي بعتناه ودوس على الزرار'}</div>`:''}
+    ${getEmail()&&getMk()?`<div class="emhint">${getConf()?'✓ إيميلك مؤكد وهتوصلك العروض':`${svgIcon('clock')} مستني تأكيدك: افتح الإيميل اللي بعتناه ودوس على الزرار`}</div>`:''}
     <div id="pEmailMsg" class="err"></div>
     <button class="cta" id="pEmailBtn" data-c="saveProfileEmail">حفظ الإيميل</button></div>`
   :`<div class="panel" style="margin-bottom:12px"><h2 style="margin-bottom:6px">${authMode==='signup'?svgIcon('sparkle')+' اعمل حساب جديد':svgIcon('lock')+' سجل دخولك'}</h2>
@@ -852,10 +852,10 @@ function _render(){
    ${orders.slice(0,5).map((o,oi)=>`<div class="ordrow" data-c="goHref" data-a1="track.html?o=${encodeURIComponent(o.id)}">
     <div><div class="t">${esc(o.id)} · ${esc((o.stores||[]).join('، ')||'أليكس شوب')}</div>
     <div class="d">${new Date(o.ts).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})} · ${o.items||0} منتجات</div></div>
-    <div class="rb"><span class="amt">${fmtM(o.total)} ج</span>${o.lines&&o.lines.length?`<button class="ghostbtn" data-c="reorderStop" data-a1="@event" data-a2="@n:${oi}">🔁 اطلب تاني</button>`:''}<button class="ghostbtn" data-c="stopHref" data-a1="@event" data-a2="track.html?o=${encodeURIComponent(o.id)}&amp;rate=1">⭐ قيّم</button></div></div>`).join('')}
+    <div class="rb"><span class="amt">${fmtM(o.total)} ج</span>${o.lines&&o.lines.length?`<button class="ghostbtn" data-c="reorderStop" data-a1="@event" data-a2="@n:${oi}">${svgIcon('refresh')} اطلب تاني</button>`:''}<button class="ghostbtn" data-c="stopHref" data-a1="@event" data-a2="track.html?o=${encodeURIComponent(o.id)}&amp;rate=1">${svgIcon('star')} قيّم</button></div></div>`).join('')}
   </div>
   <div class="notecard">دوس على أي طلب عشان تتابع حالته.<br>طلباتك وبياناتك محفوظة على جهازك ده بس — مفيش حد يقدر يشوفها برقمك.</div>`
-  :`<div class="empty">لسه مفيش طلبات من الجهاز ده 🌱<br><br><button class="addbtn" data-c="go" data-a1="home">ابدأ أول طلب</button></div>
+  :`<div class="empty">لسه مفيش طلبات من الجهاز ده ${svgIcon('seedling')}<br><br><button class="addbtn" data-c="go" data-a1="home">ابدأ أول طلب</button></div>
   <div class="notecard">أول ما تطلب، طلباتك هتتحفظ هنا على جهازك بس — مش على السيرفر.</div>`}`:''}`;
  }
  else if(state.view==='forgot'){
@@ -1113,7 +1113,7 @@ async function loadReferral(){
   box.innerHTML=`<h2 style="margin-bottom:6px">${svgIcon('gift')} ادعي صحابك واكسب خصم ${d.pct}%</h2>
    <div class="d" style="font-size:.78rem;color:var(--muted);margin-bottom:10px;line-height:1.8">لما حد يسجّل بكودك وأول طلب ليه يتسلّم، بتاخد خصم ${d.pct}% على طلبك الجاي.</div>
    <div class="notecard" style="margin:0 0 10px;font-size:1.1rem;font-weight:800;letter-spacing:2px;color:var(--gold2)" dir="ltr">${esc(d.code)}</div>
-   <a class="gbtn" style="display:block;text-align:center;text-decoration:none;padding:11px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">📲 ابعت الدعوة على واتساب</a>
+   <a class="gbtn" style="display:block;text-align:center;text-decoration:none;padding:11px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${svgIcon('chat')} ابعت الدعوة على واتساب</a>
    ${(d.invitees&&d.invitees.length)?`<div style="margin-top:12px;font-size:.85rem">${d.invitees.map(x=>`<div class="setrow"><span>${esc(x.name)}</span><span style="color:var(--muted);font-size:.75rem">${REF_ST[x.status]||''}</span></div>`).join('')}</div>`:'<div class="notecard">لسه محدش سجّل بكودك.</div>'}`;
  }catch(e){}
 }
@@ -1331,7 +1331,7 @@ function addrDefault(area){const l=addrList();return l.length?l[0].a:area}
 function addrPaint(){
  const box=document.getElementById('addrChips');if(!box)return;
  const l=addrList(),cur=(document.getElementById('fAddr')||{value:''}).value.trim();
- box.innerHTML=l.map((x,i)=>`<span style="display:inline-flex;gap:4px"><button type="button" class="achip${x.a===cur?' on':''}" data-c="addrPick" data-a1="@n:${i}">${x.l==='الشغل'?'💼':x.l==='البيت'?'🏠':'📍'} ${esc(x.l)}</button>${x.a===cur?`<button type="button" class="achip" aria-label="مسح العنوان" data-c="addrDel" data-a1="@n:${i}">🗑</button>`:''}</span>`).join('');
+ box.innerHTML=l.map((x,i)=>`<span style="display:inline-flex;gap:4px"><button type="button" class="achip${x.a===cur?' on':''}" data-c="addrPick" data-a1="@n:${i}">${x.l==='الشغل'?svgIcon('briefcase'):x.l==='البيت'?svgIcon('home'):svgIcon('pin')} ${esc(x.l)}</button>${x.a===cur?`<button type="button" class="achip" aria-label="مسح العنوان" data-c="addrDel" data-a1="@n:${i}">${svgIcon('trash')}</button>`:''}</span>`).join('');
 }
 function addrPick(i){const l=addrList();if(!l[i])return;document.getElementById('fAddr').value=l[i].a;addrPaint()}
 function addrDel(i){const l=addrList();l.splice(i,1);addrSet(l);addrPaint()}
