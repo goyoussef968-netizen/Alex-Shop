@@ -6,7 +6,9 @@ const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 const SUPPORT_WA='201202255463';
 // ============================================================
 const STEPS=['جديد','مقبول','جاري تجهيز طلبك','جاهز للاستلام أو التسليم','اتجهز','خرج للتوصيل','اتسلّم'];
-const ICONS=['📝','✅','🔥','📦','✅','🛵','🎉'];
+// أيقونات SVG بدل الإيموجي: بعض هواتف أندرويد بتطلع مربع فاضي مكان الرمز
+const ICONS=['box','check','fire','bag','check','bolt','trophy'];
+function ico(n,cls){try{return window.svgIcon?window.svgIcon(n,cls):''}catch(e){return ''}}
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function m2(n){return Math.round((Number(n)||0)*100)/100}
 function fmtM(n){return String(m2(n))}
@@ -55,27 +57,27 @@ function renderOrder(o){
  const idx=STEPS.indexOf(o.status);
  let html='<div id="approvalBox"></div><div class="panel" style="text-align:center">';
  html+='<p style="color:#666">رقم الطلب:</p><div class="onum">AX-'+o.id+'</div>';
- html+='<div class="meta">🕐 '+new Date(o.created_at).toLocaleString('ar-EG')+'</div>';
- if(!isCancelled)html+='<div class="meta" style="margin-top:6px;font-weight:800">⏰ موعد التوصيل: '+(o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت')+'</div>';
+ html+='<div class="meta">'+ico('clock')+' '+new Date(o.created_at).toLocaleString('ar-EG')+'</div>';
+ if(!isCancelled)html+='<div class="meta" style="margin-top:6px;font-weight:800">'+ico('clock')+' موعد التوصيل: '+(o.delivery_slot?esc(o.delivery_slot):'في أقرب وقت')+'</div>';
  if(isCancelled){
-  html+='<div class="cancelled">❌ الطلب ده اتلغى. لو عندك استفسار كلمنا.</div>';
+  html+='<div class="cancelled">'+ico('close')+' الطلب ده اتلغى. لو عندك استفسار كلمنا.</div>';
  }else{
   html+='<div class="steps">'+STEPS.map((s,i)=>
    '<div class="step '+(i<=idx?'done':'')+'"><div class="dot">'+(i<idx?'✓':ICONS[i])+'</div><p>'+s+'</p></div>'
   ).join('')+'</div>';
-  if(o.status==='جاري تجهيز طلبك')html+='<div class="meta" style="margin-top:8px">المتجر بيجهّز طلبك دلوقتي 🔥</div>';
-  else if(o.status==='جاهز للاستلام أو التسليم')html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك 📦</div>';
-  else if(idx===0)html+='<div class="meta" style="margin-top:8px">طلبك اتسجّل وبنراجعه 👍</div>';
-  else if(idx===1)html+='<div class="meta" style="margin-top:8px">طلبك اتقبل وبنجهزه 👨‍🍳</div>';
-  else if(idx===2)html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك 📦</div>';
-  else if(idx===3)html+='<div class="meta" style="margin-top:8px">الطلب خرج للتوصيل، في الطريق ليك 🛵</div>';
-  else if(idx===4)html+='<div class="meta" style="margin-top:8px">اتسلّم! بالهنا والشفا 🎉</div>';
+  if(o.status==='جاري تجهيز طلبك')html+='<div class="meta" style="margin-top:8px">المتجر بيجهّز طلبك دلوقتي '+ico('fire')+'</div>';
+  else if(o.status==='جاهز للاستلام أو التسليم')html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك '+ico('bag')+'</div>';
+  else if(idx===0)html+='<div class="meta" style="margin-top:8px">طلبك اتسجّل وبنراجعه '+ico('check')+'</div>';
+  else if(idx===1)html+='<div class="meta" style="margin-top:8px">طلبك اتقبل وبنجهزه '+ico('bag')+'</div>';
+  else if(idx===2)html+='<div class="meta" style="margin-top:8px">طلبك اتجهز ومستني الكابتن يتحرك '+ico('bag')+'</div>';
+  else if(idx===3)html+='<div class="meta" style="margin-top:8px">الطلب خرج للتوصيل، في الطريق ليك '+ico('bolt')+'</div>';
+  else if(idx===4)html+='<div class="meta" style="margin-top:8px">اتسلّم! بالهنا والشفا '+ico('trophy')+'</div>';
  }
  if(!isCancelled&&(o.driver_name||o.driver_phone)){
-  html+='<div class="driver">🛵 المندوب اللي جايلك: <b>'+esc(o.driver_name||'')+'</b>';
+  html+='<div class="driver"><div class="dname">'+ico('bolt')+' المندوب اللي جايلك: <b>'+esc(o.driver_name||'')+'</b></div>';
   if(o.driver_phone){
-   html+='<div class="dbtns"><a class="dbtn" href="tel:'+esc(o.driver_phone)+'">📞 اتصل بالمندوب</a>'
-        +'<a class="dbtn wa" target="_blank" rel="noopener" href="https://wa.me/'+waNum(o.driver_phone)+'">💬 واتساب</a></div>';
+   html+='<div class="dbtns"><a class="dbtn" href="tel:'+esc(o.driver_phone)+'">'+ico('phone')+' اتصل بالمندوب</a>'
+        +'<a class="dbtn wa" target="_blank" rel="noopener" href="https://wa.me/'+waNum(o.driver_phone)+'">'+ico('chat')+' واتساب</a></div>';
   }
   html+='</div>';
  }
@@ -88,7 +90,7 @@ function renderOrder(o){
  }else{
   html+='<div class="meta" style="margin-top:14px">تفاصيل الطلب والأصناف في لينك التتبع اللي وصلك بعد الطلب. لو مش لاقيه كلمنا.</div>';
  }
- html+='<button class="cta" data-c="track">🔄 تحديث الحالة</button>';
+ html+='<button class="cta" data-c="track">'+ico('refresh')+' تحديث الحالة</button>';
  html+='<div id="rateBox"></div>';
  html+='</div>';
  document.getElementById('result').innerHTML=html;

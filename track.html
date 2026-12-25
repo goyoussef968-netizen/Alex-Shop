@@ -7,25 +7,30 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/brand-icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
 <title>تابع طلبك | أليكس شوب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=El+Messiri:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="premium.css">
 <link rel="stylesheet" href="track.css">
 <script src="csp-events.js"></script>
 <script src="session-client.js"></script>
+<script src="icons.js"></script>
+<script src="theme-boot.js"></script>
 <script src="i18n.js"></script>
 </head>
 <body>
 <header><div class="wrap">
-<div class="logo" data-c="goHref" data-a1="index.html">🛒 أليكس شوب<small>توصيل من محلات العجمي لباب بيتك</small></div>
-<button class="hbtn" data-c="goHref" data-a1="index.html">المحلات</button>
+<div class="logo" data-c="goHref" data-a1="index.html"><img src="logo-wordmark.png" alt="أليكس شوب" width="130" height="26"><small>توصيل من محلات العجمي لباب بيتك</small></div>
+<div class="hbtns"><button class="hbtn" data-c="goHref" data-a1="index.html"><span class="ic" data-i="store"></span>المحلات</button></div>
 </div></header>
 <main>
 <div class="panel" id="lookupPanel">
- <h2 style="text-align:center">📦 تابع حالة طلبك</h2>
- <label>رقم الطلب</label>
+ <h2 class="phead"><span class="ic" data-i="box"></span> تابع حالة طلبك</h2>
+ <p class="emhint">متابعة الطلب بتتم بحسابك: لازم تكون مسجل دخول بنفس الحساب اللي طلبت بيه.</p>
+ <label for="fOrder">رقم الطلب</label>
  <input id="fOrder" inputmode="numeric" placeholder="مثال: 12" dir="ltr" style="text-align:center">
- <div class="emhint">متابعة الطلب بتتم بحسابك: لازم تكون مسجل دخول بنفس الحساب اللي طلبت بيه.</div>
  <button class="cta" id="trackBtn" data-c="track">شوف الحالة</button>
  <div class="err" id="errMsg">مفيش طلب بالرقم ده على حسابك. اتأكد من رقم الطلب.</div>
 </div>
@@ -34,12 +39,9 @@
 </main>
 <footer>Alex Shop — أليكس شوب، توصيل من محلات العجمي لباب بيتك.</footer>
 <script src="track-core.js"></script>
-
 <script src="track-timeline.js"></script>
-
-<script src="track-rating.js?v=2"></script>
-<script src="icons.js"></script>
-<script src="track-rewards.js?v=2"></script>
+<script src="track-rating.js?v=3"></script>
+<script src="track-rewards.js?v=3"></script>
 <script src="track-approval.js"></script>
 </body>
 </html>

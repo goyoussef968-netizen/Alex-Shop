@@ -77,9 +77,9 @@ function haptic(n){try{navigator.vibrate&&navigator.vibrate(n||10)}catch(e){}}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const cv=document.createElement('canvas');cv.id='cfx';document.body.appendChild(cv);const W=cv.width=innerWidth,H=cv.height=innerHeight,x=cv.getContext('2d');const cols=['#d4af37','#f0d675','#ffffff','#4ade80','#f4506e'];const P=Array.from({length:70},()=>({x:W/2+(Math.random()-.5)*80,y:H*.35,vx:(Math.random()-.5)*9,vy:-Math.random()*9-3,r:Math.random()*5+3,c:cols[Math.random()*5|0],a:Math.random()*6}));let f=0;(function t(){x.clearRect(0,0,W,H);P.forEach(p=>{p.vy+=.28;p.x+=p.vx;p.y+=p.vy;p.a+=.2;x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-f/90);x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()});if(++f<90)requestAnimationFrame(t);else cv.remove()})()}
 // تثبيت التطبيق
 let _ip=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_ip=e;try{if(localStorage.getItem('alexshop_inst'))return}catch(_){}setTimeout(()=>{const b=document.getElementById('instBar');if(b&&_ip)b.classList.add('on')},6000)});
-function instGo(){const b=document.getElementById('instBar');b.classList.remove('on');if(_ip){_ip.prompt();_ip.userChoice.finally(()=>{_ip=null})}try{localStorage.setItem('alexshop_inst','1')}catch(e){}}
-function instX(){document.getElementById('instBar').classList.remove('on');try{localStorage.setItem('alexshop_inst','1')}catch(e){}}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_ip=e;try{if(localStorage.getItem('alexshop_inst'))return}catch(_){}setTimeout(()=>{const b=document.getElementById('instBar');if(b&&_ip){b.classList.add('on');syncChrome()}},6000)});
+function instGo(){const b=document.getElementById('instBar');b.classList.remove('on');syncChrome();if(_ip){_ip.prompt();_ip.userChoice.finally(()=>{_ip=null})}try{localStorage.setItem('alexshop_inst','1')}catch(e){}}
+function instX(){document.getElementById('instBar').classList.remove('on');syncChrome();try{localStorage.setItem('alexshop_inst','1')}catch(e){}}
 window.addEventListener('appinstalled',()=>{try{localStorage.setItem('alexshop_inst','1')}catch(e){}});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 // ===== v18: مفضلة / اطلب تاني / مقترحات / حالة الطلب (كله من بيانات حقيقية على جهاز العميل وقاعدة البيانات) =====
@@ -328,7 +328,25 @@ function refreshMini(){
  const show=t.n>0&&(state.view==='home'||state.view==='store');
  m.classList.toggle('on',show);document.body.classList.toggle('hasmini',show);
  if(show)m.innerHTML='<span>'+svgIcon('basket')+' '+t.n+' منتج · '+fmtM(t.sub)+' ج</span><span>عرض السلة ‹</span>';
+ syncChrome();
 }
+// بيقيس ارتفاع الكروم السفلي الحقيقي (تبويبات + اسأل أليكس + شريط السلة)
+// وبيحطّه متغيرات CSS، فمساحة المحتوى المحفوظة تحت بتفضل مظبوطة على أي شاشة.
+function syncChrome(){
+ try{
+  const tb=document.querySelector('.tabbar'),fab=document.getElementById('aiFab'),mini=document.getElementById('miniCart'),inst=document.getElementById('instBar');
+  const hh=e=>{if(!e)return 0;const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')return 0;const r=e.getBoundingClientRect();return r.height>0?Math.round(r.height):0};
+  const st=document.documentElement.style;
+  const tbH=hh(tb),fabH=hh(fab),miniH=(mini&&mini.classList.contains('on'))?hh(mini):0;
+  const instH=(inst&&inst.classList.contains('on'))?hh(inst):0;
+  if(tbH)st.setProperty('--tabh',tbH+'px');
+  if(fabH)st.setProperty('--fabh',fabH+'px');
+  st.setProperty('--minih',miniH+'px');
+  st.setProperty('--insth',instH?instH+10+'px':'0px');
+ }catch(e){}
+}
+window.addEventListener('resize',syncChrome);
+window.addEventListener('orientationchange',syncChrome);
 function popQ(pid){requestAnimationFrame(()=>{document.querySelectorAll('[data-pid="'+pid+'"] .q').forEach(e=>e.classList.add('pop'))})}
 function iconHtml(s,small){const i=String(s.icon||'');if(/^[\w.-]+\.(jpe?g|png|webp)$/i.test(i))return '<img class="slogo'+(small?' sm':'')+'" src="'+esc(i)+'" alt="'+esc(s.name)+'" data-c="imgEmoji" data-a1="🏪">';return svgIcon('store')}
 // المحلات اللي الطلب فيها بيتم على موقعها الرسمي (كارفور دلوقتي): stores.external_url هو المصدر الوحيد.

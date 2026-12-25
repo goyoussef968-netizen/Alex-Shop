@@ -1,10 +1,12 @@
 // ===== تقييمات العملاء =====
+// أيقونات SVG بدل الإيموجي
+function rico(n){try{return window.svgIcon?window.svgIcon(n):''}catch(e){return ''}}
 const RATE_CATS=[
- ['delivery','🛵 التوصيل','سرعة المندوب ومعاملته'],
- ['service','💬 الخدمة','تعامل المحل وخدمة العملاء'],
- ['preparation','👨‍🍳 التحضير','تجهيز الطلب وترتيبه'],
- ['quality','🛒 جودة المنتجات','المنتجات زي ما توقعتها؟'],
- ['app','📱 سهولة الطلب','تجربتك وانت بتطلب من الموقع']];
+ ['delivery',rico('bolt')+' التوصيل','سرعة المندوب ومعاملته'],
+ ['service',rico('chat')+' الخدمة','تعامل المحل وخدمة العملاء'],
+ ['preparation',rico('bag')+' التحضير','تجهيز الطلب وترتيبه'],
+ ['quality',rico('cart')+' جودة المنتجات','المنتجات زي ما توقعتها؟'],
+ ['app',rico('phone')+' سهولة الطلب','تجربتك وانت بتطلب من الموقع']];
 let RATE_IDENT=null,RATE_SEL={},RATE_BUSY=false;
 async function rateRpc(fn,body){
  const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',
@@ -33,7 +35,7 @@ function rateFormHTML(rating){
    +'<div class="stars" data-cat="'+c[0]+'">'
    +[1,2,3,4,5].map(n=>'<button type="button" data-n="'+n+'" class="'+(v&&n<=v?'on':'')+'" data-c="ratePick" data-a1="'+c[0]+'" data-a2="@n:'+n+'">★</button>').join('')
    +'</div></div>'}).join('');
- return '<div class="ratebox"><h3>⭐ قيّم تجربتك</h3><p class="rsub">رأيك بيفرق معانا وبيساعدنا نطوّر الخدمة على طول</p>'
+ return '<div class="ratebox"><h3>'+rico('star')+' قيّم تجربتك</h3><p class="rsub">رأيك بيفرق معانا وبيساعدنا نطوّر الخدمة على طول</p>'
   +rows
   +'<textarea id="rateComment" rows="2" maxlength="500" placeholder="عندك أي ملحوظة؟ اكتبها هنا (اختياري)">'+(rating&&rating.comment?esc(rating.comment):'')+'</textarea>'
   +'<button class="cta" id="rateSend" data-c="rateSubmit">ابعت التقييم</button>'
@@ -46,17 +48,17 @@ function ratePick(cat,n){
 }
 function ratedHTML(r){
  const chips=RATE_CATS.filter(c=>r[c[0]]!=null).map(c=>'<span>'+c[1]+': '+r[c[0]]+' ★</span>').join('');
- return '<div class="ratebox"><div class="rated-view"><h3 style="margin-bottom:2px">شكرًا على تقييمك! 🎉</h3>'
+ return '<div class="ratebox"><div class="rated-view"><h3 style="margin-bottom:2px">'+rico('trophy')+' شكرًا على تقييمك!</h3>'
   +'<div class="big">'+starsText(r.overall)+'</div>'
   +'<div style="color:#6b7280;font-size:.85rem">تقييمك العام: <b>'+r.overall+'</b> من 5</div>'
   +(chips?'<div class="rchips">'+chips+'</div>':'')
   +(r.comment?'<p style="margin:10px 0 2px;color:#374151;font-size:.9rem">“'+esc(r.comment)+'”</p>':'')
-  +'<button class="cta ghost" style="margin-top:10px" data-c="rateEdit">✏️ عدّل التقييم</button>'
+  +'<button class="cta ghost" style="margin-top:10px" data-c="rateEdit">'+rico('edit')+' عدّل التقييم</button>'
   +'</div></div>';
 }
 let RATE_LAST=null,RATE_PHONE='';
 function rateAskHTML(){
- return '<div class="ratebox"><h3>⭐ قيّم تجربتك</h3>'
+ return '<div class="ratebox"><h3>'+rico('star')+' قيّم تجربتك</h3>'
   +'<p class="rsub">سجّل دخولك برقم الموبايل وكلمة السر بتاعتك، والتقييم هيفتح على طول.</p>'
   +'<label for="ratePhone">رقم الموبايل</label>'
   +'<input id="ratePhone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr" style="text-align:center">'
@@ -133,7 +135,7 @@ async function rateSubmit(){
  const body=rateIdentBody();
  let any=false;
  RATE_CATS.forEach(c=>{const v=RATE_SEL[c[0]]||0;body['p_'+c[0]]=v?v:null;if(v)any=true});
- if(!any){msg.style.color='#b91c1c';msg.textContent='دوس على النجوم وقيّم حاجة واحدة على الأقل ⭐';return}
+ if(!any){msg.style.color='#b91c1c';msg.textContent='دوس على النجوم وقيّم حاجة واحدة على الأقل';return}
  body.p_comment=(document.getElementById('rateComment')||{}).value||'';
  RATE_BUSY=true;
  const btn=document.getElementById('rateSend'); if(btn){btn.disabled=true;btn.textContent='بيتبعت...'}
@@ -144,7 +146,7 @@ async function rateSubmit(){
    RATE_LAST=g&&g.rating?g.rating:null;
    const box=document.getElementById('rateBox');
    if(box&&RATE_LAST)box.innerHTML=ratedHTML(RATE_LAST);
-   else if(box)box.innerHTML='<div class="ratebox"><div class="rated-view"><h3>شكرًا على تقييمك! 🎉</h3></div></div>';
+   else if(box)box.innerHTML='<div class="ratebox"><div class="rated-view"><h3>'+rico('trophy')+' شكرًا على تقييمك!</h3></div></div>';
   }else{
    msg.style.color='#b91c1c';
    msg.textContent=d&&d.error==='not_delivered'?'التقييم بيفتح بعد ما الطلب يوصلك':'حصلت مشكلة — جرّب تاني';

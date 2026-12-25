@@ -422,9 +422,14 @@ body.light .confirm .num{color:var(--pm-gold-c)}
 }
 .prod .pimg.ph,.rc .rimg:not(img){background-image:none}
 
+/* ---------- ارتفاع الكروم السفلي (تبويبات + اسأل أليكس + شريط السلة) ----------
+   الأرقام دي بتتظبط كمان من app.js لو الارتفاع الحقيقي مختلف،
+   وpadding المحتوى تحت بيتحسب منها عشان مفيش حاجة تيجي تحت الشرائط. */
+:root{--tabh:69px;--fabh:44px;--minih:0px;--insth:0px;--chromepad:34px}
+
 /* ---------- اسأل أليكس: شريط متثبت فوق التبويبات، مش بالونة فوق المحتوى ---------- */
 .aifab{
-  position:fixed;left:0;right:0;bottom:57px;top:auto;
+  position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px));top:auto;
   max-width:none;margin:0;width:auto;height:auto;
   padding:9px 16px;border-radius:0;
   border:0;border-top:1px solid var(--pm-line-2);border-bottom:1px solid var(--pm-line);
@@ -443,11 +448,20 @@ body.light .aifab{color:var(--pm-gold-c);background:color-mix(in srgb,#fff 88%,t
   background:linear-gradient(to top,color-mix(in srgb,var(--bg) 94%,transparent),transparent);
 }
 body.light .aifab::before{background:linear-gradient(to top,color-mix(in srgb,#fff 92%,transparent),transparent)}
-main{padding-bottom:200px}
-body.hasmini main{padding-bottom:250px}
-#miniCart{bottom:108px}
-#instBar{bottom:108px}
-#toast{bottom:172px}
+/* مساحة محفوظة تحت المحتوى = ارتفاع الكروم السفلي كله + هامش،
+   بنفس القيمة سواء شريط السلة ظاهر أو لأ (الفرق في --minih). */
+main{padding-bottom:calc(var(--tabh) + var(--fabh) + var(--minih) + var(--insth) + var(--chromepad) + env(safe-area-inset-bottom,0px))}
+body.hasmini main{padding-bottom:calc(var(--tabh) + var(--fabh) + var(--minih) + var(--insth) + var(--chromepad) + env(safe-area-inset-bottom,0px))}
+#miniCart{bottom:calc(var(--tabh) + var(--fabh) + 10px + env(safe-area-inset-bottom,0px))}
+#instBar{bottom:calc(var(--tabh) + var(--fabh) + var(--minih) + 10px + env(safe-area-inset-bottom,0px))}
+#toast{bottom:calc(var(--tabh) + var(--fabh) + var(--minih) + var(--insth) + 28px + env(safe-area-inset-bottom,0px))}
+#notifBar{bottom:calc(var(--tabh) + var(--fabh) + var(--minih) + var(--insth) + 10px + env(safe-area-inset-bottom,0px))!important}
+/* تلاشي فوق الكروم: المحتوى اللي بيعدّي تحته بيلاشى بدل ما يتقطع في نص سطر */
+body::after{
+  content:"";position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:23;
+  height:calc(var(--tabh) + var(--fabh) + var(--minih) + var(--insth) + 26px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to top,var(--bg) 0,var(--bg) 58%,transparent 100%);
+}
 
 /* ---------- أيقونات SVG ---------- */
 .ic{display:inline-flex;align-items:center;justify-content:center;flex:none}
