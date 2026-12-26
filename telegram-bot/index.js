@@ -38,7 +38,7 @@ const SOCIAL_DEADLINE_MS = 1600; // small talk stays fast
 const HIST_MAX = 10; // last ~10 messages per chat, both sides
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 
-const PHONE = '01202255463';
+const PHONE = '034367722';
 const SITE = 'alex-shop.alexeg.workers.dev';
 
 const FALLBACK =
