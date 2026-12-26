@@ -2,7 +2,7 @@
 const SUPABASE_URL='https://uwovnuhwayekvcwkulgx.supabase.co';
 const SUPABASE_KEY='sb_publishable_OQlxqtmGtmhQOjRdjFmsNA_sHMpAMUy';
 // رقم واتساب الدعم بالكود الدولي من غير + ومن غير أصفار الأول
-const SUPPORT_WA='201202255463';
+const SUPPORT_WA='2034367722';
 // ===== قياس التحويلات + إنستاباي (فاضية = مفيش تحميل خارجي ومفيش خيار إنستاباي) =====
 // املأ اللي عندك بس: GA4 بصيغة G-XXXX، بكسل فيسبوك أرقام، توكن Cloudflare Web Analytics.
 // ممنوع أي ID تجريبي/وهمي: الفاضي هنا مقصود لحد ما يوسف يبعت الحقيقي.
