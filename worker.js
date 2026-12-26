@@ -900,7 +900,7 @@ function storePageBody(s) {
     h += '<a class="cta" href="' + esc(ext) + '" target="_blank" rel="noopener noreferrer">اطلب من موقع ' + esc(s.name) + ' الرسمي ↗</a>';
   } else {
     h += '<a class="cta" href="/#s=' + encodeURIComponent(s.id) + '">اطلب من ' + esc(s.name) + ' على أليكس شوب</a>';
-    h += '<p class="note">عدد المنتجات المعروضة دلوقتي: ' + s.products.length + ' منتج. التوصيل داخل العجمي، الإسكندرية، والدفع كاش عند الاستلام أو فودافون كاش.</p>';
+    h += '<p class="note">عدد المنتجات المعروضة دلوقتي: ' + s.products.length + ' منتج. التوصيل داخل العجمي، الإسكندرية، والدفع كاش عند الاستلام أو فودافون كاش أو إنستاباي.</p>';
   }
   for (const c of cats) {
     const list = s.products.filter(p => (p.cat || 'منتجات تانية') === c);
@@ -1041,7 +1041,7 @@ async function buildStorePage(req, env, id) {
       s.cat + ' من ' + s.name + ' — ' + s.products.length + ' منتج معروض' + (storeOfferEnd(s) ? '' : ' بأسعار ' + s.name + ' المعلنة') + (low ? ' من ' + fmtM(low) + ' ج' : '') +
       '. الطلب بيتم على موقع ' + s.name + ' الرسمي، وأليكس شوب مش بيوصّل طلبات ' + s.name + '.')
     : ('اطلب ' + s.cat + ' من ' + s.name + ' في العجمي، الإسكندرية عبر أليكس شوب. ' + s.products.length +
-      ' منتج معروض' + (low ? ' بأسعار من ' + fmtM(low) + ' ج' : '') + '، والتوصيل لحد باب البيت. الدفع كاش عند الاستلام أو فودافون كاش.');
+      ' منتج معروض' + (low ? ' بأسعار من ' + fmtM(low) + ' ج' : '') + '، والتوصيل لحد باب البيت. الدفع كاش عند الاستلام أو فودافون كاش أو إنستاباي.');
   return seoPage({ title: title, desc: desc, canonical: storeUrl(s), body: storePageBody(s), jsonld: storeJsonLd(s) });
 }
 
@@ -1098,7 +1098,7 @@ function homeSliceHtml(stores) {
   }
   h += '</div>';
   h += '<p class="ssr-note">المحلات: ' + stores.map(s => '<a href="' + esc(storePath(s)) + '">' + esc(s.name) + '</a>').join(' · ') + '</p>';
-  h += '<p class="ssr-note">أليكس شوب بيوصّل بقالة ومحلات العجمي، الإسكندرية. الدفع كاش عند الاستلام أو فودافون كاش. <a href="/help">المساعدة</a> · <a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p>';
+  h += '<p class="ssr-note">أليكس شوب بيوصّل بقالة ومحلات العجمي، الإسكندرية. الدفع كاش عند الاستلام أو فودافون كاش أو إنستاباي. <a href="/help">المساعدة</a> · <a href="/privacy">الخصوصية</a> · <a href="/terms">الشروط</a></p>';
   h += '</div></noscript>';
   return h;
 }

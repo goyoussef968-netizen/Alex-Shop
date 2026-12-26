@@ -393,7 +393,7 @@ function qAdd(pid){const _eq=findProd(pid);if(_eq&&!_eq.ext&&!isOos(pid))trackEv
 function qDec(pid){let c=getCart();const f=c.find(i=>i.id===pid);if(!f)return;f.qty--;if(f.qty<=0)c=c.filter(i=>i.id!==pid);setCart(c);refreshMini();doSearch(SEARCHQ,true)}
 function trustStrip(){
  const wa=(typeof SUPPORT_WA!=='undefined'&&SUPPORT_WA)?`<a class="tc" target="_blank" rel="noopener" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('السلام عليكم 👋 عندي استفسار عن أليكس شوب')}"><span class="ti">${svgIcon('chat')}</span>دعم واتساب<small>بنرد عليك</small></a>`:'';
- return `<div class="trust"><div class="tc"><span class="ti">${svgIcon('clock')}</span>توصيل سريع<small>30 لـ 45 دقيقة</small></div><div class="tc"><span class="ti">${svgIcon('wallet')}</span>كاش عند الاستلام<small>أو فودافون كاش</small></div>${wa}</div>`;
+ return `<div class="trust"><div class="tc"><span class="ti">${svgIcon('clock')}</span>توصيل سريع<small>30 لـ 45 دقيقة</small></div><div class="tc"><span class="ti">${svgIcon('wallet')}</span>كاش عند الاستلام<small>أو فودافون كاش أو إنستاباي</small></div>${wa}</div>`;
 }
 function welcomeBanner(){
  try{if(getOrders().length||getToken())return''}catch(e){return''}
@@ -651,7 +651,7 @@ function _render(){
    <div class="kicker">ALEX SHOP · العجمي</div>
    <h1>كل اللي تحتاجه من محلات منطقتك<br>يوصلك لباب البيت</h1>
    <p>تشكيلة مختارة من أجود المحلات — بقالة وحاجات البيت كلها.<br>اطلب في دقيقة، والتوصيل علينا.</p>
-   ${stores.length?`<div class="chips"><span>${svgIcon('store')} ${stores.length} محلات</span><span>${svgIcon('bag')} ${stores.reduce((a,x)=>a+x.products.length,0)} منتج</span><span>${svgIcon('wallet')} كاش أو فودافون كاش</span></div>`:''}
+   ${stores.length?`<div class="chips"><span>${svgIcon('store')} ${stores.length} محلات</span><span>${svgIcon('bag')} ${stores.reduce((a,x)=>a+x.products.length,0)} منتج</span><span>${svgIcon('wallet')} كاش أو فودافون كاش أو إنستاباي</span></div>`:''}
    <div class="orn">تجربة تسوّق تليق بيك</div>
   </div>
   ${trustStrip()}
