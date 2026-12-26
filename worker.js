@@ -226,7 +226,7 @@ export async function handleAssist(req, env) {
 // COOKIE_SESSION=false is the one-commit fallback to the old localStorage token.
 const COOKIE_SESSION = true;
 const COOKIE_NAME = 'as_sess';
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+const SESSION_MAX_AGE = 60 * 60 * 24 * 14; // 14 يوم، وبيتجدد مع الاستخدام في handleRpc
 // صفحات التحضير والمندوب: بوابة على السيرفر، الكوكي بيتعمل بعد التحقق من الجلسة في قاعدة البيانات.
 const OPS_COOKIE = 'as_ops';
 const OPS_MAX_AGE = 60 * 60 * 12;          // 12 ساعة، وبعدها لازم يفتح اللينك أو يسجل دخول تاني
@@ -356,17 +356,30 @@ function opsLoginPage() {
 function opsDeniedPage() {
   return opsPage('رابط المندوب', '<h1>افتح اللينك بتاعك</h1><p>صفحة المندوب بتتفتح من اللينك الشخصي اللي وصلك. لو اللينك ضاع، كلّم المتجر يجيبلك واحد جديد.</p>');
 }
+const staffHits = new Map();
 async function handleStaffLogin(req, env) {
   if (req.method !== 'POST') return outJson({ ok: false, error: 'method' }, 405);
+  const sip = req.headers.get('CF-Connecting-IP') || 'x';
+  const snow = Date.now();
+  const sarr = (staffHits.get(sip) || []).filter(t => snow - t < 60000);
+  if (sarr.length >= 10) return outJson({ ok: false, error: 'slow_down' }, 429);
+  sarr.push(snow); staffHits.set(sip, sarr);
+  if (staffHits.size > 5000) staffHits.clear();
   let body;
   try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
   const phone = String((body && body.phone) || '').trim().slice(0, 20);
   const password = String((body && body.password) || '').slice(0, 200);
   if (!/^01[0-9]{9}$/.test(phone) || !password) return outJson({ ok: false, error: 'wrong_credentials' });
+  if (loginLockLeft(sip, 'staff:' + phone, Date.now()) > 0) return outJson({ ok: false, error: 'too_many_attempts' }, 429);
   let d = null;
   try { d = await rpcCall('staff_login', { p_phone: phone, p_password: password, p_ip: req.headers.get('CF-Connecting-IP') || '' }); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
-  if (!d || !d.ok || !d.token) return outJson({ ok: false, error: (d && d.error) || 'wrong_credentials' });
+  if (!d || !d.ok || !d.token) {
+    if (loginLockLeft(sip, 'staff:' + phone, Date.now()) > 0) return outJson({ ok: false, error: 'too_many_attempts' }, 429);
+    loginFail(sip, 'staff:' + phone, Date.now());
+    return outJson({ ok: false, error: (d && d.error) || 'wrong_credentials' });
+  }
+  loginOk(sip, 'staff:' + phone);
   const cookie = opsCookieHeader(await opsMint(env, 'staff', d.token), OPS_MAX_AGE);
   return outJson({ ok: true, name: d.name || '', store_id: d.store_id || '' }, 200, { 'Set-Cookie': cookie });
 }
@@ -405,6 +418,9 @@ async function handleSession(req, env, ctx) {
   try { body = await req.json(); } catch (e) { return outJson({ ok: false, error: 'bad_request' }, 400); }
   const action = String((body && body.action) || '');
   if (action === 'logout') {
+    // إلغاء الجلسة من قاعدة البيانات لو الدالة موجودة، ومسح الكوكي دايماً مهما حصل
+    const ck = cookieValue(req, COOKIE_NAME);
+    if (ck) { try { await rpcCall('revoke_session', { p_token: ck }); } catch (e) {} }
     return outJson({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
   if (action === 'welcome') {
@@ -510,7 +526,8 @@ async function handleRpc(req, env, fn) {
   let out;
   try { out = await rpcCall(fn, body); }
   catch (e) { return outJson({ ok: false, error: 'server' }, 502); }
-  return outJson(out);
+  // تجديد مدة الكوكي مع الاستخدام الناجح (sliding expiration)
+  return outJson(out, 200, { 'Set-Cookie': sessionCookie(token, SESSION_MAX_AGE) });
 }
 
 // ---- order tracking: rate-limited proxy in front of the tracking RPCs ----
@@ -648,7 +665,7 @@ async function adminGate(req, env) {
   });
 }
 
-const OPS_PATHS = new Set(['/admin', '/admin.html', '/admin-old', '/admin-old.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html', '/reset', '/reset.html']);
+const OPS_PATHS = new Set(['/admin', '/admin.html', '/dashboard', '/dashboard.html', '/admin-old', '/admin-old.html', '/prep', '/prep.html', '/driver', '/driver.html', '/track', '/track.html', '/reset', '/reset.html']);
 // Pages that still use inline onclick handlers keep the looser script-src until they are cleaned up too.
 const INLINE_PAGES = new Set(['/admin', '/admin.html', '/admin-old', '/admin-old.html', '/prep', '/prep.html', '/driver', '/driver.html']);
 const INLINE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://uwovnuhwayekvcwkulgx.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp";
@@ -1289,7 +1306,23 @@ export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     try {
-      if (u.pathname === '/api/csp-report') return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      // فحص Origin: لو الهيدر موجود ومش دومين الموقع نفسه، ارفض طلبات تغيير البيانات
+      if (req.method === 'POST' && (u.pathname === '/api/session' || u.pathname === '/api/track' ||
+          u.pathname.indexOf('/api/rpc/') === 0 || u.pathname.indexOf('/api/signup/') === 0 ||
+          u.pathname === '/api/staff/login')) {
+        const origin = req.headers.get('Origin') || '';
+        if (origin && origin !== u.origin) return outJson({ ok: false, error: 'bad_origin' }, 403);
+      }
+      if (u.pathname === '/api/csp-report') {
+        // تسجيل منظم لتقارير CSP المهمة من غير بيانات حساسة (لا كوكيز ولا أجسام كاملة)
+        try {
+          const raw = (await req.text()).slice(0, 2000);
+          const m = raw.match(/"blocked-uri"\s*:\s*"([^"]{0,200})"/);
+          const d = raw.match(/"violated-directive"\s*:\s*"([^"]{0,120})"/);
+          if (m || d) console.log(JSON.stringify({ type: 'csp_report', blocked: m ? m[1] : '', directive: d ? d[1] : '', path: u.pathname }));
+        } catch (e) {}
+        return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      }
       if (u.pathname === '/api/password/request') return await handlePasswordRequest(req, env, ctx);
       if (u.pathname === '/api/password/reset') return await handlePasswordReset(req, env);
       if (u.pathname === '/api/assist') return await handleAssist(req, env);

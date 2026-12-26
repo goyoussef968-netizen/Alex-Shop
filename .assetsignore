@@ -8,3 +8,6 @@ worker.js
 telegram-bot
 tests
 .wrangler
+package.json
+package-lock.json
+admin-old.html
